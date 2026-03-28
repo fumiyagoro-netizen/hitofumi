@@ -28,6 +28,9 @@ import omoidenokiData from "@/data/works/omoidenoki.json";
 import botchanData from "@/data/works/botchan.json";
 import kusamakuraData from "@/data/works/kusamakura.json";
 import dograData from "@/data/works/dogra.json";
+import sanshiroData from "@/data/works/sanshiro.json";
+import kokoroData from "@/data/works/kokoro.json";
+import chijinData from "@/data/works/chijin.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -59,6 +62,9 @@ const works: Work[] = [
   botchanData as Work,
   kusamakuraData as Work,
   dograData as Work,
+  sanshiroData as Work,
+  kokoroData as Work,
+  chijinData as Work,
 ];
 
 export function getAllWorks(): Work[] {
