@@ -1,19 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import type { Punchline, Work } from "@/types/content";
-import BackButton from "@/components/BackButton";
 import Tag from "@/components/Tag";
 import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Props {
   punchline: Punchline;
   work: Work;
+  prevId: string | null;
+  nextId: string | null;
 }
 
-export default function PunchlineView({ punchline: pl, work }: Props) {
+export default function PunchlineView({ punchline: pl, work, prevId, nextId }: Props) {
   const [showShareModal, setShowShareModal] = useState(false);
+  const router = useRouter();
+
+  // Swipe handling for prev/next punchline
+  const startX = useRef(0);
+  const startY = useRef(0);
+  const isDragging = useRef(false);
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    startX.current = e.touches[0].clientX;
+    startY.current = e.touches[0].clientY;
+    isDragging.current = true;
+  }, []);
+
+  const handleTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (!isDragging.current) return;
+    isDragging.current = false;
+    const dx = e.changedTouches[0].clientX - startX.current;
+    const dy = e.changedTouches[0].clientY - startY.current;
+    if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx > 0 && prevId) router.push(`/punchline/${prevId}`);
+      if (dx < 0 && nextId) router.push(`/punchline/${nextId}`);
+    }
+  }, [prevId, nextId, router]);
 
   return (
     <div
@@ -21,6 +46,8 @@ export default function PunchlineView({ punchline: pl, work }: Props) {
       style={{
         background: `linear-gradient(160deg, ${pl.gradient[0]}, ${pl.gradient[1]})`,
       }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
       {/* Radial glow */}
       <div
@@ -31,8 +58,17 @@ export default function PunchlineView({ punchline: pl, work }: Props) {
       />
 
       {/* Top bar */}
-      <div className="relative z-[2] px-5 py-3.5 flex justify-between shrink-0">
-        <BackButton href="/" />
+      <div className="relative z-[2] flex justify-between items-center shrink-0" style={{ padding: "14px 20px" }}>
+        <Link
+          href="/"
+          className="flex items-center gap-1 no-underline"
+          style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, fontFamily: "var(--font-gothic), sans-serif" }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+        </Link>
         <button
           onClick={() => setShowShareModal(true)}
           className="border-none rounded-lg cursor-pointer backdrop-blur-[8px] flex items-center gap-1.5"
@@ -41,75 +77,77 @@ export default function PunchlineView({ punchline: pl, work }: Props) {
             padding: "6px 14px",
           }}
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="rgba(255,255,255,0.85)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
             <polyline points="16 6 12 2 8 6" />
             <line x1="12" y1="2" x2="12" y2="15" />
           </svg>
-          <span
-            style={{
-              color: "rgba(255,255,255,0.85)",
-              fontSize: 12,
-              fontFamily: "var(--font-gothic), sans-serif",
-            }}
-          >
-            {"\u30B7\u30A7\u30A2"}
+          <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 11, fontFamily: "var(--font-gothic), sans-serif" }}>
+            シェア
           </span>
         </button>
       </div>
 
       {/* Share Modal */}
       {showShareModal && (
-        <ShareModal
-          punchline={pl}
-          work={work}
-          onClose={() => setShowShareModal(false)}
-        />
+        <ShareModal punchline={pl} work={work} onClose={() => setShowShareModal(false)} />
       )}
 
-      {/* Main content — vertically centered in remaining space */}
-      <div className="flex-1 flex flex-col justify-center items-center px-8 relative z-[1] animate-fade-up overflow-hidden">
-        <div className="text-3xl mb-3 opacity-15">❝</div>
+      {/* Swipe indicators */}
+      {prevId && (
+        <div className="absolute left-2 top-1/2 -translate-y-1/2 z-[1]">
+          <div className="text-white/15 text-lg">‹</div>
+        </div>
+      )}
+      {nextId && (
+        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-[1]">
+          <div className="text-white/15 text-lg">›</div>
+        </div>
+      )}
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col justify-center items-center relative z-[1] animate-fade-up overflow-hidden" style={{ padding: "0 32px" }}>
+        <div className="text-3xl mb-3 opacity-15">&#10077;</div>
         <div className="font-mincho text-[26px] font-extrabold leading-[1.7] text-white text-center whitespace-pre-line mb-4 animate-float">
           {pl.text}
         </div>
-        <div className="text-[13px] text-white/55 font-gothic mb-4">
+        <Link
+          href={`/work/${work.work_id}`}
+          className="no-underline text-white/55 font-gothic text-[13px] hover:text-white/80 transition-colors"
+          style={{ marginBottom: 12 }}
+        >
           {work.author}「{work.title}」({work.year})
-        </div>
+        </Link>
         <div className="flex gap-2">
-          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
-            {pl.emotion}
-          </Tag>
-          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
-            {pl.situation}
-          </Tag>
+          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">{pl.emotion}</Tag>
+          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">{pl.situation}</Tag>
         </div>
       </div>
 
-      {/* CTA — pinned to bottom */}
-      <div
-        className="relative z-[2] text-center animate-fade-up"
-        style={{ animationDelay: "0.15s", padding: "16px 24px 48px", flexShrink: 0 }}
-      >
+      {/* Bottom CTAs */}
+      <div className="relative z-[2] animate-fade-up shrink-0" style={{ animationDelay: "0.15s", padding: "12px 24px 44px" }}>
         <Link
           href={`/punchline/${pl.id}/explanation`}
-          className="inline-block rounded-[14px] px-10 py-4 text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97]"
+          className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
           style={{
+            padding: "15px 20px",
             background: "rgba(255,255,255,0.95)",
             color: pl.gradient[0],
             boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
           }}
         >
           この一文の背景を知る →
+        </Link>
+        <Link
+          href={`/work/${work.work_id}`}
+          className="block text-center rounded-[14px] text-[13px] font-gothic cursor-pointer no-underline"
+          style={{
+            padding: "12px 20px",
+            color: "rgba(255,255,255,0.5)",
+            background: "rgba(255,255,255,0.08)",
+          }}
+        >
+          『{work.title}』を見る
         </Link>
       </div>
     </div>

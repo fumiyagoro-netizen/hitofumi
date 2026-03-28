@@ -9,7 +9,25 @@ import rashomonData from "@/data/works/rashomon.json";
 import sangetsukiData from "@/data/works/sangetsuki.json";
 import lemonData from "@/data/works/lemon.json";
 import yodakaData from "@/data/works/yodaka.json";
-import shelvesData from "@/data/shelves.json";
+// 2022年ランキング追加分
+import kumonoitoData from "@/data/works/kumonoito.json";
+import hanaData from "@/data/works/hana.json";
+import darakuData from "@/data/works/daraku.json";
+import amenimoData from "@/data/works/amenimo.json";
+import chumonData from "@/data/works/chumon.json";
+import dzakaData from "@/data/works/dzaka.json";
+import viyonnotData from "@/data/works/viyonnot.json";
+import maihimeData from "@/data/works/maihime.json";
+import ningenisuData from "@/data/works/ningenisu.json";
+import kaijinData from "@/data/works/kaijin.json";
+import yumejuyaData from "@/data/works/yumejuya.json";
+import henshinData from "@/data/works/henshin.json";
+import gakumonData from "@/data/works/gakumon.json";
+import kanikosenData from "@/data/works/kanikosen.json";
+import omoidenokiData from "@/data/works/omoidenoki.json";
+import botchanData from "@/data/works/botchan.json";
+import kusamakuraData from "@/data/works/kusamakura.json";
+import dograData from "@/data/works/dogra.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -22,6 +40,25 @@ const works: Work[] = [
   sangetsukiData as Work,
   lemonData as Work,
   yodakaData as Work,
+  // 2022年ランキング追加分
+  kumonoitoData as Work,
+  hanaData as Work,
+  darakuData as Work,
+  amenimoData as Work,
+  chumonData as Work,
+  dzakaData as Work,
+  viyonnotData as Work,
+  maihimeData as Work,
+  ningenisuData as Work,
+  kaijinData as Work,
+  yumejuyaData as Work,
+  henshinData as Work,
+  gakumonData as Work,
+  kanikosenData as Work,
+  omoidenokiData as Work,
+  botchanData as Work,
+  kusamakuraData as Work,
+  dograData as Work,
 ];
 
 export function getAllWorks(): Work[] {
@@ -40,11 +77,83 @@ export function getPunchline(punchlineId: string): (Punchline & { work: Work }) 
   return undefined;
 }
 
-export function getShelves(): (Shelf & { punchlines: (Punchline & { work: Work })[] })[] {
-  return (shelvesData as Shelf[]).map((shelf) => ({
-    ...shelf,
-    punchlines: shelf.punchline_ids
-      .map((id) => getPunchline(id))
-      .filter((p): p is Punchline & { work: Work } => p !== undefined),
-  }));
+/** 全パンチラインを取得 */
+export function getAllPunchlines(): (Punchline & { work: Work })[] {
+  return works.flatMap((work) =>
+    work.punchlines.map((pl) => ({ ...pl, work }))
+  );
+}
+
+/** 指定パンチラインの前後を取得（フィード順） */
+export function getAdjacentPunchlines(currentId: string): {
+  prev: (Punchline & { work: Work }) | null;
+  next: (Punchline & { work: Work }) | null;
+} {
+  const all = getAllPunchlines();
+  const idx = all.findIndex((p) => p.id === currentId);
+  return {
+    prev: idx > 0 ? all[idx - 1] : null,
+    next: idx < all.length - 1 ? all[idx + 1] : null,
+  };
+}
+
+/** 同じ作品の他のパンチラインを取得 */
+export function getSiblingPunchlines(
+  currentId: string,
+  workId: string
+): (Punchline & { work: Work })[] {
+  const work = getWork(workId);
+  if (!work) return [];
+  return work.punchlines
+    .filter((p) => p.id !== currentId)
+    .map((p) => ({ ...p, work }));
+}
+
+/** ランダムにパンチラインを取得（現在のIDを除外） */
+export function getRandomPunchlines(
+  excludeId: string,
+  count: number
+): (Punchline & { work: Work })[] {
+  const all = getAllPunchlines().filter((p) => p.id !== excludeId);
+  const shuffled = [...all].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, count);
+}
+
+/**
+ * パンチラインの属性から自動生成される棚定義。
+ * 作品が増えると自動的にパンチラインが棚に追加される。
+ */
+export interface AutoShelf {
+  title: string;
+  punchlines: (Punchline & { work: Work })[];
+}
+
+export function getAutoShelves(): AutoShelf[] {
+  const all = getAllPunchlines();
+
+  return [
+    {
+      title: "今日のひとふみ",
+      // 全パンチラインから日替わりで選出（呼び出し側でシャッフル＆スライス）
+      punchlines: all,
+    },
+    {
+      title: "せつない気分のときに",
+      punchlines: all.filter((p) => p.impact_type === "共感"),
+    },
+    {
+      title: "はっとする瞬間",
+      punchlines: all.filter((p) => p.impact_type === "驚き"),
+    },
+    {
+      title: "自分を見つめ直したいときに",
+      punchlines: all.filter((p) => p.impact_type === "問い"),
+    },
+    {
+      title: "物語のクライマックス",
+      punchlines: all.filter(
+        (p) => p.position === "終盤" || p.position === "ラスト"
+      ),
+    },
+  ];
 }

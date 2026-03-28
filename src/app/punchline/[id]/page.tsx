@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPunchline } from "@/lib/data";
+import { getPunchline, getAdjacentPunchlines } from "@/lib/data";
 import PunchlineView from "./PunchlineView";
 
 interface Props {
@@ -39,5 +39,14 @@ export default async function PunchlinePage({ params }: Props) {
   const data = getPunchline(id);
   if (!data) notFound();
 
-  return <PunchlineView punchline={data} work={data.work} />;
+  const { prev, next } = getAdjacentPunchlines(id);
+
+  return (
+    <PunchlineView
+      punchline={data}
+      work={data.work}
+      prevId={prev?.id ?? null}
+      nextId={next?.id ?? null}
+    />
+  );
 }

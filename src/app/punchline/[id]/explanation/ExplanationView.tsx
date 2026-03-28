@@ -2,14 +2,16 @@
 
 import type { Punchline, Work } from "@/types/content";
 import BackButton from "@/components/BackButton";
+import PunchlineCard from "@/components/PunchlineCard";
 import Link from "next/link";
 
 interface Props {
   punchline: Punchline;
   work: Work;
+  siblings: (Punchline & { work: Work })[];
 }
 
-export default function ExplanationView({ punchline: pl, work }: Props) {
+export default function ExplanationView({ punchline: pl, work, siblings }: Props) {
   return (
     <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
       <div style={{ padding: "16px 24px" }}>
@@ -37,10 +39,7 @@ export default function ExplanationView({ punchline: pl, work }: Props) {
 
       {/* Explanation label */}
       <div className="animate-fade-up" style={{ padding: "0 28px", marginBottom: 10, animationDelay: "0.1s" }}>
-        <div
-          className="text-[11px] font-gothic font-semibold tracking-[0.12em]"
-          style={{ color: "var(--color-accent)" }}
-        >
+        <div className="text-[11px] font-gothic font-semibold tracking-[0.12em]" style={{ color: "var(--color-accent)" }}>
           背景解説
         </div>
       </div>
@@ -71,8 +70,8 @@ export default function ExplanationView({ punchline: pl, work }: Props) {
       {/* Actions */}
       <div className="flex flex-col animate-fade-up" style={{ padding: "0 28px", gap: 12, animationDelay: "0.25s" }}>
         <Link
-          href={`/work/${work.work_id}?from=${pl.id}`}
-          className="block text-center rounded-[14px] text-[15px] font-gothic font-bold text-white cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          href={`/work/${work.work_id}`}
+          className="block text-center rounded-[14px] text-[15px] font-gothic font-bold text-white cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] no-underline"
           style={{
             padding: "16px 20px",
             background: "linear-gradient(135deg, #6C5CE7, #A29BFE)",
@@ -82,15 +81,44 @@ export default function ExplanationView({ punchline: pl, work }: Props) {
           この作品を読んでみる →
         </Link>
         <Link
-          href="/"
-          className="block text-center rounded-[14px] text-[13px] font-gothic text-white/35 cursor-pointer"
+          href={`/work/${work.work_id}/read`}
+          className="block text-center rounded-[14px] text-[13px] font-gothic cursor-pointer no-underline"
           style={{
             padding: "14px 20px",
-            background: "rgba(255,255,255,0.03)",
-            border: "1px solid rgba(255,255,255,0.05)",
+            color: "var(--color-accent-green)",
+            background: "rgba(0,206,201,0.06)",
+            border: "1px solid rgba(0,206,201,0.15)",
           }}
         >
-          他のパンチラインを見る
+          いきなり本文を読む →
+        </Link>
+      </div>
+
+      {/* Sibling punchlines from same work */}
+      {siblings.length > 0 && (
+        <div className="animate-fade-up" style={{ marginTop: 48, animationDelay: "0.3s" }}>
+          <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 16 }}>
+            『{work.title}』の他のパンチライン
+          </div>
+          <div
+            className="flex overflow-x-auto hide-scrollbar"
+            style={{ padding: "0 24px", gap: 12 }}
+          >
+            {siblings.map((sib) => (
+              <PunchlineCard key={sib.id} punchline={sib} work={sib.work} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Home link */}
+      <div className="text-center" style={{ marginTop: 36, padding: "0 28px" }}>
+        <Link
+          href="/"
+          className="text-[12px] font-gothic no-underline"
+          style={{ color: "rgba(255,255,255,0.25)" }}
+        >
+          ← ホームに戻る
         </Link>
       </div>
     </div>

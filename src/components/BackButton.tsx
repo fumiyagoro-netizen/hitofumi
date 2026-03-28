@@ -12,7 +12,7 @@ export default function BackButton({ label = "もどる", href }: Props) {
 
   return (
     <button
-      onClick={() => (href ? router.push(href) : router.back())}
+      onClick={() => (href ? router.replace(href) : router.back())}
       className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer font-gothic text-[13px] font-semibold py-2"
       style={{ color: "var(--color-accent)" }}
     >

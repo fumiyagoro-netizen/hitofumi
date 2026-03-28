@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getWork } from "@/lib/data";
+import { getWork, getAllWorks } from "@/lib/data";
 import ReadingView from "./ReadingView";
 
 interface Props {
@@ -11,5 +11,8 @@ export default async function ReadPage({ params }: Props) {
   const work = getWork(id);
   if (!work) notFound();
 
-  return <ReadingView work={work} />;
+  // Get other works for "next" suggestions
+  const otherWorks = getAllWorks().filter((w) => w.work_id !== id).slice(0, 4);
+
+  return <ReadingView work={work} otherWorks={otherWorks} />;
 }

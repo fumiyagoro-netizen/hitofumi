@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getPunchline } from "@/lib/data";
+import { getPunchline, getSiblingPunchlines } from "@/lib/data";
 import ExplanationView from "./ExplanationView";
 
 interface Props {
@@ -11,5 +11,7 @@ export default async function ExplanationPage({ params }: Props) {
   const data = getPunchline(id);
   if (!data) notFound();
 
-  return <ExplanationView punchline={data} work={data.work} />;
+  const siblings = getSiblingPunchlines(id, data.work.work_id);
+
+  return <ExplanationView punchline={data} work={data.work} siblings={siblings} />;
 }
