@@ -1,0 +1,38 @@
+[
+  {
+    "title": "今日のひとふみ",
+    "punchline_ids": [
+      "meros-001", "sangetsuki-001", "rashomon-006", "lemon-005",
+      "ginga-001", "ningen-001", "joseito-005", "yodaka-006",
+      "shayo-001", "fugaku-001"
+    ]
+  },
+  {
+    "title": "せつない気分のときに",
+    "punchline_ids": [
+      "meros-003", "joseito-001", "ningen-005", "yodaka-003",
+      "ginga-002", "shayo-002", "meros-006", "ningen-008"
+    ]
+  },
+  {
+    "title": "奮い立たせたいときに",
+    "punchline_ids": [
+      "meros-005", "meros-001", "shayo-006", "sangetsuki-003",
+      "rashomon-004", "yodaka-005", "meros-002", "ginga-004"
+    ]
+  },
+  {
+    "title": "孤独を感じるときに",
+    "punchline_ids": [
+      "ningen-001", "ningen-002", "sangetsuki-005", "joseito-004",
+      "lemon-001", "yodaka-001", "meros-003", "rashomon-001"
+    ]
+  },
+  {
+    "title": "自分を見つめ直したいときに",
+    "punchline_ids": [
+      "sangetsuki-001", "sangetsuki-002", "ningen-003", "rashomon-003",
+      "lemon-004", "fugaku-002", "joseito-002", "shayo-003"
+    ]
+  }
+]
