@@ -25,11 +25,14 @@ export default function ShareModal({ punchline, work, onClose }: ShareModalProps
   }, []);
 
   const handleShareText = useCallback(async () => {
-    const text = `\u300C${punchline.text}\u300D\u2500\u2500 ${work.author}\u300E${work.title}\u300F\n\n#\u3072\u3068\u3075\u307F #\u6587\u5B66`;
+    const url = typeof window !== "undefined"
+      ? `${window.location.origin}/punchline/${punchline.id}`
+      : "";
+    const text = `「${punchline.text}」── ${work.author}『${work.title}』\n\n#ひとふみ #文学`;
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ text });
+        await navigator.share({ text, url });
         return;
       } catch {
         // User cancelled or not supported, fall through to clipboard
@@ -38,10 +41,10 @@ export default function ShareModal({ punchline, work, onClose }: ShareModalProps
 
     // Fallback: copy to clipboard
     try {
-      await navigator.clipboard.writeText(text);
-      showToast("\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F");
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      showToast("コピーしました");
     } catch {
-      showToast("\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");
+      showToast("コピーできませんでした");
     }
   }, [punchline, work, showToast]);
 

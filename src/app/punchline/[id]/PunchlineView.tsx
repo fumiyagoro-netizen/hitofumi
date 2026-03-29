@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { Punchline, Work } from "@/types/content";
 import Tag from "@/components/Tag";
 import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   punchline: Punchline;
@@ -17,6 +18,13 @@ interface Props {
 export default function PunchlineView({ punchline: pl, work, prevId, nextId }: Props) {
   const [showShareModal, setShowShareModal] = useState(false);
   const router = useRouter();
+  const { isFavorite, toggleFavorite, addHistory } = useUserData();
+  const favorited = isFavorite(pl.id);
+
+  // Record history on visit
+  useEffect(() => {
+    addHistory(pl.id, work.work_id);
+  }, [pl.id, work.work_id, addHistory]);
 
   // Swipe handling for prev/next punchline
   const startX = useRef(0);
@@ -69,23 +77,37 @@ export default function PunchlineView({ punchline: pl, work, prevId, nextId }: P
             <polyline points="9 22 9 12 15 12 15 22" />
           </svg>
         </Link>
-        <button
-          onClick={() => setShowShareModal(true)}
-          className="border-none rounded-lg cursor-pointer backdrop-blur-[8px] flex items-center gap-1.5"
-          style={{
-            background: "rgba(255,255,255,0.12)",
-            padding: "6px 14px",
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-            <polyline points="16 6 12 2 8 6" />
-            <line x1="12" y1="2" x2="12" y2="15" />
-          </svg>
-          <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 11, fontFamily: "var(--font-gothic), sans-serif" }}>
-            シェア
-          </span>
-        </button>
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <button
+            onClick={() => toggleFavorite(pl.id)}
+            className="border-none rounded-lg cursor-pointer backdrop-blur-[8px] flex items-center justify-center"
+            style={{
+              background: "rgba(255,255,255,0.12)",
+              padding: "6px 10px",
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill={favorited ? "#ff6b8a" : "none"} stroke={favorited ? "#ff6b8a" : "rgba(255,255,255,0.85)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+          </button>
+          <button
+            onClick={() => setShowShareModal(true)}
+            className="border-none rounded-lg cursor-pointer backdrop-blur-[8px] flex items-center gap-1.5"
+            style={{
+              background: "rgba(255,255,255,0.12)",
+              padding: "6px 14px",
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <polyline points="16 6 12 2 8 6" />
+              <line x1="12" y1="2" x2="12" y2="15" />
+            </svg>
+            <span style={{ color: "rgba(255,255,255,0.85)", fontSize: 11, fontFamily: "var(--font-gothic), sans-serif" }}>
+              シェア
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Share Modal */}

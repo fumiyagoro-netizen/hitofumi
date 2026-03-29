@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { Work } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import VerticalReader from "@/components/VerticalReader";
 import { renderWithRuby } from "@/lib/ruby";
 import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
+import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   work: Work;
@@ -17,6 +18,12 @@ export default function ReadingView({ work, otherWorks }: Props) {
   const [direction, setDirection] = useState<"horizontal" | "vertical">("horizontal");
   const [readable, setReadable] = useState(false);
   const [fontSize, setFontSize] = useState(16);
+
+  const { addReadWork } = useUserData();
+
+  useEffect(() => {
+    addReadWork(work.work_id);
+  }, [work.work_id, addReadWork]);
 
   const FONT_MIN = 12;
   const FONT_MAX = 24;
