@@ -9,7 +9,6 @@ import { getRelatedWorks } from "@/lib/recommend";
 import { getReadWorks } from "@/lib/storage";
 import BookCover from "@/components/BookCover";
 import Link from "next/link";
-import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   sections: Section[];
@@ -41,8 +40,6 @@ export default function VerticalReader({
   bookmarkMode,
   onBookmarkTap,
 }: Props) {
-  const { theme } = useUserData();
-  const isLight = theme === "light";
   const cardRef = useRef<HTMLDivElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -380,17 +377,13 @@ export default function VerticalReader({
         ref={cardRef}
         className="flex-1 min-h-0 rounded-2xl relative select-none"
         style={{
-          background: isLight
-            ? "linear-gradient(145deg, rgba(255,252,247,0.98), rgba(245,240,232,0.95))"
-            : "linear-gradient(145deg, rgba(35,33,30,0.95), rgba(25,24,22,0.98))",
+          background: "linear-gradient(145deg, rgba(35,33,30,0.95), rgba(25,24,22,0.98))",
           border: bookmarkMode
             ? "1px solid rgba(253,203,110,0.3)"
-            : isLight ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.06)",
+            : "1px solid rgba(255,255,255,0.06)",
           boxShadow: bookmarkMode
             ? "0 4px 24px rgba(253,203,110,0.15), inset 0 1px 0 rgba(255,255,255,0.03)"
-            : isLight
-              ? "0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)"
-              : "0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)",
+            : "0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)",
           padding: "24px 20px",
           touchAction: "pan-y",
           transition: "border 0.2s ease, box-shadow 0.2s ease",
@@ -421,9 +414,7 @@ export default function VerticalReader({
         {/* Paper texture */}
         <div
           className="absolute inset-0 pointer-events-none rounded-2xl"
-          style={{ background: isLight
-            ? "radial-gradient(ellipse at 30% 20%, rgba(0,0,0,0.01), transparent 70%)"
-            : "radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.02), transparent 70%)" }}
+          style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.02), transparent 70%)" }}
         />
 
         {/* Text content */}
@@ -443,7 +434,7 @@ export default function VerticalReader({
               whiteSpace: "pre-wrap",
               fontFamily: "var(--font-mincho), 'Shippori Mincho', serif",
               fontSize, lineHeight: 2.4,
-              color: isLight ? "rgba(44,44,46,0.85)" : "rgba(255,255,255,0.78)",
+              color: "rgba(255,255,255,0.78)",
               willChange: "transform",
             }}
           >

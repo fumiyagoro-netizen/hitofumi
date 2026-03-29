@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import * as storage from "@/lib/storage";
-import type { HistoryEntry, ReadingProgress, Bookmark, Theme } from "@/lib/storage";
+import type { HistoryEntry, ReadingProgress, Bookmark } from "@/lib/storage";
 
 interface UserData {
   favorites: string[];
@@ -11,10 +11,8 @@ interface UserData {
   readWorks: string[];
   readingProgress: ReadingProgress[];
   bookmarks: Bookmark[];
-  theme: Theme;
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
-  toggleTheme: () => void;
   addHistory: (punchlineId: string, workId: string) => void;
   addReadWork: (workId: string) => void;
   getWorkProgress: (workId: string) => ReadingProgress | undefined;
@@ -33,10 +31,8 @@ const UserDataContext = createContext<UserData>({
   readWorks: [],
   readingProgress: [],
   bookmarks: [],
-  theme: "dark",
   isFavorite: () => false,
   toggleFavorite: () => {},
-  toggleTheme: () => {},
   addHistory: () => {},
   addReadWork: () => {},
   getWorkProgress: () => undefined,
@@ -54,7 +50,6 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
   const [readWorks, setReadWorks] = useState<string[]>([]);
   const [readingProgress, setReadingProgress] = useState<ReadingProgress[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [theme, setThemeState] = useState<Theme>("dark");
 
   // Hydrate from localStorage after mount
   useEffect(() => {
@@ -63,36 +58,12 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     setReadWorks(storage.getReadWorks());
     setReadingProgress(storage.getReadingProgress());
     setBookmarks(storage.getBookmarks());
-    setThemeState(storage.getTheme());
   }, []);
 
   const isFavorite = useCallback(
     (id: string) => favorites.includes(id),
     [favorites],
   );
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      storage.setTheme(next);
-      if (next === "light") {
-        document.documentElement.classList.add("light");
-      } else {
-        document.documentElement.classList.remove("light");
-      }
-      return next;
-    });
-  }, []);
-
-  // Apply theme class on mount (syncs with the inline script in layout)
-  useEffect(() => {
-    const t = storage.getTheme();
-    if (t === "light") {
-      document.documentElement.classList.add("light");
-    } else {
-      document.documentElement.classList.remove("light");
-    }
-  }, []);
 
   const toggleFavorite = useCallback((id: string) => {
     const next = storage.toggleFavorite(id);
@@ -157,10 +128,8 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
       readWorks,
       readingProgress,
       bookmarks,
-      theme,
       isFavorite,
       toggleFavorite,
-      toggleTheme,
       addHistory,
       addReadWork,
       getWorkProgress,

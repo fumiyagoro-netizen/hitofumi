@@ -44,14 +44,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`} suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("hitofumi:theme");if(t==="light")document.documentElement.classList.add("light")}catch(e){}})()`,
-          }}
-        />
-      </head>
+    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
       <body>
         <UserDataProvider>
           {children}

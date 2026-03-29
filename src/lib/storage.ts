@@ -166,31 +166,6 @@ export function removeBookmark(id: string): Bookmark[] {
 }
 
 // ---------------------------------------------------------------------------
-// Theme (dark / light)
-// ---------------------------------------------------------------------------
-
-export type Theme = "dark" | "light";
-
-export function getTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
-  try {
-    const raw = localStorage.getItem(PREFIX + "theme");
-    return raw === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
-}
-
-export function setTheme(theme: Theme): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(PREFIX + "theme", theme);
-  } catch {
-    // QuotaExceeded or private browsing — silently ignore
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Dwell time tracking (punchlineId → total milliseconds)
 // ---------------------------------------------------------------------------
 

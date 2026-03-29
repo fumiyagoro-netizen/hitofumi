@@ -28,25 +28,6 @@ rt {
   letter-spacing: 0.05em;
 }
 
-/* ── Light mode overrides ── */
-.light {
-  --color-bg: #F5F3EF;
-  --color-text: #2C2C2E;
-  --color-accent: #6C5CE7;
-  --color-accent-green: #00B894;
-  --color-muted: rgba(0, 0, 0, 0.4);
-  --color-subtle: rgba(0, 0, 0, 0.06);
-}
-
-.light body {
-  background: #F5F3EF;
-  color: #2C2C2E;
-}
-
-.light rt {
-  color: rgba(0, 0, 0, 0.35);
-}
-
 ::-webkit-scrollbar {
   width: 0;
   height: 0;

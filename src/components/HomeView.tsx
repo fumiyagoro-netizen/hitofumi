@@ -25,7 +25,7 @@ interface Props {
 
 export default function HomeView({ shelves, works, authors, openings }: Props) {
   const seed = useMemo(() => dateSeed(), []);
-  const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress, theme, toggleTheme } = useUserData();
+  const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
 
   // Re-sync readingProgress from localStorage on mount
@@ -94,43 +94,19 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
     <div className="animate-fade-up">
       {/* Header */}
       <header
-        className="sticky top-0 z-50 flex items-center justify-between backdrop-blur-[20px]"
-        style={{ padding: "16px 24px", background: theme === "light" ? "rgba(245,243,239,0.88)" : "rgba(19,19,22,0.88)" }}
+        className="sticky top-0 z-50 flex items-center justify-between bg-[rgba(19,19,22,0.88)] backdrop-blur-[20px]"
+        style={{ padding: "16px 24px" }}
       >
         <div>
           <div className="font-mincho text-xl font-extrabold tracking-wider">
             ひとふみ
           </div>
-          <div className="font-gothic text-[8px] tracking-[0.2em] mt-0.5" style={{ color: theme === "light" ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.3)" }}>
+          <div className="font-gothic text-[8px] tracking-[0.2em] mt-0.5 text-white/30">
             一文から始まる読書体験
           </div>
         </div>
         <div className="flex items-center" style={{ gap: 6 }}>
-          <button
-            onClick={toggleTheme}
-            className="flex items-center justify-center rounded-xl border-none cursor-pointer"
-            style={{ width: 36, height: 36, background: theme === "light" ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)" }}
-            aria-label={theme === "dark" ? "ライトモードに切り替え" : "ダークモードに切り替え"}
-          >
-            {theme === "dark" ? (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="5" />
-                <line x1="12" y1="1" x2="12" y2="3" />
-                <line x1="12" y1="21" x2="12" y2="23" />
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                <line x1="1" y1="12" x2="3" y2="12" />
-                <line x1="21" y1="12" x2="23" y2="12" />
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-              </svg>
-            ) : (
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            )}
-          </button>
-          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
+          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="20" x2="18" y2="10" />
               <line x1="12" y1="20" x2="12" y2="4" />
