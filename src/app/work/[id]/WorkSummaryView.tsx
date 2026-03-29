@@ -3,14 +3,24 @@
 import type { Work, Punchline } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import PunchlineCard from "@/components/PunchlineCard";
+import BookCover from "@/components/BookCover";
 import Tag from "@/components/Tag";
 import Link from "next/link";
+import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   work: Work;
 }
 
 export default function WorkSummaryView({ work }: Props) {
+  const { getWorkProgress } = useUserData();
+  const progress = getWorkProgress(work.work_id);
+  const progressRatio = progress
+    ? progress.direction === "vertical" && progress.totalPages > 1
+      ? progress.page / (progress.totalPages - 1)
+      : progress.scrollRatio ?? 0
+    : 0;
+  const hasProgress = progressRatio > 0;
   return (
     <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
       <div className="flex items-center justify-between" style={{ padding: "16px 24px" }}>
@@ -29,18 +39,15 @@ export default function WorkSummaryView({ work }: Props) {
 
       {/* Hero card */}
       <div
-        className="rounded-[18px] overflow-hidden animate-fade-up"
+        className="animate-fade-up"
         style={{ margin: "8px 24px 28px", animationDelay: "0.05s" }}
       >
-        <div
-          className="relative"
-          style={{
-            padding: "44px 28px 32px",
-            background: `linear-gradient(160deg, ${work.gradient[0]}, ${work.gradient[1]})`,
-          }}
+        <BookCover
+          gradient={work.gradient as [string, string]}
+          size="lg"
+          style={{ width: "100%", minHeight: 200 }}
         >
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.5), rgba(0,0,0,0.05))" }} />
-          <div className="relative z-[1]">
+          <div style={{ padding: "44px 28px 32px" }}>
             <div className="font-mincho text-[28px] font-extrabold text-white" style={{ marginBottom: 8 }}>
               {work.title}
             </div>
@@ -52,7 +59,7 @@ export default function WorkSummaryView({ work }: Props) {
               <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.8)">{work.char_count.toLocaleString()}字</Tag>
             </div>
           </div>
-        </div>
+        </BookCover>
       </div>
 
       {/* Summary */}
@@ -70,7 +77,7 @@ export default function WorkSummaryView({ work }: Props) {
       {/* Punchlines from this work */}
       <div className="animate-fade-up" style={{ marginBottom: 32, animationDelay: "0.2s" }}>
         <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 14 }}>
-          この作品のパンチライン
+          この作品のひとふみ
         </div>
         <div className="flex overflow-x-auto hide-scrollbar" style={{ padding: "0 24px", gap: 12 }}>
           {work.punchlines.map((pl) => (
@@ -79,8 +86,32 @@ export default function WorkSummaryView({ work }: Props) {
         </div>
       </div>
 
+      {/* Reading progress */}
+      {hasProgress && (
+        <div className="animate-fade-up" style={{ padding: "0 28px", marginBottom: 16, animationDelay: "0.25s" }}>
+          <div className="flex items-center" style={{ gap: 10 }}>
+            <div className="font-gothic text-[11px] text-white/30 shrink-0">
+              読書進捗
+            </div>
+            <div className="flex-1 rounded-full overflow-hidden" style={{ height: 4, background: "rgba(255,255,255,0.06)" }}>
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.min(100, Math.round(progressRatio * 100))}%`,
+                  background: "linear-gradient(90deg, #00B894, #55EFC4)",
+                  transition: "width 0.3s ease",
+                }}
+              />
+            </div>
+            <div className="font-gothic text-[11px] text-white/30 shrink-0">
+              {Math.round(progressRatio * 100)}%
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* CTA */}
-      <div className="animate-fade-up" style={{ padding: "0 28px", animationDelay: "0.25s" }}>
+      <div className="animate-fade-up" style={{ padding: "0 28px", animationDelay: "0.3s" }}>
         <Link
           href={`/work/${work.work_id}/read`}
           className="block w-full text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] no-underline"
@@ -91,7 +122,7 @@ export default function WorkSummaryView({ work }: Props) {
             boxShadow: "0 6px 24px rgba(0,184,148,0.25)",
           }}
         >
-          本文を読む →
+          {hasProgress ? "続きを読む →" : "本文を読む →"}
         </Link>
       </div>
     </div>

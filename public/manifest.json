@@ -1,7 +1,7 @@
 {
   "name": "ひとふみ — 一文から始まる読書体験",
   "short_name": "ひとふみ",
-  "description": "名作文学のパンチラインから始まる、新しい読書体験",
+  "description": "名作文学のひとふみから始まる、新しい読書体験",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0B0D",

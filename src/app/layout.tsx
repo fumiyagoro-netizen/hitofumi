@@ -20,7 +20,7 @@ const gothic = Zen_Kaku_Gothic_New({
 export const metadata: Metadata = {
   title: "ひとふみ — 一文から始まる読書体験",
   description:
-    "名作文学のパンチラインから始まる、新しい読書体験。青空文庫の作品を、読みやすい言葉で。",
+    "名作文学のひとふみから始まる、新しい読書体験。青空文庫の作品を、読みやすい言葉で。",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

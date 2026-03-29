@@ -5,11 +5,13 @@ export interface Punchline {
   emotion: string;
   situation: string;
   impact_type: "共感" | "驚き" | "問い";
-  position: "冒頭" | "序盤" | "中盤" | "終盤" | "ラスト";
+  position: "冒頭" | "序盤" | "中盤" | "後半" | "終盤" | "ラスト" | "ラスト直前" | "ラスト手前";
   context_hint: string;
   explanation: string;
   hook: string;
   gradient: [string, string];
+  /** テーマタグ（棚のフィルタに使用。未設定の場合はimpact_type/positionから自動生成） */
+  tags?: string[];
 }
 
 /** セクション: 本文の区切り */

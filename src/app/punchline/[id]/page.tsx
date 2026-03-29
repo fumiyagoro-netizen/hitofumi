@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPunchline, getAdjacentPunchlines } from "@/lib/data";
-import PunchlineView from "./PunchlineView";
+import { getPunchline, getAllPunchlines } from "@/lib/data";
+import PunchlineFeed from "./PunchlineFeed";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -39,14 +39,29 @@ export default async function PunchlinePage({ params }: Props) {
   const data = getPunchline(id);
   if (!data) notFound();
 
-  const { prev, next } = getAdjacentPunchlines(id);
+  const all = getAllPunchlines().map((p) => ({
+    punchline: {
+      id: p.id,
+      text: p.text,
+      emotion: p.emotion,
+      situation: p.situation,
+      impact_type: p.impact_type,
+      position: p.position,
+      context_hint: p.context_hint,
+      explanation: p.explanation,
+      hook: p.hook,
+      gradient: p.gradient,
+      tags: p.tags,
+    },
+    work: p.work,
+  }));
+
+  const initial = all.find((p) => p.punchline.id === id)!;
 
   return (
-    <PunchlineView
-      punchline={data}
-      work={data.work}
-      prevId={prev?.id ?? null}
-      nextId={next?.id ?? null}
+    <PunchlineFeed
+      initial={initial}
+      all={all}
     />
   );
 }

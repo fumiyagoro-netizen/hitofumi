@@ -153,32 +153,99 @@ export function getWorksByAuthor(): { author: string; works: Work[] }[] {
     .sort((a, b) => b.works.length - a.works.length);
 }
 
+/** 各作品の書き出しの一文を抽出 */
+export function getOpeningSentences(): (Punchline & { work: Work })[] {
+  return works.map((work) => {
+    const firstSection = work.sections[0];
+    if (!firstSection) return null;
+    let text = (firstSection.readable || firstSection.original || "").trim();
+    // ヘッダー・タイトル行を除去してから本文を抽出
+    // markdownヘッダー、作品タイトル、作者名、章番号（一、二...）、「はしがき」等をスキップ
+    const lines = text.split("\n");
+    const bodyLines: string[] = [];
+    let foundBody = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!foundBody) {
+        // 空行、markdownヘッダー、短いタイトル行をスキップ
+        if (
+          trimmed === "" ||
+          trimmed.startsWith("#") ||
+          trimmed === work.title ||
+          trimmed === work.author ||
+          trimmed === "はしがき" ||
+          /^[一二三四五六七八九十]+$/.test(trimmed) ||
+          (/^[一二三四五六七八九十]+\s/.test(trimmed) && trimmed.length < 15)
+        ) continue;
+        foundBody = true;
+      }
+      bodyLines.push(line);
+    }
+    text = bodyLines.join("\n").trim();
+    // 最初の句点（。）までを抽出。なければ最初の100文字
+    const match = text.match(/^[\s\S]*?。/);
+    const opening = match ? match[0].replace(/\n/g, "") : text.replace(/\n/g, "").slice(0, 100);
+    return {
+      id: `${work.work_id}-opening`,
+      text: opening,
+      emotion: "冒頭",
+      situation: "書き出し",
+      impact_type: "驚き" as const,
+      position: "冒頭" as const,
+      context_hint: `${work.title}の書き出し`,
+      explanation: "",
+      hook: "",
+      gradient: work.gradient,
+      work,
+    };
+  }).filter(Boolean) as (Punchline & { work: Work })[];
+}
+
+/**
+ * ひとふみのタグを解決する。
+ * JSONに明示的な tags があればそれを使い、なければ impact_type / position から自動生成。
+ *
+ * 新しいテーマを追加するには:
+ * 1. 対象のひとふみのJSONに tags: ["新テーマ"] を追加（または既存フィールドからのマッピングを下に追加）
+ * 2. SHELF_DEFINITIONS に { title: "棚名", tag: "新テーマ" } を追加
+ */
+function resolveTags(p: Punchline): string[] {
+  if (p.tags && p.tags.length > 0) return p.tags;
+  const auto: string[] = [];
+  // impact_type からタグを生成
+  if (typeof p.impact_type === "string") {
+    if (p.impact_type.includes("驚き")) auto.push("ハッとする");
+    if (p.impact_type.includes("問い")) auto.push("考えたくなる");
+    if (p.impact_type.includes("共感")) auto.push("共感");
+  }
+  // position からタグを生成
+  if (p.position === "終盤" || p.position === "ラスト" || p.position === "ラスト直前" || p.position === "ラスト手前") {
+    auto.push("クライマックス");
+  }
+  return auto;
+}
+
+/** タグでフィルタしたひとふみを取得 */
+export function getPunchlinesByTag(tag: string): (Punchline & { work: Work })[] {
+  return getAllPunchlines().filter((p) => resolveTags(p).includes(tag));
+}
+
+/**
+ * 棚の定義。テーマを増やすにはここに1行追加するだけ。
+ * tag が null の場合は全ひとふみが対象（日替わり棚用）。
+ */
+const SHELF_DEFINITIONS: { title: string; tag: string | null }[] = [
+  { title: "今日のひとふみ", tag: null },
+  { title: "ハッとするひとふみ", tag: "ハッとする" },
+  { title: "考えたくなるひとふみ", tag: "考えたくなる" },
+  { title: "クライマックスのひとふみ", tag: "クライマックス" },
+];
+
 export function getAutoShelves(): AutoShelf[] {
   const all = getAllPunchlines();
 
-  return [
-    {
-      title: "今日のひとふみ",
-      // 全パンチラインから日替わりで選出（呼び出し側でシャッフル＆スライス）
-      punchlines: all,
-    },
-    {
-      title: "せつない気分のときに",
-      punchlines: all.filter((p) => p.impact_type === "共感"),
-    },
-    {
-      title: "はっとする瞬間",
-      punchlines: all.filter((p) => p.impact_type === "驚き"),
-    },
-    {
-      title: "自分を見つめ直したいときに",
-      punchlines: all.filter((p) => p.impact_type === "問い"),
-    },
-    {
-      title: "物語のクライマックス",
-      punchlines: all.filter(
-        (p) => p.position === "終盤" || p.position === "ラスト"
-      ),
-    },
-  ];
+  return SHELF_DEFINITIONS.map((def) => ({
+    title: def.title,
+    punchlines: def.tag ? all.filter((p) => resolveTags(p).includes(def.tag!)) : all,
+  }));
 }

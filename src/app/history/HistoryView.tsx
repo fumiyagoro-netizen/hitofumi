@@ -40,7 +40,7 @@ export default function HistoryView() {
   return (
     <div className="min-h-dvh">
       <div
-        className="sticky top-0 z-10 bg-[rgba(11,11,13,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
+        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
         style={{ padding: "12px 20px" }}
       >
         <div className="flex items-center justify-between">
@@ -60,7 +60,7 @@ export default function HistoryView() {
               まだ閲覧履歴がありません
             </div>
             <div className="font-gothic text-[12px] text-white/15 text-center" style={{ marginTop: 6 }}>
-              パンチラインをタップすると<br />ここに記録されます
+              ひとふみをタップすると<br />ここに記録されます
             </div>
           </div>
         ) : (

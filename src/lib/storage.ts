@@ -77,3 +77,90 @@ export function addReadWork(workId: string): string[] {
   setItem("readWorks", next);
   return next;
 }
+
+// ---------------------------------------------------------------------------
+// Reading progress (page-level tracking per work)
+// ---------------------------------------------------------------------------
+
+export interface ReadingProgress {
+  workId: string;
+  /** Current page index (0-based) */
+  page: number;
+  /** Total pages in the current reading session */
+  totalPages: number;
+  /** "horizontal" | "vertical" */
+  direction: string;
+  /** Section index for horizontal mode */
+  sectionIndex?: number;
+  /** Scroll position ratio (0-1) for horizontal mode */
+  scrollRatio?: number;
+  updatedAt: number;
+}
+
+export function getReadingProgress(): ReadingProgress[] {
+  return getItem<ReadingProgress[]>("readingProgress", []);
+}
+
+export function getWorkProgress(workId: string): ReadingProgress | undefined {
+  return getReadingProgress().find((p) => p.workId === workId);
+}
+
+export function saveReadingProgress(progress: ReadingProgress): ReadingProgress[] {
+  const list = getReadingProgress().filter((p) => p.workId !== progress.workId);
+  const next = [{ ...progress, updatedAt: Date.now() }, ...list];
+  setItem("readingProgress", next);
+  return next;
+}
+
+// ---------------------------------------------------------------------------
+// Bookmarks / sticky notes (付箋)
+// ---------------------------------------------------------------------------
+
+export interface Bookmark {
+  id: string;
+  workId: string;
+  sectionIndex: number;
+  /** Character offset within the section text */
+  charOffset: number;
+  /** Short excerpt of the bookmarked text */
+  excerpt: string;
+  /** User's note */
+  note: string;
+  createdAt: number;
+}
+
+const MAX_BOOKMARKS = 500;
+
+export function getBookmarks(): Bookmark[] {
+  return getItem<Bookmark[]>("bookmarks", []);
+}
+
+export function getWorkBookmarks(workId: string): Bookmark[] {
+  return getBookmarks().filter((b) => b.workId === workId);
+}
+
+export function addBookmark(bookmark: Omit<Bookmark, "id" | "createdAt">): Bookmark[] {
+  const all = getBookmarks();
+  const entry: Bookmark = {
+    ...bookmark,
+    id: `bm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: Date.now(),
+  };
+  const next = [entry, ...all].slice(0, MAX_BOOKMARKS);
+  setItem("bookmarks", next);
+  return next;
+}
+
+export function updateBookmarkNote(id: string, note: string): Bookmark[] {
+  const all = getBookmarks().map((b) =>
+    b.id === id ? { ...b, note } : b
+  );
+  setItem("bookmarks", all);
+  return all;
+}
+
+export function removeBookmark(id: string): Bookmark[] {
+  const next = getBookmarks().filter((b) => b.id !== id);
+  setItem("bookmarks", next);
+  return next;
+}

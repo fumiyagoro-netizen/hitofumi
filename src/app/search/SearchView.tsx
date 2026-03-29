@@ -53,7 +53,7 @@ export default function SearchView() {
     <div className="min-h-dvh">
       {/* Header with search input */}
       <div
-        className="sticky top-0 z-10 bg-[rgba(11,11,13,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
+        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
         style={{ padding: "12px 20px" }}
       >
         <div className="flex items-center" style={{ gap: 12 }}>
@@ -88,7 +88,7 @@ export default function SearchView() {
           <div className="flex flex-col items-center" style={{ padding: "60px 20px" }}>
             <div className="text-[40px] mb-4" style={{ opacity: 0.1 }}>🔍</div>
             <div className="font-gothic text-[13px] text-white/20 text-center">
-              作品名、作者名、感情キーワードで<br />パンチラインや作品を検索できます
+              作品名、作者名、感情キーワードで<br />ひとふみや作品を検索できます
             </div>
           </div>
         ) : !hasResults ? (
@@ -144,7 +144,7 @@ export default function SearchView() {
             {results.punchlines.length > 0 && (
               <div>
                 <div className="font-gothic text-[12px] text-white/25 font-bold" style={{ marginBottom: 12 }}>
-                  パンチライン（{results.punchlines.length}件）
+                  ひとふみ（{results.punchlines.length}件）
                 </div>
                 <div className="grid grid-cols-2" style={{ gap: 12 }}>
                   {results.punchlines.map((pl) => (

@@ -1,6 +1,7 @@
 import { getAllWorks } from "@/lib/data";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
+import BookCover from "@/components/BookCover";
 
 export default function WorksPage() {
   const works = getAllWorks().sort((a, b) => a.author.localeCompare(b.author, "ja"));
@@ -8,7 +9,7 @@ export default function WorksPage() {
   return (
     <div className="min-h-dvh">
       <div
-        className="sticky top-0 z-10 bg-[rgba(11,11,13,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
+        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
         style={{ padding: "12px 20px" }}
       >
         <div className="flex items-center justify-between">
@@ -37,14 +38,7 @@ export default function WorksPage() {
                 gap: 14,
               }}
             >
-              <div
-                className="rounded-lg shrink-0"
-                style={{
-                  width: 44,
-                  height: 60,
-                  background: `linear-gradient(150deg, ${w.gradient[0]}, ${w.gradient[1]})`,
-                }}
-              />
+              <BookCover gradient={w.gradient as [string, string]} size="sm" />
               <div className="flex-1 min-w-0">
                 <div className="font-mincho text-[14px] text-white/80 truncate">
                   {w.title}

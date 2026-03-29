@@ -78,7 +78,7 @@ export default function ExplanationView({ punchline: pl, work, siblings }: Props
             boxShadow: "0 6px 24px rgba(108,92,231,0.3)",
           }}
         >
-          この作品を読んでみる →
+          あらすじを見てみる →
         </Link>
         <Link
           href={`/work/${work.work_id}/read`}
@@ -90,7 +90,7 @@ export default function ExplanationView({ punchline: pl, work, siblings }: Props
             border: "1px solid rgba(0,206,201,0.15)",
           }}
         >
-          いきなり本文を読む →
+          本文を読む →
         </Link>
       </div>
 
@@ -98,7 +98,7 @@ export default function ExplanationView({ punchline: pl, work, siblings }: Props
       {siblings.length > 0 && (
         <div className="animate-fade-up" style={{ marginTop: 48, animationDelay: "0.3s" }}>
           <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 16 }}>
-            『{work.title}』の他のパンチライン
+            『{work.title}』の他のひとふみ
           </div>
           <div
             className="flex overflow-x-auto hide-scrollbar"
