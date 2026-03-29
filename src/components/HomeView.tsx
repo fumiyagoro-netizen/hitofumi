@@ -7,12 +7,18 @@ import PunchlineCard from "@/components/PunchlineCard";
 import Link from "next/link";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
 
-interface Props {
-  shelves: AutoShelf[];
+interface AuthorGroup {
+  author: string;
   works: Work[];
 }
 
-export default function HomeView({ shelves, works }: Props) {
+interface Props {
+  shelves: AutoShelf[];
+  works: Work[];
+  authors: AuthorGroup[];
+}
+
+export default function HomeView({ shelves, works, authors }: Props) {
   const seed = useMemo(() => dateSeed(), []);
 
   // 日替わりでシャッフルされた棚データ
@@ -45,6 +51,12 @@ export default function HomeView({ shelves, works }: Props) {
   const shuffledWorks = useMemo(
     () => seededShuffle(works, seed + 13),
     [works, seed],
+  );
+
+  // 作者リストも日替わりでシャッフル
+  const shuffledAuthors = useMemo(
+    () => seededShuffle(authors, seed + 31),
+    [authors, seed],
   );
 
   return (
@@ -111,8 +123,15 @@ export default function HomeView({ shelves, works }: Props) {
         className="animate-fade-up"
         style={{ marginBottom: 32, animationDelay: "0.35s" }}
       >
-        <div style={{ padding: "0 24px", marginBottom: 14 }}>
-          <div className="text-[15px] font-bold font-gothic">作品から探す</div>
+        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 14 }}>
+          <div className="text-[15px] font-bold font-gothic">作品からさがす</div>
+          <Link
+            href="/works"
+            className="text-[12px] font-gothic no-underline"
+            style={{ color: "var(--color-accent)" }}
+          >
+            すべて見る
+          </Link>
         </div>
         <div
           className="flex overflow-x-auto hide-scrollbar"
@@ -146,6 +165,69 @@ export default function HomeView({ shelves, works }: Props) {
                   </div>
                   <div className="text-[10px] text-white/60 font-gothic">
                     {w.author}
+                  </div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Authors shelf */}
+      <div
+        className="animate-fade-up"
+        style={{ marginBottom: 32, animationDelay: "0.4s" }}
+      >
+        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 14 }}>
+          <div className="text-[15px] font-bold font-gothic">作者からさがす</div>
+          <Link
+            href="/authors"
+            className="text-[12px] font-gothic no-underline"
+            style={{ color: "var(--color-accent)" }}
+          >
+            すべて見る
+          </Link>
+        </div>
+        <div
+          className="flex overflow-x-auto hide-scrollbar"
+          style={{ gap: 12, padding: "0 24px" }}
+        >
+          {shuffledAuthors.map((group) => (
+            <Link
+              key={group.author}
+              href={`/authors#${encodeURIComponent(group.author)}`}
+              className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97] no-underline"
+            >
+              <div
+                className="rounded-xl flex flex-col justify-between"
+                style={{
+                  width: 130,
+                  height: 100,
+                  padding: "14px 14px 12px",
+                  background: "rgba(255,255,255,0.03)",
+                  border: "1px solid rgba(255,255,255,0.06)",
+                }}
+              >
+                <div className="font-gothic text-[14px] font-bold text-white/70">
+                  {group.author}
+                </div>
+                <div className="flex items-center" style={{ gap: 6 }}>
+                  <div className="flex" style={{ gap: -4 }}>
+                    {group.works.slice(0, 3).map((w) => (
+                      <div
+                        key={w.work_id}
+                        className="rounded shrink-0"
+                        style={{
+                          width: 18,
+                          height: 24,
+                          background: `linear-gradient(150deg, ${w.gradient[0]}, ${w.gradient[1]})`,
+                          marginRight: -2,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <div className="font-gothic text-[10px] text-white/25">
+                    {group.works.length}作品
                   </div>
                 </div>
               </div>

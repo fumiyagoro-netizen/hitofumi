@@ -140,6 +140,19 @@ export interface AutoShelf {
   punchlines: (Punchline & { work: Work })[];
 }
 
+/** 作者ごとに作品をグループ化 */
+export function getWorksByAuthor(): { author: string; works: Work[] }[] {
+  const map = new Map<string, Work[]>();
+  for (const w of works) {
+    const list = map.get(w.author) || [];
+    list.push(w);
+    map.set(w.author, list);
+  }
+  return Array.from(map.entries())
+    .map(([author, ws]) => ({ author, works: ws }))
+    .sort((a, b) => b.works.length - a.works.length);
+}
+
 export function getAutoShelves(): AutoShelf[] {
   const all = getAllPunchlines();
 
