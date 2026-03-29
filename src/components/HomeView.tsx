@@ -25,7 +25,7 @@ interface Props {
 
 export default function HomeView({ shelves, works, authors, openings }: Props) {
   const seed = useMemo(() => dateSeed(), []);
-  const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
+  const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress, theme, toggleTheme } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
 
   // Re-sync readingProgress from localStorage on mount
@@ -94,31 +94,62 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
     <div className="animate-fade-up">
       {/* Header */}
       <header
-        className="sticky top-0 z-50 flex items-center justify-between bg-[rgba(19,19,22,0.88)] backdrop-blur-[20px]"
-        style={{ padding: "16px 24px" }}
+        className="sticky top-0 z-50 flex items-center justify-between backdrop-blur-[20px]"
+        style={{ padding: "16px 24px", background: theme === "light" ? "rgba(245,243,239,0.88)" : "rgba(19,19,22,0.88)" }}
       >
         <div>
           <div className="font-mincho text-xl font-extrabold tracking-wider">
             ひとふみ
           </div>
-          <div className="font-gothic text-[8px] tracking-[0.2em] mt-0.5 text-white/30">
+          <div className="font-gothic text-[8px] tracking-[0.2em] mt-0.5" style={{ color: theme === "light" ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.3)" }}>
             一文から始まる読書体験
           </div>
         </div>
         <div className="flex items-center" style={{ gap: 6 }}>
-          <Link href="/search" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round">
+          <button
+            onClick={toggleTheme}
+            className="flex items-center justify-center rounded-xl border-none cursor-pointer"
+            style={{ width: 36, height: 36, background: theme === "light" ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)" }}
+            aria-label={theme === "dark" ? "ライトモードに切り替え" : "ダークモードに切り替え"}
+          >
+            {theme === "dark" ? (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="5" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            ) : (
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </Link>
+          <Link href="/search" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
           </Link>
-          <Link href="/favorites" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Link href="/favorites" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
             </svg>
           </Link>
-          <Link href="/history" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <Link href="/history" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
@@ -177,7 +208,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           style={{ marginBottom: 32, animationDelay: "0.08s" }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-white/90">
+            <div className="text-[16px] font-bold font-gothic text-text/90">
               続きを読む
             </div>
           </div>
@@ -235,7 +266,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           style={{ marginBottom: 32, animationDelay: "0.09s" }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-white/90">
+            <div className="text-[16px] font-bold font-gothic text-text/90">
               あなたへのおすすめ
             </div>
           </div>
@@ -267,7 +298,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-white/90">
+            <div className="text-[16px] font-bold font-gothic text-text/90">
               {shelf.title}
             </div>
           </div>
@@ -295,7 +326,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           style={{ marginBottom: 40, animationDelay: "0.18s" }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-white/90">
+            <div className="text-[16px] font-bold font-gothic text-text/90">
               書きだしのひとふみ
             </div>
           </div>
@@ -327,7 +358,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-white/90">
+            <div className="text-[16px] font-bold font-gothic text-text/90">
               {shelf.title}
             </div>
           </div>
@@ -354,7 +385,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         style={{ marginBottom: 32, animationDelay: "0.35s" }}
       >
         <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div className="text-[16px] font-bold font-gothic text-white/90">作品を読む</div>
+          <div className="text-[16px] font-bold font-gothic text-text/90">作品を読む</div>
           <Link
             href="/works"
             className="text-[12px] font-gothic no-underline"
@@ -394,7 +425,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         style={{ marginBottom: 32, animationDelay: "0.4s" }}
       >
         <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div className="text-[16px] font-bold font-gothic text-white/90">作者で選ぶ</div>
+          <div className="text-[16px] font-bold font-gothic text-text/90">作者で選ぶ</div>
           <Link
             href="/authors"
             className="text-[12px] font-gothic no-underline"
@@ -419,11 +450,11 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
                   width: 140,
                   height: 100,
                   padding: "16px 16px 14px",
-                  background: "rgba(255,255,255,0.04)",
-                  border: "1px solid rgba(255,255,255,0.07)",
+                  background: "var(--color-subtle)",
+                  border: "1px solid var(--color-subtle)",
                 }}
               >
-                <div className="font-gothic text-[14px] font-bold text-white/80">
+                <div className="font-gothic text-[14px] font-bold text-text/80">
                   {group.author}
                 </div>
                 <div className="flex items-center" style={{ gap: 6 }}>
@@ -437,7 +468,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
                       />
                     ))}
                   </div>
-                  <div className="font-gothic text-[10px] text-white/35">
+                  <div className="font-gothic text-[10px] text-muted">
                     {group.works.length}作品
                   </div>
                 </div>
@@ -449,25 +480,25 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
 
       {/* Footer */}
       <div
-        className="text-center border-t border-white/[0.04]"
-        style={{ padding: "40px 24px 32px" }}
+        className="text-center"
+        style={{ padding: "40px 24px 32px", borderTop: "1px solid var(--color-subtle)" }}
       >
-        <div className="font-mincho text-[13px] text-white/20 leading-[2]" style={{ marginBottom: 16 }}>
+        <div className="font-mincho text-[13px] text-text/20 leading-[2]" style={{ marginBottom: 16 }}>
           名作ぜんぶタダ　一文からの一踏
         </div>
         <button
           onClick={() => setShowFeedback(true)}
           className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
           style={{
-            color: "rgba(255,255,255,0.35)",
+            color: "var(--color-muted)",
             padding: "8px 20px",
             marginBottom: 12,
-            background: "rgba(255,255,255,0.04)",
+            background: "var(--color-subtle)",
           }}
         >
           ご意見・不具合報告
         </button>
-        <div className="text-[10px] text-white/[0.15] font-gothic">
+        <div className="text-[10px] text-text/15 font-gothic">
           ひとふみ — Powered by 青空文庫
         </div>
       </div>

@@ -89,6 +89,55 @@ export function getPersonalizedRecommendations(
 }
 
 /**
+ * 完成した作品に基づいて関連作品をスコアリングして返す（クライアントサイド用）。
+ *
+ * スコアリング基準:
+ * - 同じ作者 → +5
+ * - 近い時代（10年以内）→ +3
+ * - 読書時間が近い（10分以内）→ +1
+ * - 未読作品 → +2
+ * - ランダムジッターで多様性確保
+ */
+export function getRelatedWorks(
+  completedWorkId: string,
+  otherWorks: Work[],
+  readWorks: string[],
+  count: number = 3,
+): Work[] {
+  const completedWork = otherWorks.find((w) => w.work_id === completedWorkId);
+  // completedWork might not be in otherWorks (it's the current work), so look it up from allWorks
+  const allWorks = getAllWorks();
+  const baseWork = completedWork ?? allWorks.find((w) => w.work_id === completedWorkId);
+  if (!baseWork) return otherWorks.slice(0, count);
+
+  const readSet = new Set(readWorks);
+
+  const scored = otherWorks.map((w) => {
+    let score = 0;
+
+    // Same author
+    if (w.author === baseWork.author) score += 5;
+
+    // Similar era (within 10 years)
+    if (Math.abs(w.year - baseWork.year) <= 10) score += 3;
+
+    // Similar reading time (within 10 minutes)
+    if (Math.abs(w.reading_time_min - baseWork.reading_time_min) <= 10) score += 1;
+
+    // Not yet read
+    if (!readSet.has(w.work_id)) score += 2;
+
+    // Random jitter for variety
+    score += Math.random() * 1.5;
+
+    return { work: w, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, count).map((s) => s.work);
+}
+
+/**
  * 読書中の作品を「続きを読む」として返す
  */
 export function getContinueReading(

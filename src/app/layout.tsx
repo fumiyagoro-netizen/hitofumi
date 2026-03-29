@@ -3,6 +3,7 @@ import { Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
 import "./globals.css";
 import { UserDataProvider } from "@/contexts/UserDataContext";
 import InstallPrompt from "@/components/InstallPrompt";
+import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700", "800"],
@@ -43,11 +44,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
+    <html lang="ja" className={`${mincho.variable} ${gothic.variable}`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("hitofumi:theme");if(t==="light")document.documentElement.classList.add("light")}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>
         <UserDataProvider>
           {children}
           <InstallPrompt />
+          <ServiceWorkerRegistration />
         </UserDataProvider>
       </body>
     </html>

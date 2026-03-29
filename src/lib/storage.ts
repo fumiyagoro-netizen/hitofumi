@@ -164,3 +164,42 @@ export function removeBookmark(id: string): Bookmark[] {
   setItem("bookmarks", next);
   return next;
 }
+
+// ---------------------------------------------------------------------------
+// Theme (dark / light)
+// ---------------------------------------------------------------------------
+
+export type Theme = "dark" | "light";
+
+export function getTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  try {
+    const raw = localStorage.getItem(PREFIX + "theme");
+    return raw === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+export function setTheme(theme: Theme): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(PREFIX + "theme", theme);
+  } catch {
+    // QuotaExceeded or private browsing — silently ignore
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Dwell time tracking (punchlineId → total milliseconds)
+// ---------------------------------------------------------------------------
+
+export function getDwellTimes(): Record<string, number> {
+  return getItem<Record<string, number>>("dwellTime", {});
+}
+
+export function addDwellTime(punchlineId: string, ms: number): void {
+  const times = getDwellTimes();
+  times[punchlineId] = (times[punchlineId] ?? 0) + ms;
+  setItem("dwellTime", times);
+}

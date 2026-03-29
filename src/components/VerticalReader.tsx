@@ -5,9 +5,11 @@ import type { Section, Work } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
 import { renderLineWithHighlights } from "@/lib/highlight";
-import { randomShuffle } from "@/lib/shuffle";
+import { getRelatedWorks } from "@/lib/recommend";
+import { getReadWorks } from "@/lib/storage";
 import BookCover from "@/components/BookCover";
 import Link from "next/link";
+import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   sections: Section[];
@@ -39,6 +41,8 @@ export default function VerticalReader({
   bookmarkMode,
   onBookmarkTap,
 }: Props) {
+  const { theme } = useUserData();
+  const isLight = theme === "light";
   const cardRef = useRef<HTMLDivElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -66,7 +70,21 @@ export default function VerticalReader({
   const onProgressChangeRef = useRef(onProgressChange);
   onProgressChangeRef.current = onProgressChange;
 
-  const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 3), [otherWorks]);
+  const recommendedWorks = useMemo(() => {
+    const readWorks = getReadWorks();
+    return getRelatedWorks(work.work_id, otherWorks, readWorks, 3);
+  }, [work.work_id, otherWorks]);
+
+  const readingStreak = useMemo(() => {
+    const readWorks = getReadWorks();
+    // Include the current work being completed
+    const count = readWorks.includes(work.work_id) ? readWorks.length : readWorks.length + 1;
+    return count;
+  }, [work.work_id]);
+
+  const highlightedPunchlines = useMemo(() => {
+    return work.punchlines.slice(0, 3);
+  }, [work.punchlines]);
 
   // ── Derived values ──
   const getTotalPages = () => textPagesRef.current + 1;
@@ -349,7 +367,7 @@ export default function VerticalReader({
   return (
     <div className="flex-1 flex flex-col min-h-0 animate-fade-up" style={{ padding: "12px 16px 16px" }}>
       {/* Page indicator */}
-      <div className="text-center text-xs text-white/30 font-gothic" style={{ marginBottom: 8 }}>
+      <div className="text-center text-xs text-muted font-gothic" style={{ marginBottom: 8 }}>
         <span ref={pageIndicatorRef} style={{ color: accentColor, fontWeight: 700 }}>
           {pageRef.current + 1}
         </span>
@@ -362,11 +380,17 @@ export default function VerticalReader({
         ref={cardRef}
         className="flex-1 min-h-0 rounded-2xl relative select-none"
         style={{
-          background: "linear-gradient(145deg, rgba(35,33,30,0.95), rgba(25,24,22,0.98))",
-          border: bookmarkMode ? "1px solid rgba(253,203,110,0.3)" : "1px solid rgba(255,255,255,0.06)",
+          background: isLight
+            ? "linear-gradient(145deg, rgba(255,252,247,0.98), rgba(245,240,232,0.95))"
+            : "linear-gradient(145deg, rgba(35,33,30,0.95), rgba(25,24,22,0.98))",
+          border: bookmarkMode
+            ? "1px solid rgba(253,203,110,0.3)"
+            : isLight ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.06)",
           boxShadow: bookmarkMode
             ? "0 4px 24px rgba(253,203,110,0.15), inset 0 1px 0 rgba(255,255,255,0.03)"
-            : "0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)",
+            : isLight
+              ? "0 4px 24px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.5)"
+              : "0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)",
           padding: "24px 20px",
           touchAction: "pan-y",
           transition: "border 0.2s ease, box-shadow 0.2s ease",
@@ -397,7 +421,9 @@ export default function VerticalReader({
         {/* Paper texture */}
         <div
           className="absolute inset-0 pointer-events-none rounded-2xl"
-          style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.02), transparent 70%)" }}
+          style={{ background: isLight
+            ? "radial-gradient(ellipse at 30% 20%, rgba(0,0,0,0.01), transparent 70%)"
+            : "radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.02), transparent 70%)" }}
         />
 
         {/* Text content */}
@@ -417,7 +443,7 @@ export default function VerticalReader({
               whiteSpace: "pre-wrap",
               fontFamily: "var(--font-mincho), 'Shippori Mincho', serif",
               fontSize, lineHeight: 2.4,
-              color: "rgba(255,255,255,0.78)",
+              color: isLight ? "rgba(44,44,46,0.85)" : "rgba(255,255,255,0.78)",
               willChange: "transform",
             }}
           >
@@ -445,50 +471,86 @@ export default function VerticalReader({
         {/* Completion overlay */}
         <div
           data-completion
-          className="absolute inset-0 flex-col items-center justify-center animate-fade-up"
-          style={{ padding: "32px 24px", zIndex: 5, display: "none" }}
+          className="absolute inset-0 flex-col items-center animate-fade-up"
+          style={{ padding: "24px 20px", zIndex: 5, display: "none", overflowY: "auto" }}
         >
-          <div className="text-center" style={{ marginBottom: 28 }}>
-            <div className="text-[11px] font-gothic tracking-[0.2em] text-white/20" style={{ marginBottom: 8 }}>
+          {/* Reading streak */}
+          {readingStreak > 1 && (
+            <div className="text-center" style={{ marginBottom: 12 }}>
+              <div
+                className="inline-block font-gothic text-[11px] rounded-full"
+                style={{ padding: "4px 14px", color: "var(--color-accent)", background: "rgba(108,92,231,0.1)", border: "1px solid rgba(108,92,231,0.15)" }}
+              >
+                {readingStreak}作品目の読了です！
+              </div>
+            </div>
+          )}
+
+          <div className="text-center" style={{ marginBottom: 20 }}>
+            <div className="text-[11px] font-gothic tracking-[0.2em] text-text/20" style={{ marginBottom: 6 }}>
               ― 読了 ―
             </div>
-            <div className="font-mincho text-lg text-white/60">『{work.title}』</div>
+            <div className="font-mincho text-lg text-text/60">『{work.title}』</div>
           </div>
 
-          <div className="flex flex-col w-full" style={{ gap: 10, maxWidth: 320, marginBottom: 24, margin: "0 auto 24px" }}>
+          {/* Punchlines from the completed work */}
+          {highlightedPunchlines.length > 0 && (
+            <div className="w-full" style={{ maxWidth: 320, margin: "0 auto 20px" }}>
+              <div className="font-gothic text-[11px] text-text/30" style={{ marginBottom: 8 }}>
+                この作品のひとふみ
+              </div>
+              <div className="flex flex-col" style={{ gap: 6 }}>
+                {highlightedPunchlines.map((pl) => (
+                  <div
+                    key={pl.id}
+                    className="rounded-xl font-mincho text-[12px] text-text/60 leading-relaxed"
+                    style={{
+                      padding: "10px 14px",
+                      background: `linear-gradient(135deg, ${work.gradient[0]}12, ${work.gradient[1]}08)`,
+                      border: `1px solid ${work.gradient[0]}20`,
+                    }}
+                  >
+                    {pl.text.length > 60 ? pl.text.slice(0, 60) + "…" : pl.text}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col w-full" style={{ gap: 8, maxWidth: 320, margin: "0 auto 20px" }}>
             <Link
               href={`/work/${work.work_id}`}
               className="block text-center rounded-[14px] text-[13px] font-gothic no-underline"
-              style={{ padding: "14px 20px", color: "var(--color-accent)", background: "rgba(108,92,231,0.08)", border: "1px solid rgba(108,92,231,0.15)" }}
+              style={{ padding: "12px 20px", color: "var(--color-accent)", background: "rgba(108,92,231,0.08)", border: "1px solid rgba(108,92,231,0.15)" }}
             >
               この作品のひとふみを見る
             </Link>
             <Link
               href="/"
               className="block text-center rounded-[14px] text-[13px] font-gothic no-underline"
-              style={{ padding: "14px 20px", color: "rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+              style={{ padding: "12px 20px", color: "var(--color-muted)", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)" }}
             >
               ← ホームに戻る
             </Link>
           </div>
 
-          {shuffledOtherWorks.length > 0 && (
+          {recommendedWorks.length > 0 && (
             <div className="w-full" style={{ maxWidth: 320, margin: "0 auto" }}>
-              <div className="font-gothic text-[12px] text-white/30" style={{ marginBottom: 10 }}>他の作品を読む</div>
+              <div className="font-gothic text-[12px] text-text/30" style={{ marginBottom: 10 }}>この作品が好きなら</div>
               <div className="flex flex-col" style={{ gap: 8 }}>
-                {shuffledOtherWorks.map((w) => (
+                {recommendedWorks.map((w) => (
                   <Link
                     key={w.work_id}
                     href={`/work/${w.work_id}`}
                     className="flex items-center rounded-xl no-underline"
-                    style={{ padding: "12px 14px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 12 }}
+                    style={{ padding: "12px 14px", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)", gap: 12 }}
                   >
                     <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
                     <div className="flex-1 min-w-0">
-                      <div className="font-mincho text-[13px] text-white/80 truncate">{w.title}</div>
-                      <div className="font-gothic text-[10px] text-white/30">{w.author}</div>
+                      <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
+                      <div className="font-gothic text-[10px] text-text/30">{w.author}</div>
                     </div>
-                    <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
+                    <div className="font-gothic text-[10px] text-text/20 shrink-0">約{w.reading_time_min}分</div>
                   </Link>
                 ))}
               </div>
@@ -504,15 +566,15 @@ export default function VerticalReader({
 
         {/* Tap hints */}
         <div className="absolute bottom-4 left-0 right-0 flex justify-between pointer-events-none px-6">
-          <span className="text-[10px] text-white/[0.06] font-gothic">次へ</span>
-          <span className="text-[10px] text-white/[0.06] font-gothic">前へ</span>
+          <span className="text-[10px] text-text/[0.06] font-gothic">次へ</span>
+          <span className="text-[10px] text-text/[0.06] font-gothic">前へ</span>
         </div>
       </div>
 
       {/* Progress bar */}
       <div style={{ padding: "12px 8px 0" }}>
         <div className="flex items-center" style={{ gap: 12 }}>
-          <span className="text-[10px] text-white/20 font-gothic" style={{ minWidth: 20, textAlign: "right" }}>
+          <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20, textAlign: "right" }}>
             {totalPages}
           </span>
           <div
@@ -526,7 +588,7 @@ export default function VerticalReader({
           >
             <div
               className="w-full rounded-full overflow-hidden"
-              style={{ height: 2, marginTop: 7, background: "rgba(255,255,255,0.06)", pointerEvents: "none" }}
+              style={{ height: 2, marginTop: 7, background: "var(--color-subtle)", pointerEvents: "none" }}
             >
               <div
                 ref={progressFillRef}
@@ -539,7 +601,7 @@ export default function VerticalReader({
               />
             </div>
           </div>
-          <span className="text-[10px] text-white/20 font-gothic" style={{ minWidth: 20 }}>
+          <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20 }}>
             {pageRef.current + 1}
           </span>
         </div>
