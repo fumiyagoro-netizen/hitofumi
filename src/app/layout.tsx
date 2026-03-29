@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
 import "./globals.css";
 import { UserDataProvider } from "@/contexts/UserDataContext";
+import InstallPrompt from "@/components/InstallPrompt";
 
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700", "800"],
@@ -44,7 +45,10 @@ export default function RootLayout({
   return (
     <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
       <body>
-        <UserDataProvider>{children}</UserDataProvider>
+        <UserDataProvider>
+          {children}
+          <InstallPrompt />
+        </UserDataProvider>
       </body>
     </html>
   );
