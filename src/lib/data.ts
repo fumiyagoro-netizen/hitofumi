@@ -36,7 +36,6 @@ import wagahaiData from "@/data/works/wagahai.json";
 import tonoData from "@/data/works/tono.json";
 import kazetachinuData from "@/data/works/kazetachinu.json";
 import koyahijiriData from "@/data/works/koyahijiri.json";
-import kinosakiData from "@/data/works/kinosaki.json";
 import chiisakiData from "@/data/works/chiisaki.json";
 import toshishunData from "@/data/works/toshishun.json";
 import takasebuneData from "@/data/works/takasebune.json";
@@ -45,7 +44,8 @@ import gongitsuneData from "@/data/works/gongitsune.json";
 import umareiduruData from "@/data/works/umareiduru.json";
 import meotozenzaiData from "@/data/works/meotozenzai.json";
 import hakaiData from "@/data/works/hakai.json";
-import ginnosajiData from "@/data/works/ginnosaji.json";
+import sakuranomoriData from "@/data/works/sakuranomori.json";
+import musashinoData from "@/data/works/musashino.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -85,7 +85,6 @@ const works: Work[] = [
   tonoData as Work,
   kazetachinuData as Work,
   koyahijiriData as Work,
-  kinosakiData as Work,
   chiisakiData as Work,
   toshishunData as Work,
   takasebuneData as Work,
@@ -94,7 +93,8 @@ const works: Work[] = [
   umareiduruData as Work,
   meotozenzaiData as Work,
   hakaiData as Work,
-  ginnosajiData as Work,
+  sakuranomoriData as Work,
+  musashinoData as Work,
 ];
 
 export function getAllWorks(): Work[] {
