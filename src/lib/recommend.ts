@@ -1,4 +1,4 @@
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import type { HistoryEntry } from "@/lib/storage";
 import { getAllPunchlines, getPunchline, getAllWorks } from "@/lib/data";
 
@@ -18,7 +18,7 @@ export function getPersonalizedRecommendations(
   history: HistoryEntry[],
   readWorks: string[],
   count: number = 8,
-): (Punchline & { work: Work })[] {
+): (Punchline & { work: WorkMeta })[] {
   // No user data → return empty (caller should fall back to default shelves)
   if (favorites.length === 0 && history.length === 0) {
     return [];
@@ -76,7 +76,7 @@ export function getPersonalizedRecommendations(
 
   // Deduplicate by work (max 2 per work for variety)
   const workCount = new Map<string, number>();
-  const result: (Punchline & { work: Work })[] = [];
+  const result: (Punchline & { work: WorkMeta })[] = [];
   for (const { pl } of scored) {
     const wc = workCount.get(pl.work.work_id) || 0;
     if (wc >= 2) continue;
@@ -100,10 +100,10 @@ export function getPersonalizedRecommendations(
  */
 export function getRelatedWorks(
   completedWorkId: string,
-  otherWorks: Work[],
+  otherWorks: WorkMeta[],
   readWorks: string[],
   count: number = 3,
-): Work[] {
+): WorkMeta[] {
   const completedWork = otherWorks.find((w) => w.work_id === completedWorkId);
   // completedWork might not be in otherWorks (it's the current work), so look it up from allWorks
   const allWorks = getAllWorks();
@@ -142,7 +142,7 @@ export function getRelatedWorks(
  */
 export function getContinueReading(
   readingProgress: { workId: string; page: number; totalPages: number; direction: string; scrollRatio?: number }[],
-): Work[] {
+): WorkMeta[] {
   const allWorks = getAllWorks();
   return readingProgress
     .filter((p) => {
@@ -156,5 +156,5 @@ export function getContinueReading(
       return false;
     })
     .map((p) => allWorks.find((w) => w.work_id === p.workId))
-    .filter(Boolean) as Work[];
+    .filter(Boolean) as WorkMeta[];
 }

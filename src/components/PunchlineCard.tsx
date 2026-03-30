@@ -1,12 +1,12 @@
 "use client";
 
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import BookCover from "@/components/BookCover";
 import Link from "next/link";
 
 interface Props {
   punchline: Punchline;
-  work: Work;
+  work: WorkMeta;
   size?: "normal" | "hero";
   href?: string;
 }

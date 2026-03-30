@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import Tag from "@/components/Tag";
 import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
   punchline: Punchline;
-  work: Work;
+  work: WorkMeta;
   prevId: string | null;
   nextId: string | null;
 }

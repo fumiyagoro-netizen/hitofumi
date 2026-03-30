@@ -1,18 +1,18 @@
 "use client";
 
 import { useCallback, useRef, useEffect } from "react";
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 
 interface ShareCardProps {
   punchline: Punchline;
-  work: Work;
+  work: WorkMeta;
   onReady?: (canvas: HTMLCanvasElement) => void;
 }
 
 function drawShareCard(
   canvas: HTMLCanvasElement,
   punchline: Punchline,
-  work: Work
+  work: WorkMeta
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -141,7 +141,7 @@ export default function ShareCard({ punchline, work, onReady }: ShareCardProps) 
 export async function shareAsImage(
   canvas: HTMLCanvasElement,
   punchline: Punchline,
-  work: Work
+  work: WorkMeta
 ): Promise<"shared" | "downloaded" | "error"> {
   return new Promise((resolve) => {
     canvas.toBlob(async (blob) => {

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState, useCallback } from "react";
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import ShareCard, { shareAsImage } from "./ShareCard";
 
 interface ShareModalProps {
   punchline: Punchline;
-  work: Work;
+  work: WorkMeta;
   onClose: () => void;
 }
 

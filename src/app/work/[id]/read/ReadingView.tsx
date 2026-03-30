@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import type { Work } from "@/types/content";
+import type { Work, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import BookCover from "@/components/BookCover";
 import VerticalReader from "@/components/VerticalReader";
@@ -15,7 +15,7 @@ import { getWorkProgress as getWorkProgressDirect, saveReadingProgress as savePr
 
 interface Props {
   work: Work;
-  otherWorks: Work[];
+  otherWorks: WorkMeta[];
 }
 
 export default function ReadingView({ work, otherWorks }: Props) {

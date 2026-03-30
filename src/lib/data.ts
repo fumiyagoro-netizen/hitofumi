@@ -1,4 +1,4 @@
-import type { Work, Punchline, Shelf } from "@/types/content";
+import type { Work, WorkMeta, Punchline, Shelf } from "@/types/content";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -97,33 +97,47 @@ const works: Work[] = [
   musashinoData as Work,
 ];
 
-export function getAllWorks(): Work[] {
-  return works;
+/** sectionsを除外した軽量Work */
+function stripSections(w: Work): WorkMeta {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { sections, ...meta } = w;
+  return meta;
 }
 
-export function getWork(workId: string): Work | undefined {
+export function getAllWorks(): WorkMeta[] {
+  return works.map(stripSections);
+}
+
+/** sections付きの完全データ（読書ページ専用） */
+export function getWorkFull(workId: string): Work | undefined {
   return works.find((w) => w.work_id === workId);
 }
 
-export function getPunchline(punchlineId: string): (Punchline & { work: Work }) | undefined {
+export function getWork(workId: string): WorkMeta | undefined {
+  const w = works.find((w) => w.work_id === workId);
+  return w ? stripSections(w) : undefined;
+}
+
+export function getPunchline(punchlineId: string): (Punchline & { work: WorkMeta }) | undefined {
   for (const work of works) {
     const pl = work.punchlines.find((p) => p.id === punchlineId);
-    if (pl) return { ...pl, work };
+    if (pl) return { ...pl, work: stripSections(work) };
   }
   return undefined;
 }
 
 /** 全パンチラインを取得 */
-export function getAllPunchlines(): (Punchline & { work: Work })[] {
-  return works.flatMap((work) =>
-    work.punchlines.map((pl) => ({ ...pl, work }))
-  );
+export function getAllPunchlines(): (Punchline & { work: WorkMeta })[] {
+  return works.flatMap((work) => {
+    const meta = stripSections(work);
+    return work.punchlines.map((pl) => ({ ...pl, work: meta }));
+  });
 }
 
 /** 指定パンチラインの前後を取得（フィード順） */
 export function getAdjacentPunchlines(currentId: string): {
-  prev: (Punchline & { work: Work }) | null;
-  next: (Punchline & { work: Work }) | null;
+  prev: (Punchline & { work: WorkMeta }) | null;
+  next: (Punchline & { work: WorkMeta }) | null;
 } {
   const all = getAllPunchlines();
   const idx = all.findIndex((p) => p.id === currentId);
@@ -137,7 +151,7 @@ export function getAdjacentPunchlines(currentId: string): {
 export function getSiblingPunchlines(
   currentId: string,
   workId: string
-): (Punchline & { work: Work })[] {
+): (Punchline & { work: WorkMeta })[] {
   const work = getWork(workId);
   if (!work) return [];
   return work.punchlines
@@ -149,7 +163,7 @@ export function getSiblingPunchlines(
 export function getRandomPunchlines(
   excludeId: string,
   count: number
-): (Punchline & { work: Work })[] {
+): (Punchline & { work: WorkMeta })[] {
   const all = getAllPunchlines().filter((p) => p.id !== excludeId);
   const shuffled = [...all].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, count);
@@ -161,15 +175,15 @@ export function getRandomPunchlines(
  */
 export interface AutoShelf {
   title: string;
-  punchlines: (Punchline & { work: Work })[];
+  punchlines: (Punchline & { work: WorkMeta })[];
 }
 
 /** 作者ごとに作品をグループ化 */
-export function getWorksByAuthor(): { author: string; works: Work[] }[] {
-  const map = new Map<string, Work[]>();
+export function getWorksByAuthor(): { author: string; works: WorkMeta[] }[] {
+  const map = new Map<string, WorkMeta[]>();
   for (const w of works) {
     const list = map.get(w.author) || [];
-    list.push(w);
+    list.push(stripSections(w));
     map.set(w.author, list);
   }
   return Array.from(map.entries())
@@ -178,7 +192,7 @@ export function getWorksByAuthor(): { author: string; works: Work[] }[] {
 }
 
 /** 各作品の書き出しの一文を抽出 */
-export function getOpeningSentences(): (Punchline & { work: Work })[] {
+export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   return works.map((work) => {
     const firstSection = work.sections[0];
     if (!firstSection) return null;
@@ -220,9 +234,9 @@ export function getOpeningSentences(): (Punchline & { work: Work })[] {
       explanation: "",
       hook: "",
       gradient: work.gradient,
-      work,
+      work: stripSections(work),
     };
-  }).filter(Boolean) as (Punchline & { work: Work })[];
+  }).filter(Boolean) as (Punchline & { work: WorkMeta })[];
 }
 
 /**
@@ -250,7 +264,7 @@ function resolveTags(p: Punchline): string[] {
 }
 
 /** タグでフィルタしたひとふみを取得 */
-export function getPunchlinesByTag(tag: string): (Punchline & { work: Work })[] {
+export function getPunchlinesByTag(tag: string): (Punchline & { work: WorkMeta })[] {
   return getAllPunchlines().filter((p) => resolveTags(p).includes(tag));
 }
 

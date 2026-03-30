@@ -23,8 +23,8 @@ export interface Section {
   punchline_ids: string[];
 }
 
-/** 作品データ */
-export interface Work {
+/** 作品メタデータ（sectionsなし — 一覧・フィード用） */
+export interface WorkMeta {
   work_id: string;
   title: string;
   author: string;
@@ -34,8 +34,12 @@ export interface Work {
   one_line: string;
   summary: string;
   punchlines: Punchline[];
-  sections: Section[];
   gradient: [string, string];
+}
+
+/** 作品データ（読書ページ用） */
+export interface Work extends WorkMeta {
+  sections: Section[];
 }
 
 /** フィード用の棚 */

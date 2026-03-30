@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useCallback, useEffect, useMemo } from "react";
-import type { Section, Work } from "@/types/content";
+import type { Section, Work, WorkMeta } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
 import { renderLineWithHighlights } from "@/lib/highlight";
@@ -15,7 +15,7 @@ interface Props {
   readable: boolean;
   fontSize: number;
   work: Work;
-  otherWorks: Work[];
+  otherWorks: WorkMeta[];
   /** 0-1 progress ratio through the work */
   initialProgress?: number;
   onProgressChange?: (progress: number, page: number, totalPages: number) => void;

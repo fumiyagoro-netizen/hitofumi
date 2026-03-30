@@ -1,14 +1,14 @@
 "use client";
 
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import PunchlineCard from "@/components/PunchlineCard";
 import Link from "next/link";
 
 interface Props {
   punchline: Punchline;
-  work: Work;
-  siblings: (Punchline & { work: Work })[];
+  work: WorkMeta;
+  siblings: (Punchline & { work: WorkMeta })[];
 }
 
 export default function ExplanationView({ punchline: pl, work, siblings }: Props) {

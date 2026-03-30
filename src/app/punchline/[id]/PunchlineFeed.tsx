@@ -11,7 +11,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import Tag from "@/components/Tag";
 import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
@@ -24,7 +24,7 @@ const VIEWED_THRESHOLD_MS = 3000;
 
 interface FeedPunchline {
   punchline: Punchline;
-  work: Work;
+  work: WorkMeta;
 }
 
 interface Props {

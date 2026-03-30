@@ -1,6 +1,6 @@
 "use client";
 
-import type { Work, Punchline } from "@/types/content";
+import type { WorkMeta, Punchline } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 
 interface Props {
-  work: Work;
+  work: WorkMeta;
 }
 
 export default function WorkSummaryView({ work }: Props) {

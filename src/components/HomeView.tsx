@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { Work, Punchline } from "@/types/content";
+import type { WorkMeta, Punchline } from "@/types/content";
 import type { AutoShelf } from "@/lib/data";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
@@ -13,14 +13,14 @@ import { getPersonalizedRecommendations, getContinueReading } from "@/lib/recomm
 
 interface AuthorGroup {
   author: string;
-  works: Work[];
+  works: WorkMeta[];
 }
 
 interface Props {
   shelves: AutoShelf[];
-  works: Work[];
+  works: WorkMeta[];
   authors: AuthorGroup[];
-  openings: (Punchline & { work: Work })[];
+  openings: (Punchline & { work: WorkMeta })[];
 }
 
 export default function HomeView({ shelves, works, authors, openings }: Props) {
@@ -54,7 +54,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
       // 「今日のひとふみ」は各作品から1つずつ選出
       if (si === 0) {
         const seen = new Set<string>();
-        const picked: (Punchline & { work: Work })[] = [];
+        const picked: (Punchline & { work: WorkMeta })[] = [];
         for (const pl of shuffled) {
           if (!seen.has(pl.work.work_id)) {
             seen.add(pl.work.work_id);

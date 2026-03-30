@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { getAllPunchlines, getAllWorks } from "@/lib/data";
-import type { Punchline, Work } from "@/types/content";
+import type { Punchline, WorkMeta } from "@/types/content";
 import PunchlineCard from "@/components/PunchlineCard";
 import BackButton from "@/components/BackButton";
 import Link from "next/link";
