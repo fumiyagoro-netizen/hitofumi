@@ -109,21 +109,42 @@ export default function ReadingView({ work, otherWorks }: Props) {
     saveHorizontalProgress();
   }, [saveHorizontalProgress]);
 
-  // Track direction in a ref so beforeunload/unmount have fresh value
+  // Track direction in a ref so event handlers have fresh value
   const directionRef = useRef(direction);
   directionRef.current = direction;
 
+  // Save progress on page leave (beforeunload, pagehide, visibilitychange)
+  // PWAs don't always fire beforeunload, so we need all three
   useEffect(() => {
-    const handleBeforeUnload = () => {
+    const flush = () => {
       if (directionRef.current === "horizontal") flushHorizontalSave();
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      // Also flush on component unmount (navigation away)
-      if (directionRef.current === "horizontal") flushHorizontalSave();
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      // Also flush on component unmount (SPA navigation)
+      flush();
     };
   }, [flushHorizontalSave]);
+
+  // Periodic auto-save every 5 seconds (catches cases where events don't fire)
+  useEffect(() => {
+    if (!mounted || direction !== "horizontal") return;
+    const interval = setInterval(() => {
+      if (progressRef.current > 0) {
+        saveHorizontalProgress();
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [mounted, direction, saveHorizontalProgress]);
 
   // Restore horizontal scroll position (only after client mount)
   useEffect(() => {

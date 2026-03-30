@@ -147,8 +147,8 @@ export function getContinueReading(
   return readingProgress
     .filter((p) => {
       const ratio = p.scrollRatio ?? 0;
-      // 読了済み（95%以上）は除外。それ以外は全て表示。
-      // readingProgress にエントリがある＝読書ページを開いたことがある
+      // 1%未満（未読・ほぼ未読）と95%以上（読了済み）を除外
+      if (ratio < 0.01) return false;
       if (ratio >= 0.95) return false;
       return true;
     })
