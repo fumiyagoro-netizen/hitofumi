@@ -146,14 +146,11 @@ export function getContinueReading(
   const allWorks = getAllWorks();
   return readingProgress
     .filter((p) => {
-      // Use scrollRatio as primary check (saved for both modes)
       const ratio = p.scrollRatio ?? 0;
-      if (ratio > 0.01 && ratio < 0.95) return true;
-      // Legacy fallback for vertical mode without scrollRatio
-      if (p.direction === "vertical" && p.scrollRatio == null) {
-        return p.page > 0 && p.page < p.totalPages - 1;
-      }
-      return false;
+      // 読了済み（95%以上）は除外。それ以外は全て表示。
+      // readingProgress にエントリがある＝読書ページを開いたことがある
+      if (ratio >= 0.95) return false;
+      return true;
     })
     .map((p) => allWorks.find((w) => w.work_id === p.workId))
     .filter(Boolean) as WorkMeta[];

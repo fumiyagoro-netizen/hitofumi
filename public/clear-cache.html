@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キャッシュクリア - ひとふみ</title>
+<style>
+body { background: #131316; color: #fff; font-family: sans-serif; padding: 24px; }
+h1 { font-size: 18px; margin-bottom: 16px; }
+#log { font-size: 13px; line-height: 1.8; color: #aaa; }
+.ok { color: #55EFC4; }
+.err { color: #ff6b6b; }
+a { color: #74b9ff; }
+</style>
+</head>
+<body>
+<h1>ひとふみ キャッシュクリア</h1>
+<div id="log">処理中...</div>
+<script>
+(async function() {
+  const log = document.getElementById('log');
+  const lines = [];
+  function add(msg, cls) {
+    lines.push(`<div class="${cls || ''}">${msg}</div>`);
+    log.innerHTML = lines.join('');
+  }
+
+  try {
+    // 1. Unregister all service workers
+    const regs = await navigator.serviceWorker.getRegistrations();
+    add(`Service Worker: ${regs.length}件`);
+    for (const reg of regs) {
+      await reg.unregister();
+      add('  → 解除しました', 'ok');
+    }
+
+    // 2. Delete all caches
+    const keys = await caches.keys();
+    add(`キャッシュ: ${keys.length}件 (${keys.join(', ')})`);
+    for (const key of keys) {
+      await caches.delete(key);
+      add(`  → ${key} 削除`, 'ok');
+    }
+
+    // 3. Show localStorage stats (don't delete!)
+    const lsKeys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith('hitofumi:')) lsKeys.push(k);
+    }
+    add(`localStorage: ${lsKeys.length}件（保持します）`);
+
+    add('');
+    add('<strong class="ok">完了！</strong>');
+    add('');
+    add('<a href="/">ホームに戻る →</a>');
+    add('');
+    add('<span style="font-size:11px;color:#666">※ お気に入り・履歴・読書進捗はそのまま保持されています</span>');
+  } catch (e) {
+    add(`エラー: ${e.message}`, 'err');
+    add('<a href="/">ホームに戻る</a>');
+  }
+})();
+</script>
+</body>
+</html>
