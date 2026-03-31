@@ -426,25 +426,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
         </div>
       </div>
 
-      {/* Readable indicator */}
-      {readable && (
-        <div
-          className="flex items-center border-b"
-          style={{
-            padding: "10px 24px",
-            gap: 8,
-            background: "rgba(0,206,201,0.04)",
-            borderColor: "rgba(0,206,201,0.08)",
-          }}
-        >
-          <span
-            className="text-[11px] font-gothic"
-            style={{ color: "var(--color-accent-green)" }}
-          >
-            読みやすい言葉で表示中 — 文体・世界観はそのまま
-          </span>
-        </div>
-      )}
+      {/* Readable indicator removed — "読みやすく ON" button is sufficient */}
 
       {/* ── Horizontal reading ── */}
       {direction === "horizontal" && (
@@ -672,7 +654,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
       <div
         style={{
           position: "fixed",
-          bottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
+          bottom: "calc(56px + env(safe-area-inset-bottom, 0px))",
           right: 20,
           zIndex: 40,
           display: "flex",

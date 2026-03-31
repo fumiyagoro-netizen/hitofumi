@@ -562,8 +562,8 @@ export default function VerticalReader({
         </div>
       </div>
 
-      {/* Progress bar */}
-      <div style={{ padding: "12px 8px 0" }}>
+      {/* Progress bar — bottom padding to avoid iOS swipe-up gesture */}
+      <div style={{ padding: "12px 8px 24px" }}>
         <div className="flex items-center" style={{ gap: 12 }}>
           <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20, textAlign: "right" }}>
             {totalPages}
