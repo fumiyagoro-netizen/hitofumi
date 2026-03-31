@@ -439,7 +439,7 @@ export default function VerticalReader({
             }}
           >
             {sections.map((sec, si) => {
-              const text = readable ? sec.readable : sec.original;
+              const text = readable && sec.readable ? sec.readable : sec.original;
               return (
                 <React.Fragment key={sec.section_id}>
                   {si > 0 && "\n\n\n"}

@@ -306,6 +306,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
   const FONT_STEP = 2;
 
   const sections = work.sections;
+  const hasReadable = sections.some((s) => !!s.readable);
 
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
@@ -401,7 +402,8 @@ export default function ReadingView({ work, otherWorks }: Props) {
             </button>
           </div>
 
-          {/* Readable toggle */}
+          {/* Readable toggle (only show when readable text exists) */}
+          {hasReadable && (
           <button
             onClick={() => setReadable(!readable)}
             className="rounded-lg text-[11px] font-gothic font-semibold cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0"
@@ -420,6 +422,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
           >
             {readable ? "読みやすく ON" : "読みやすく"}
           </button>
+          )}
         </div>
       </div>
 
@@ -491,7 +494,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
                 className="font-mincho leading-[2.2] text-white/[0.78] whitespace-pre-wrap"
                 style={{ fontSize }}
               >
-                {(readable ? sec.readable : sec.original).split("\n").map((line, li) => {
+                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => {
                   const isPunchline =
                     !readable && sec.punchline_ids.length > 0 && li === 0;
                   return (

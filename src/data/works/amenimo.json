@@ -198,7 +198,7 @@
       "section_id": 1,
       "title": "耐忍",
       "original": "雨ニモマケズ\n風ニモマケズ\n雪ニモ夏ノ暑サニモマケヌ\n丈夫ナカラダヲモチ",
-      "readable": "",
+      "readable": "雨にも負けず\n風にも負けず\n雪にも夏の暑さにも負けぬ\n丈夫な体を持ち",
       "punchline_ids": [
         "amenimo-001"
       ]
@@ -207,7 +207,7 @@
       "section_id": 2,
       "title": "素朴",
       "original": "慾ハナク\n決シテ瞋ラズ\nイツモシヅカニワラッテヰル",
-      "readable": "",
+      "readable": "欲はなく\n決して怒らず\nいつも静かに笑っている",
       "punchline_ids": [
         "amenimo-002",
         "amenimo-003"
@@ -217,7 +217,7 @@
       "section_id": 3,
       "title": "傾聴",
       "original": "一日ニ玄米四合ト\n味噌ト少シノ野菜ヲタベ\nアラユルコトヲ\nジブンヲカンジョウニ入レズニ\nヨクミキキシワカリ\nソシテワスレズ",
-      "readable": "",
+      "readable": "一日に玄米四合と\n味噌と少しの野菜を食べ\nあらゆることを\n自分を勘定に入れずに\nよく見聞きし分かり\nそして忘れず",
       "punchline_ids": [
         "amenimo-004",
         "amenimo-005"
@@ -227,14 +227,14 @@
       "section_id": 4,
       "title": "隠居",
       "original": "野原ノ松ノ林ノノ\n小サナ萓ブキノ小屋ニヰテ",
-      "readable": "",
+      "readable": "野原の松の林の\n小さな茅葺きの小屋にいて",
       "punchline_ids": []
     },
     {
       "section_id": 5,
       "title": "奉仕",
       "original": "東ニ病気ノコドモアレバ\n行ッテ看病シテヤリ\n西ニツカレタ母アレバ\n行ッテソノ稲ノ朿ヲ負ヒ\n南ニ死ニサウナ人アレバ\n行ッテコハガラナクテモイヽトイヒ\n北ニケンクヮヤソショウガアレバ\nツマラナイカラヤメロトイヒ",
-      "readable": "",
+      "readable": "東に病気の子供あれば\n行って看病してやり\n西に疲れた母あれば\n行ってその稲の束を負い\n南に死にそうな人あれば\n行って怖がらなくてもいいと言い\n北に喧嘩や訴訟があれば\nつまらないからやめろと言い",
       "punchline_ids": [
         "amenimo-006",
         "amenimo-007"
@@ -244,7 +244,7 @@
       "section_id": 6,
       "title": "苦行",
       "original": "ヒドリノトキハナミダヲナガシ\nサムサノナツハオロオロアルキ",
-      "readable": "",
+      "readable": "日照りの時は涙を流し\n寒さの夏はおろおろ歩き",
       "punchline_ids": [
         "amenimo-008",
         "amenimo-009"
@@ -254,7 +254,7 @@
       "section_id": 7,
       "title": "本願",
       "original": "ミンナニデクノボートヨバレ\nホメラレモセズ\nクニモサレズ\nサウイフモノニ\nワタシハナリタイ",
-      "readable": "",
+      "readable": "みんなにでくのぼうと呼ばれ\n褒められもせず\n苦にもされず\nそういうものに\n私はなりたい",
       "punchline_ids": [
         "amenimo-010"
       ]
@@ -263,7 +263,7 @@
       "section_id": 8,
       "title": "祈念",
       "original": "南無無辺行菩薩\n南無上行菩薩\n南無多宝如来\n南無妙法蓮華経\n南無釈迦牟尼仏\n南無浄行菩薩\n南無安立行菩薩",
-      "readable": "",
+      "readable": "南無無辺行菩薩\n南無上行菩薩\n南無多宝如来\n南無妙法蓮華経\n南無釈迦牟尼仏\n南無浄行菩薩\n南無安立行菩薩",
       "punchline_ids": [
         "amenimo-011",
         "amenimo-012"
