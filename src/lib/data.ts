@@ -67,6 +67,10 @@ import gendairongoData from "@/data/works/gendairongo.json";
 import pascalData from "@/data/works/pascal.json";
 import faustData from "@/data/works/faust.json";
 import rongomonoData from "@/data/works/rongomono.json";
+import chumonnoData from "@/data/works/chumonno.json";
+import gaucheData from "@/data/works/gauche.json";
+import mikanData from "@/data/works/mikan.json";
+import torokkoData from "@/data/works/torokko.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -137,6 +141,10 @@ const works: Work[] = [
   pascalData as Work,
   faustData as Work,
   rongomonoData as Work,
+  chumonnoData as Work,
+  gaucheData as Work,
+  mikanData as Work,
+  torokkoData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
