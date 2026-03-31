@@ -82,12 +82,21 @@ export default function ReadingView({ work, otherWorks }: Props) {
     });
   }, [work.work_id]);
 
+  // "Confirmed" scroll position: updated on every user scroll event.
+  // Used to detect and correct iOS momentum scroll that continues
+  // after the user switches away from the app.
+  const confirmedRatioRef = useRef(0);
+  const lastScrollTimeRef = useRef(0);
+
   const handleHorizontalScroll = useCallback(() => {
     const docEl = document.documentElement;
     const scrollable = docEl.scrollHeight - docEl.clientHeight;
     if (scrollable > 0) {
       progressRef.current = window.scrollY / scrollable;
     }
+    // Track confirmed position and timing
+    confirmedRatioRef.current = progressRef.current;
+    lastScrollTimeRef.current = Date.now();
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(saveHorizontalProgress, 500);
@@ -113,14 +122,38 @@ export default function ReadingView({ work, otherWorks }: Props) {
   const directionRef = useRef(direction);
   directionRef.current = direction;
 
-  // Save progress on page leave (beforeunload, pagehide, visibilitychange)
-  // PWAs don't always fire beforeunload, so we need all three
+  // Save progress on page leave & restore on return
+  // PWAs don't always fire beforeunload, so we use multiple events.
+  // iOS issue: momentum scroll continues after app switch, causing
+  // the page to jump forward. We detect this and restore position.
   useEffect(() => {
+    // Position saved when app went to background
+    let savedRatioOnHide: number | null = null;
+
     const flush = () => {
       if (directionRef.current === "horizontal") flushHorizontalSave();
     };
+
     const handleVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
+      if (document.visibilityState === "hidden") {
+        // Save the confirmed position (before any momentum drift)
+        savedRatioOnHide = confirmedRatioRef.current;
+        flush();
+      } else if (document.visibilityState === "visible" && savedRatioOnHide !== null) {
+        // App returned to foreground — check if scroll drifted
+        const docEl = document.documentElement;
+        const scrollable = docEl.scrollHeight - docEl.clientHeight;
+        const currentRatio = scrollable > 0 ? window.scrollY / scrollable : 0;
+        const drift = Math.abs(currentRatio - savedRatioOnHide);
+
+        if (drift > 0.02 && scrollable > 0) {
+          // Scroll drifted significantly (>2%) — restore to saved position
+          window.scrollTo(0, savedRatioOnHide * scrollable);
+          progressRef.current = savedRatioOnHide;
+          confirmedRatioRef.current = savedRatioOnHide;
+        }
+        savedRatioOnHide = null;
+      }
     };
 
     window.addEventListener("beforeunload", flush);
