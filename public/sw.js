@@ -1,7 +1,7 @@
 // Service Worker for ひとふみ PWA
 // Provides offline support with strategic caching
 
-const CACHE_VERSION = 'hitofumi-v2';
+const CACHE_VERSION = 'hitofumi-v3';
 const PRECACHE_URLS = [
   '/',
 ];

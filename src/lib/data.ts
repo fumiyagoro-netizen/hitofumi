@@ -46,6 +46,27 @@ import meotozenzaiData from "@/data/works/meotozenzai.json";
 import hakaiData from "@/data/works/hakai.json";
 import sakuranomoriData from "@/data/works/sakuranomori.json";
 import musashinoData from "@/data/works/musashino.json";
+// 教養・哲学・思想作品
+import nominData from "@/data/works/nomin.json";
+import kouseiData from "@/data/works/kousei.json";
+import kagakuData from "@/data/works/kagaku.json";
+import kojinData from "@/data/works/kojin.json";
+import jinseiData from "@/data/works/jinsei.json";
+import chaData from "@/data/works/cha.json";
+import ikiData from "@/data/works/iki.json";
+import tetsugakuData from "@/data/works/tetsugaku.json";
+import doryokuData from "@/data/works/doryoku.json";
+import jikeiData from "@/data/works/jikei.json";
+import aiData from "@/data/works/ai.json";
+import bigakuData from "@/data/works/bigaku.json";
+import soutaiData from "@/data/works/soutai.json";
+import shousatData from "@/data/works/shousat.json";
+import leonardoData from "@/data/works/leonardo.json";
+import waldenData from "@/data/works/walden.json";
+import gendairongoData from "@/data/works/gendairongo.json";
+import pascalData from "@/data/works/pascal.json";
+import faustData from "@/data/works/faust.json";
+import rongomonoData from "@/data/works/rongomono.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -95,6 +116,27 @@ const works: Work[] = [
   hakaiData as Work,
   sakuranomoriData as Work,
   musashinoData as Work,
+  // 教養・哲学・思想作品
+  nominData as Work,
+  kouseiData as Work,
+  kagakuData as Work,
+  kojinData as Work,
+  jinseiData as Work,
+  chaData as Work,
+  ikiData as Work,
+  tetsugakuData as Work,
+  doryokuData as Work,
+  jikeiData as Work,
+  aiData as Work,
+  bigakuData as Work,
+  soutaiData as Work,
+  shousatData as Work,
+  leonardoData as Work,
+  waldenData as Work,
+  gendairongoData as Work,
+  pascalData as Work,
+  faustData as Work,
+  rongomonoData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
