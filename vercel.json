@@ -1,0 +1,15 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "hitofumi.vercel.app"
+        }
+      ],
+      "destination": "https://hitofumi.jp/:path*",
+      "permanent": true
+    }
+  ]
+}
