@@ -166,6 +166,29 @@ export function removeBookmark(id: string): Bookmark[] {
 }
 
 // ---------------------------------------------------------------------------
+// Bookshelf / マイ本棚 (work IDs)
+// ---------------------------------------------------------------------------
+
+export function getBookshelf(): string[] {
+  return getItem<string[]>("bookshelf", []);
+}
+
+export function setBookshelf(ids: string[]): void {
+  setItem("bookshelf", ids);
+}
+
+export function toggleBookshelf(workId: string): string[] {
+  const shelf = getBookshelf();
+  const next = shelf.includes(workId) ? shelf.filter((id) => id !== workId) : [workId, ...shelf];
+  setBookshelf(next);
+  return next;
+}
+
+export function isInBookshelf(workId: string): boolean {
+  return getBookshelf().includes(workId);
+}
+
+// ---------------------------------------------------------------------------
 // Dwell time tracking (punchlineId → total milliseconds)
 // ---------------------------------------------------------------------------
 

@@ -14,7 +14,8 @@ interface Props {
 }
 
 export default function WorkSummaryView({ work }: Props) {
-  const { getWorkProgress } = useUserData();
+  const { getWorkProgress, isInBookshelf, toggleBookshelf } = useUserData();
+  const inShelf = isInBookshelf(work.work_id);
   const progress = getWorkProgress(work.work_id);
   const progressRatio = progress
     ? progress.direction === "vertical" && progress.totalPages > 1
@@ -26,16 +27,33 @@ export default function WorkSummaryView({ work }: Props) {
     <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
       <div className="flex items-center justify-between" style={{ padding: "16px 24px" }}>
         <BackButton href="/" />
-        <Link
-          href="/"
-          className="flex items-center gap-1 no-underline"
-          style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, fontFamily: "var(--font-gothic), sans-serif" }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-        </Link>
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <button
+            onClick={() => toggleBookshelf(work.work_id)}
+            className="flex items-center justify-center border-none cursor-pointer rounded-xl transition-all duration-200"
+            style={{
+              width: 36,
+              height: 36,
+              background: inShelf ? "rgba(162,155,254,0.15)" : "rgba(255,255,255,0.06)",
+            }}
+            aria-label={inShelf ? "本棚から削除" : "本棚に追加"}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill={inShelf ? "var(--color-accent)" : "none"} stroke={inShelf ? "var(--color-accent)" : "rgba(255,255,255,0.35)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+          </button>
+          <Link
+            href="/"
+            className="flex items-center justify-center rounded-xl no-underline"
+            style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+          </Link>
+        </div>
       </div>
 
       {/* Hero card */}

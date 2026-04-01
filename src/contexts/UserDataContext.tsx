@@ -11,6 +11,7 @@ interface UserData {
   readWorks: string[];
   readingProgress: ReadingProgress[];
   bookmarks: Bookmark[];
+  bookshelf: string[];
   isFavorite: (id: string) => boolean;
   toggleFavorite: (id: string) => void;
   addHistory: (punchlineId: string, workId: string) => void;
@@ -23,6 +24,8 @@ interface UserData {
   addBookmark: (bookmark: Omit<Bookmark, "id" | "createdAt">) => void;
   updateBookmarkNote: (id: string, note: string) => void;
   removeBookmark: (id: string) => void;
+  isInBookshelf: (workId: string) => boolean;
+  toggleBookshelf: (workId: string) => void;
 }
 
 const UserDataContext = createContext<UserData>({
@@ -31,6 +34,7 @@ const UserDataContext = createContext<UserData>({
   readWorks: [],
   readingProgress: [],
   bookmarks: [],
+  bookshelf: [],
   isFavorite: () => false,
   toggleFavorite: () => {},
   addHistory: () => {},
@@ -42,6 +46,8 @@ const UserDataContext = createContext<UserData>({
   addBookmark: () => {},
   updateBookmarkNote: () => {},
   removeBookmark: () => {},
+  isInBookshelf: () => false,
+  toggleBookshelf: () => {},
 });
 
 export function UserDataProvider({ children }: { children: ReactNode }) {
@@ -50,6 +56,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
   const [readWorks, setReadWorks] = useState<string[]>([]);
   const [readingProgress, setReadingProgress] = useState<ReadingProgress[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [bookshelf, setBookshelf] = useState<string[]>([]);
 
   // Hydrate from localStorage after mount
   useEffect(() => {
@@ -58,6 +65,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     setReadWorks(storage.getReadWorks());
     setReadingProgress(storage.getReadingProgress());
     setBookmarks(storage.getBookmarks());
+    setBookshelf(storage.getBookshelf());
   }, []);
 
   const isFavorite = useCallback(
@@ -121,6 +129,16 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     setBookmarks(next);
   }, []);
 
+  const isInBookshelf = useCallback(
+    (workId: string) => bookshelf.includes(workId),
+    [bookshelf],
+  );
+
+  const toggleBookshelfCb = useCallback((workId: string) => {
+    const next = storage.toggleBookshelf(workId);
+    setBookshelf(next);
+  }, []);
+
   return (
     <UserDataContext value={{
       favorites,
@@ -139,6 +157,9 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
       addBookmark: addBookmarkCb,
       updateBookmarkNote: updateBookmarkNoteCb,
       removeBookmark: removeBookmarkCb,
+      bookshelf,
+      isInBookshelf,
+      toggleBookshelf: toggleBookshelfCb,
     }}>
       {children}
     </UserDataContext>
