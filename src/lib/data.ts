@@ -86,6 +86,15 @@ import hazakuraData from "@/data/works/hazakura.json";
 // 新規追加作品
 import yaginoutaData from "@/data/works/yaginouta.json";
 import fukuoData from "@/data/works/fukuo.json";
+// 超短編作品（追加バッチ）
+import budouData from "@/data/works/budou.json";
+import asaData from "@/data/works/asa.json";
+import cementData from "@/data/works/cement.json";
+import matsuData from "@/data/works/matsu.json";
+import senninData from "@/data/works/sennin.json";
+import kitsuneData from "@/data/works/kitsune.json";
+import amedamaData from "@/data/works/amedama.json";
+import sarukaniData from "@/data/works/sarukani.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -174,6 +183,15 @@ const works: Work[] = [
   // 新規追加作品
   yaginoutaData as Work,
   fukuoData as Work,
+  // 超短編作品（追加バッチ）
+  budouData as Work,
+  asaData as Work,
+  cementData as Work,
+  matsuData as Work,
+  senninData as Work,
+  kitsuneData as Work,
+  amedamaData as Work,
+  sarukaniData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
