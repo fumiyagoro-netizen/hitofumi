@@ -1,0 +1,714 @@
+# ひとふみ サービス仕様書
+
+> **一文から始まる読書体験**
+> https://hitofumi.jp
+
+最終更新: 2026-04-01
+
+---
+
+## 目次
+
+1. [サービス概要](#1-サービス概要)
+2. [技術スタック](#2-技術スタック)
+3. [ディレクトリ構成](#3-ディレクトリ構成)
+4. [データモデル](#4-データモデル)
+5. [データレイヤー](#5-データレイヤー)
+6. [ユーザーデータ・ストレージ](#6-ユーザーデータストレージ)
+7. [レコメンドエンジン](#7-レコメンドエンジン)
+8. [ページ・ルーティング](#8-ページルーティング)
+9. [主要コンポーネント](#9-主要コンポーネント)
+10. [読書モード](#10-読書モード)
+11. [テキスト処理](#11-テキスト処理)
+12. [スタイリング・テーマ](#12-スタイリングテーマ)
+13. [PWA・Service Worker](#13-pwaservice-worker)
+14. [OGP画像生成](#14-ogp画像生成)
+15. [デプロイ・インフラ](#15-デプロイインフラ)
+16. [コンテンツ運用ルール](#16-コンテンツ運用ルール)
+
+---
+
+## 1. サービス概要
+
+### コンセプト
+
+「ひとふみ」は、日本の名作文学から心に刺さる一文（＝ひとふみ）を切り出し、そこから作品全文の読書体験へとつなげるPWAアプリ。
+
+### ターゲット
+
+- 古典文学に馴染みのない若年層（10代〜30代）
+- 「何を読んでいいかわからない」読書初心者
+- 名作を手軽にスマホで読みたい人
+
+### 提供価値
+
+- 名作文学の**パンチライン（ひとふみ）**から作品を発見
+- 原文と**読みやすい版**の切替で、古典を現代人でも自然に読める
+- 付箋・進捗管理・統計で読書習慣を支援
+
+---
+
+## 2. 技術スタック
+
+| カテゴリ | 技術 | バージョン |
+|---------|------|-----------|
+| フレームワーク | Next.js (App Router) | 16.2.1 |
+| 言語 | TypeScript | 5.x |
+| UIライブラリ | React | 19.2.4 |
+| スタイリング | Tailwind CSS | 4.x |
+| フォント | Shippori Mincho（明朝）/ Zen Kaku Gothic New（ゴシック）| Google Fonts |
+| 状態管理 | React Context（UserDataContext）| — |
+| ストレージ | localStorage（ブラウザ） | — |
+| PWA | Service Worker | — |
+| ホスティング | Vercel | — |
+| ドメイン | hitofumi.jp（ムームードメイン）| — |
+| AI生成 | Claude API（readable生成用）| Sonnet |
+
+---
+
+## 3. ディレクトリ構成
+
+```
+hitofumi/
+├── public/
+│   ├── manifest.json          # PWAマニフェスト
+│   ├── sw.js                  # Service Worker
+│   ├── icon-192.png           # アプリアイコン
+│   ├── icon-512.png
+│   └── clear-cache.html       # キャッシュクリア用ページ
+├── src/
+│   ├── app/                   # Next.js App Router（ページ）
+│   │   ├── layout.tsx         # ルートレイアウト
+│   │   ├── page.tsx           # ホーム（/）
+│   │   ├── globals.css        # グローバルCSS・テーマ変数
+│   │   ├── punchline/[id]/    # ひとふみ詳細
+│   │   ├── work/[id]/         # 作品詳細・読書
+│   │   ├── works/             # 作品一覧
+│   │   ├── authors/           # 著者一覧
+│   │   ├── search/            # 検索
+│   │   ├── favorites/         # お気に入り
+│   │   ├── history/           # 閲覧履歴
+│   │   ├── stats/             # 読書統計
+│   │   └── api/feedback/      # フィードバックAPI
+│   ├── components/            # 再利用コンポーネント
+│   ├── contexts/              # React Context
+│   │   └── UserDataContext.tsx
+│   ├── lib/                   # ビジネスロジック
+│   │   ├── data.ts            # データ取得・棚生成
+│   │   ├── storage.ts         # localStorage操作
+│   │   ├── recommend.ts       # レコメンドロジック
+│   │   ├── ruby.tsx           # ルビ処理
+│   │   ├── highlight.tsx      # 付箋ハイライト処理
+│   │   └── shuffle.ts         # シャッフル（日替わり・ランダム）
+│   ├── types/
+│   │   └── content.ts         # 型定義
+│   └── data/works/            # 作品JSONデータ（70ファイル）
+├── docs/
+│   └── SPEC.md                # 本仕様書
+├── vercel.json                # リダイレクト設定
+├── next.config.ts
+├── tsconfig.json
+└── package.json
+```
+
+---
+
+## 4. データモデル
+
+### 4.1 型定義（`src/types/content.ts`）
+
+#### Punchline（ひとふみ）
+
+```typescript
+interface Punchline {
+  id: string;                    // 例: "kokoro-001"
+  text: string;                  // 引用テキスト
+  emotion: string;               // 感情（例: "切なさ"、"希望"）
+  situation: string;             // 状況（例: "失われてからようやく気づいたとき"）
+  impact_type: "共感" | "驚き" | "問い";
+  position: "冒頭" | "序盤" | "中盤" | "後半" | "終盤" | "ラスト" | "ラスト直前" | "ラスト手前";
+  context_hint: string;          // 作品内での文脈説明
+  explanation: string;           // カジュアルな解説（若年層向け）
+  hook: string;                  // 読みたくなるフック文
+  gradient: [string, string];    // カード表示用グラデーション
+  tags?: string[];               // テーマタグ（オプション）
+}
+```
+
+#### Section（セクション）
+
+```typescript
+interface Section {
+  section_id: number;            // 連番
+  title: string;                 // セクションタイトル
+  original: string;              // 原文テキスト
+  readable: string;              // 読みやすい版テキスト
+  punchline_ids: string[];       // 関連ひとふみID
+}
+```
+
+#### WorkMeta（作品メタデータ・軽量版）
+
+```typescript
+interface WorkMeta {
+  work_id: string;               // 例: "kokoro"
+  title: string;                 // 作品名
+  author: string;                // 著者名
+  year: number;                  // 発表年
+  reading_time_min: number;      // 読了目安（分）
+  char_count: number;            // 文字数
+  one_line: string;              // 一行キャッチコピー
+  summary: string;               // あらすじ・紹介文
+  punchlines: Punchline[];
+  gradient: [string, string];
+}
+```
+
+#### Work（作品フルデータ）
+
+```typescript
+interface Work extends WorkMeta {
+  sections: Section[];           // 読書ページ専用
+}
+```
+
+### 4.2 データの分離設計
+
+| 用途 | 型 | 関数 | sectionsの有無 |
+|------|---|------|--------------|
+| 一覧・カード・棚表示 | `WorkMeta` | `getAllWorks()`, `getWork()` | なし（軽量） |
+| 読書ページ | `Work` | `getWorkFull()` | あり（フルデータ） |
+
+**理由**: 全作品のsectionsを含めると合計データが巨大（数十MB）になり、Vercelの ISR ページサイズ上限に抵触するため、読書ページ以外ではsectionsを除外。
+
+---
+
+## 5. データレイヤー
+
+### 5.1 主要関数（`src/lib/data.ts`）
+
+| 関数 | 戻り値 | 用途 |
+|------|--------|------|
+| `getAllWorks()` | `WorkMeta[]` | 全作品メタデータ |
+| `getWorkFull(workId)` | `Work \| undefined` | sections付きフルデータ（読書ページ用） |
+| `getWork(workId)` | `WorkMeta \| undefined` | 単一作品メタデータ |
+| `getPunchline(id)` | `Punchline & { work: WorkMeta }` | 単一ひとふみ（作品情報付き） |
+| `getAllPunchlines()` | `(Punchline & { work: WorkMeta })[]` | 全ひとふみ |
+| `getAdjacentPunchlines(id)` | `{ prev, next }` | フィード順の前後ひとふみ |
+| `getSiblingPunchlines(id, workId)` | `(Punchline & { work })[]` | 同一作品の他ひとふみ |
+| `getRandomPunchlines(excludeId, count)` | `(Punchline & { work })[]` | ランダムひとふみ |
+| `getWorksByAuthor()` | `{ author, works }[]` | 著者別グループ（作品数順） |
+| `getOpeningSentences()` | `(Punchline & { work })[]` | 各作品の書き出し一文 |
+| `getPunchlinesByTag(tag)` | `(Punchline & { work })[]` | タグ別フィルタ |
+| `getAutoShelves()` | `AutoShelf[]` | 自動生成棚 |
+
+### 5.2 タグ解決ロジック
+
+```
+JSONに明示的tags → そのまま使用
+tags未定義 → impact_type / position から自動生成:
+  "驚き"  → "ハッとする"
+  "問い"  → "考えたくなる"
+  "共感"  → "共感"
+  position が終盤系 → "クライマックス"
+```
+
+### 5.3 棚定義
+
+| 棚名 | タグ | 内容 |
+|------|------|------|
+| 今日のひとふみ | null（全件） | 日替わりシャッフル |
+| ハッとするひとふみ | ハッとする | 驚き系 |
+| 考えたくなるひとふみ | 考えたくなる | 問い系 |
+| クライマックスのひとふみ | クライマックス | 終盤の名文 |
+
+### 5.4 シャッフル（`src/lib/shuffle.ts`）
+
+| 関数 | ロジック | 用途 |
+|------|---------|------|
+| `seededShuffle(arr, seed)` | 日付ベースのLCG乱数 | 棚の日替わり表示（全ユーザー同一順） |
+| `randomShuffle(arr)` | Fisher-Yates | 「他の作品を読む」等 |
+
+---
+
+## 6. ユーザーデータ・ストレージ
+
+### 6.1 localStorageスキーマ（`src/lib/storage.ts`）
+
+プレフィックス: `hitofumi:`
+
+| キー | 型 | 説明 | 上限 |
+|------|---|------|------|
+| `favorites` | `string[]` | お気に入りひとふみID | 無制限 |
+| `history` | `HistoryEntry[]` | 閲覧履歴 | 200件 |
+| `readWorks` | `string[]` | 読書開始済み作品ID | 無制限 |
+| `readingProgress` | `ReadingProgress[]` | 作品別の読書進捗 | 無制限 |
+| `bookmarks` | `Bookmark[]` | 付箋（テキストハイライト） | 500件 |
+| `dwellTime` | `Record<string, number>` | ひとふみ別滞在時間（ms） | 無制限 |
+
+### 6.2 読書進捗データ
+
+```typescript
+interface ReadingProgress {
+  workId: string;
+  page: number;              // 現在ページ（0始まり）
+  totalPages: number;        // 総ページ数
+  direction: "horizontal" | "vertical";
+  sectionIndex?: number;     // 横読み時のセクション位置
+  scrollRatio?: number;      // 0〜1の進捗率
+  updatedAt: number;         // タイムスタンプ
+}
+```
+
+### 6.3 付箋データ
+
+```typescript
+interface Bookmark {
+  id: string;                // "bm_{timestamp}_{random}"
+  workId: string;
+  sectionIndex: number;
+  charOffset: number;        // セクション内の文字位置
+  excerpt: string;           // 引用テキスト
+  note: string;              // ユーザーのメモ
+  createdAt: number;
+}
+```
+
+### 6.4 進捗保存の仕組み
+
+PWA環境での信頼性を確保するため、複数のイベントで保存：
+
+| イベント | タイミング |
+|---------|-----------|
+| `scroll` | スクロール停止後500ms（デバウンス） |
+| `visibilitychange` → hidden | アプリバックグラウンド化時 |
+| `pagehide` | ページ離脱時 |
+| `beforeunload` | ブラウザ閉じる時 |
+| 定期保存 | 5秒間隔 |
+
+### 6.5 iOSモメンタムスクロール対策
+
+```
+アプリ切替時:
+1. visibilitychange="hidden" → confirmedRatioRef（最後のユーザー操作位置）を保存
+2. visibilitychange="visible" → 現在位置とのdriftを計算
+3. drift > 2% → 保存位置に復元
+```
+
+---
+
+## 7. レコメンドエンジン
+
+### 7.1 パーソナライズレコメンド（`getPersonalizedRecommendations`）
+
+**スコアリング:**
+
+| 要素 | 加点 |
+|------|------|
+| お気に入りと同じ感情 | +3 |
+| お気に入りと同じimpact_type | +2 |
+| お気に入りと同じ著者 | +2 |
+| 未閲覧のひとふみ | +1 |
+| 未読の作品 | +1 |
+| ランダムジッター | +0〜0.5 |
+
+**重複制限**: 同一作品から最大2つ
+
+### 7.2 関連作品（`getRelatedWorks`）
+
+| 要素 | 加点 |
+|------|------|
+| 同一著者 | +5 |
+| 近い時代（±10年） | +3 |
+| 近い読書時間（±10分） | +1 |
+| 未読作品 | +2 |
+| ランダムジッター | +0〜1.5 |
+
+### 7.3 続きを読む（`getContinueReading`）
+
+```
+条件: scrollRatio >= 1% かつ < 95%
+表示: 進捗バー付きで表示
+```
+
+---
+
+## 8. ページ・ルーティング
+
+| パス | コンポーネント | 説明 |
+|------|-------------|------|
+| `/` | `HomeView` | ホーム（棚・レコメンド・続きを読む） |
+| `/punchline/[id]` | `PunchlineView` | ひとふみ全画面表示 |
+| `/punchline/[id]/explanation` | `ExplanationView` | ひとふみ解説 |
+| `/punchline/-/opengraph-image` | 画像生成 | OGP画像（動的生成） |
+| `/work/[id]` | `WorkSummaryView` | 作品概要・ひとふみ一覧 |
+| `/work/[id]/read` | `ReadingView` | 読書モード |
+| `/works` | 作品一覧 | 全作品（著者別ソート） |
+| `/authors` | 著者一覧 | 著者グループ・作品数表示 |
+| `/search` | `SearchView` | 全文検索 |
+| `/favorites` | `FavoritesView` | お気に入り一覧 |
+| `/history` | `HistoryView` | 閲覧履歴 |
+| `/stats` | `StatsView` | 読書統計・活動ヒートマップ |
+| `/api/feedback` | POST API | フィードバック送信 |
+
+---
+
+## 9. 主要コンポーネント
+
+### 9.1 HomeView
+
+- スティッキーヘッダー（統計・検索・お気に入り・履歴アイコン）
+- ヒーローひとふみ（日替わり）
+- 「続きを読む」棚（進捗バー付き）
+- パーソナライズレコメンド
+- タグ別ひとふみ棚（日替わりシャッフル）
+- 書き出し棚
+- 作品・著者棚
+- フィードバックモーダル
+
+### 9.2 PunchlineView
+
+- 全画面グラデーションカード
+- 左右スワイプナビゲーション（閾値: 80px）
+- お気に入りトグル
+- シェアモーダル
+- タグバッジ
+- 作品ページ・解説ページへの導線
+
+### 9.3 ReadingView
+
+- 横読み（スクロール）/ 縦読み（ページめくり）切替
+- フォントサイズ調整（14px〜24px、2px刻み）
+- 「読みやすく」トグル（原文 ↔ 現代語）
+  - readableが空の作品ではボタン非表示
+  - readableが空の場合はoriginalにフォールバック
+- 付箋モード（テキストタップで付箋作成）
+- 進捗保存（複数イベント対応）
+- 読了後の関連作品表示
+
+### 9.4 VerticalReader
+
+- 横方向ページめくり（右→左）
+- スワイプ/ドラッグジェスチャー（閾値: 50px）
+- キーボード操作（矢印キー）
+- プログレスバー（タッチ操作対応）
+  - 下部24pxパディング（iOS誤タッチ防止）
+- 読了オーバーレイ（関連作品・読書ストリーク）
+
+### 9.5 BookCover
+
+グラデーション背景に以下のビジュアルエフェクトを重ねた装丁コンポーネント:
+- ノイズテクスチャ
+- 左上の光沢（箔押し風）
+- 下部の暗がり（テキストコントラスト用）
+- インク飛沫パターン（和風）
+- 背表紙の影
+- ページ端のハイライト
+
+サイズプリセット: `sm`(44×60) / `md`(110×160) / `lg`(全幅) / `shelf`(140×100)
+
+### 9.6 ShareModal / ShareCard
+
+- Canvas APIで1080×1080画像を生成
+- Web Share API対応（フォールバック: クリップボードコピー）
+- PNG画像ダウンロード
+- 画像内容: グラデーション背景・引用符・ひとふみテキスト・著者名・「ひとふみ」ウォーターマーク
+
+### 9.7 BookmarkPanel
+
+- 付箋一覧表示
+- メモの編集・削除
+- 付箋箇所へのジャンプ
+- テキスト内のハイライト表示
+
+---
+
+## 10. 読書モード
+
+### 10.1 横読みモード（スクロール）
+
+| 項目 | 内容 |
+|------|------|
+| 方式 | 縦スクロール |
+| 進捗追跡 | `scrollRatio`（0〜1） |
+| 保存タイミング | スクロール停止後500ms + 5秒定期 + ページ離脱時 |
+| iOS対策 | モメンタムスクロールのdrift検出・復元（閾値2%） |
+| 復元 | リロード時にscrollRatio位置へスクロール |
+
+### 10.2 縦読みモード（ページめくり）
+
+| 項目 | 内容 |
+|------|------|
+| 方式 | 横方向ページめくり（電子書籍風） |
+| 進捗追跡 | ページ番号（0始まり） |
+| 操作 | スワイプ（左右）/ 矢印キー / プログレスバー |
+| ページ計算 | ResizeObserverで動的計測 |
+| 切替時 | フォントサイズ・readable変更時にプロポーショナル調整 |
+
+### 10.3 「読みやすく」切替
+
+| 状態 | 表示テキスト |
+|------|------------|
+| OFF | `section.original`（原文） |
+| ON | `section.readable`（現代語版） |
+| ON かつ readableが空 | `section.original`にフォールバック |
+
+readableテキストが1セクションも存在しない作品では「読みやすく」ボタンを非表示。
+
+### 10.4 付箋機能
+
+1. 付箋ボタンをタップ → 付箋モードON
+2. テキスト上の任意の箇所をタップ
+3. 引用テキスト抽出 → メモ入力 → 保存
+4. 保存済み付箋は黄色ハイライトで表示
+5. 付箋パネルから一覧・編集・ジャンプ可能
+
+---
+
+## 11. テキスト処理
+
+### 11.1 ルビ処理（`src/lib/ruby.tsx`）
+
+```
+入力: "漢字（かんじ）" → <ruby>漢字<rt>かんじ</rt></ruby>
+```
+
+行単位で分割し、各行にルビ変換を適用。
+
+### 11.2 付箋ハイライト（`src/lib/highlight.tsx`）
+
+- ルビ記号を除去してマッチング
+- 文字オフセットからハイライト範囲を計算
+- 黄色背景 + 付箋アイコンでオーバーレイ
+
+### 11.3 readableテキスト生成ルール
+
+Claude APIで生成する際の変換ルール:
+
+- 旧仮名遣い → 新仮名遣い（ゐ→い、ゑ→え等）
+- 旧字体 → 新字体
+- 難解な漢語・古語 → 現代の自然な表現
+- ルビ記号（（ ））→ 除去
+- フォーマット記号（［＃...］）→ 除去
+- 段落構造・改行 → 完全保持
+- 文学的・詩的表現 → 現代でも通じるものはそのまま
+- 哲学用語・専門用語 → そのまま残し、周囲を平易に
+- 著者の声・文体 → 保持（「やさしく書き直す」のではない）
+
+---
+
+## 12. スタイリング・テーマ
+
+### 12.1 カラーパレット
+
+| 変数 | 値 | 用途 |
+|------|---|------|
+| `--color-bg` | `#131316` | 背景 |
+| `--color-text` | `#F0EDE8` | テキスト |
+| `--color-accent` | `#A29BFE` | アクセント（紫） |
+| `--color-accent-green` | `#00CEC9` | アクセント（シアン） |
+| `--color-muted` | `rgba(255,255,255,0.4)` | 薄いテキスト |
+| `--color-subtle` | `rgba(255,255,255,0.06)` | 境界線・背景 |
+
+### 12.2 フォント
+
+| 用途 | フォント | 変数 |
+|------|---------|------|
+| 文学テキスト・引用 | Shippori Mincho（明朝体） | `--font-mincho` |
+| UI・ナビゲーション | Zen Kaku Gothic New（ゴシック体）| `--font-gothic` |
+
+### 12.3 アニメーション
+
+| 名前 | 内容 | 時間 |
+|------|------|------|
+| `fadeUp` | 下からスライド + フェードイン | 0.5s |
+| `fadeIn` | フェードインのみ | 0.4s |
+| `float` | 上下に浮遊 | 3s（ループ） |
+| `slideRight` | 右スライド + フェード | 0.4s |
+| `slideUp` | 下からスライドアップ | 0.3s |
+
+---
+
+## 13. PWA・Service Worker
+
+### 13.1 マニフェスト（`manifest.json`）
+
+```json
+{
+  "name": "ひとふみ — 一文から始まる読書体験",
+  "short_name": "ひとふみ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0B0D",
+  "theme_color": "#0B0B0D"
+}
+```
+
+### 13.2 キャッシュ戦略（`sw.js`）
+
+| リソース | 戦略 |
+|---------|------|
+| HTML（ナビゲーション） | Network-first → キャッシュフォールバック |
+| JSONデータ | Cache-first（静的作品データ） |
+| JS/CSS/フォント | Cache-first |
+| Next.jsビルド（`_next/static`） | Cache-first（イミュータブル） |
+| APIルート | Network-only |
+
+キャッシュバージョン: `hitofumi-v3`
+旧キャッシュは `activate` イベントで自動削除。
+
+### 13.3 インストールプロンプト
+
+以下の条件を満たすとPWAインストール案内を表示:
+- お気に入り追加
+- 付箋保存
+- 作品を読書開始
+- 閲覧履歴10件以上
+
+### 13.4 キャッシュクリアページ
+
+`/clear-cache.html` — Service Worker登録解除 + キャッシュ削除（localStorage保持）
+
+---
+
+## 14. OGP画像生成
+
+### パス
+
+`/punchline/[id]/opengraph-image`（Next.js動的ルート）
+
+### 出力
+
+1200×630px PNG
+
+### 内容
+
+- グラデーション背景（ひとふみのgradient）
+- 開き引用符（明朝体・薄く）
+- ひとふみテキスト（中央・太字36〜48px）
+- 著者名・作品名
+- 「ひとふみ」ブランディング（右下）
+- 放射状のグロー効果
+
+---
+
+## 15. デプロイ・インフラ
+
+### 15.1 ホスティング
+
+- **プラットフォーム**: Vercel
+- **本番ドメイン**: hitofumi.jp
+- **SSL証明書**: Let's Encrypt（Vercel自動発行・自動更新、90日有効）
+
+### 15.2 DNS設定（ムームードメイン）
+
+| 種別 | サブドメイン | 値 |
+|------|------------|---|
+| A | （空） | `76.76.21.21` |
+| CNAME | www | `cname.vercel-dns.com` |
+
+### 15.3 リダイレクト（`vercel.json`）
+
+```json
+{
+  "redirects": [{
+    "source": "/:path*",
+    "has": [{ "type": "host", "value": "hitofumi.vercel.app" }],
+    "destination": "https://hitofumi.jp/:path*",
+    "permanent": true
+  }]
+}
+```
+
+### 15.4 デプロイ手順
+
+```bash
+npx vercel --prod
+```
+
+---
+
+## 16. コンテンツ運用ルール
+
+### 16.1 作品データ仕様
+
+| フィールド | 必須 | 説明 |
+|-----------|------|------|
+| `work_id` | ○ | 英数字のスラッグ |
+| `title` | ○ | 作品名 |
+| `author` | ○ | 著者名（表記統一に注意） |
+| `year` | ○ | 発表年 |
+| `reading_time_min` | ○ | `char_count / 400` で算出 |
+| `char_count` | ○ | 原文の総文字数（空白除く） |
+| `one_line` | ○ | 一行キャッチコピー |
+| `summary` | ○ | あらすじ・紹介文 |
+| `gradient` | ○ | `[色1, 色2]` CSSカラー |
+| `punchlines` | ○ | ひとふみ配列 |
+| `sections` | ○ | セクション配列（original + readable） |
+
+### 16.2 読書時間の算出基準
+
+```
+reading_time_min = max(1, round(char_count / 400))
+```
+
+- 基準速度: 400字/分（日本語黙読の一般的な下限値）
+
+### 16.3 テキスト取得ソース
+
+- **日本語作品**: 青空文庫（www.aozora.gr.jp）
+- **エンコーディング**: Shift_JIS → UTF-8（`iconv`で変換）
+- **HTMLパース**: `<div class="main_text">` 〜 `<div class="bibliographical_information">` を抽出
+- **ルビ**: `<ruby>/<rt>/<rp>` タグを処理
+- **外字画像**: `<img alt="...">` のalt属性を使用
+
+### 16.4 著作権基準
+
+- 著者の死後70年経過 = パブリックドメイン（日本著作権法）
+- 翻訳作品: **原著者**と**訳者**の双方の著作権切れが必要
+
+### 16.5 readable生成
+
+- **生成ツール**: Claude API（Sonnet）
+- **プロンプト**: 文体・世界観を保持しつつ現代語に変換
+- **セクション単位**: 15,000字以上はチャンク分割して生成
+- **保存**: 生成後は即座にJSONファイルに書き込み（中断対策）
+
+### 16.6 現在のコンテンツ規模
+
+| 項目 | 数値 |
+|------|------|
+| 作品数 | 70 |
+| ひとふみ数 | 700 |
+| 著者数 | 43 |
+| 総文字数 | 約411万字 |
+
+---
+
+## 付録: 開発コマンド
+
+```bash
+# 開発サーバー
+npm run dev
+
+# 本番ビルド
+npm run build
+
+# 本番サーバー
+npm start
+
+# リント
+npm run lint
+
+# デプロイ（Vercel本番）
+npx vercel --prod
+
+# スリープ防止（長時間作業時）
+caffeinate -d -i -s &
+
+# 青空文庫テキスト取得
+curl -s "URL" | iconv -f SHIFT_JIS -t UTF-8 > output.html
+
+# readable一括生成
+python3 /tmp/generate_readable.py [work_id ...]
+```
