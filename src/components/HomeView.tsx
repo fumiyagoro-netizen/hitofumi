@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { WorkMeta, Punchline } from "@/types/content";
+import type { WorkMeta, Punchline, AuthorInfo } from "@/types/content";
 import type { AutoShelf } from "@/lib/data";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import FeedbackModal from "@/components/FeedbackModal";
+import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getPersonalizedRecommendations, getContinueReading } from "@/lib/recommend";
 
 interface AuthorGroup {
-  author: string;
+  name: string;
+  info: AuthorInfo | undefined;
   works: WorkMeta[];
 }
 
@@ -420,37 +422,27 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         >
           {shuffledAuthors.map((group) => (
             <Link
-              key={group.author}
-              href={`/authors#${encodeURIComponent(group.author)}`}
+              key={group.name}
+              href={`/author/${encodeURIComponent(group.name)}`}
               className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97] no-underline"
             >
               <div
-                className="rounded-2xl flex flex-col justify-between"
+                className="rounded-2xl flex flex-col items-center justify-center"
                 style={{
-                  width: 140,
-                  height: 100,
-                  padding: "16px 16px 14px",
+                  width: 120,
+                  height: 130,
+                  padding: "14px 12px 12px",
                   background: "var(--color-subtle)",
                   border: "1px solid var(--color-subtle)",
+                  gap: 8,
                 }}
               >
-                <div className="font-gothic text-[14px] font-bold text-text/80">
-                  {group.author}
+                <AuthorImage src={group.info?.image} name={group.name} size={52} />
+                <div className="font-gothic text-[13px] font-bold text-text/80 text-center truncate w-full">
+                  {group.name}
                 </div>
-                <div className="flex items-center" style={{ gap: 6 }}>
-                  <div className="flex" style={{ gap: -4 }}>
-                    {group.works.slice(0, 3).map((w) => (
-                      <BookCover
-                        key={w.work_id}
-                        gradient={w.gradient as [string, string]}
-                        size="sm"
-                        style={{ width: 18, height: 24, marginRight: -2 }}
-                      />
-                    ))}
-                  </div>
-                  <div className="font-gothic text-[10px] text-muted">
-                    {group.works.length}作品
-                  </div>
+                <div className="font-gothic text-[10px] text-muted">
+                  {group.works.length}作品
                 </div>
               </div>
             </Link>

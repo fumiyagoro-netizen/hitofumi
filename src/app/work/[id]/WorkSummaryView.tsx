@@ -52,9 +52,13 @@ export default function WorkSummaryView({ work }: Props) {
             <div className="font-mincho text-[28px] font-extrabold text-white" style={{ marginBottom: 8 }}>
               {work.title}
             </div>
-            <div className="font-gothic text-[13px] text-white/65" style={{ marginBottom: 16 }}>
+            <Link
+              href={`/author/${encodeURIComponent(work.author)}`}
+              className="font-gothic text-[13px] no-underline hover:underline"
+              style={{ color: "rgba(255,255,255,0.65)", marginBottom: 16, display: "inline-block" }}
+            >
               {work.author}（{work.year}年）
-            </div>
+            </Link>
             <div className="flex flex-wrap" style={{ gap: 8 }}>
               <GenreTag genre={work.genre} />
               <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.8)">約{work.reading_time_min}分</Tag>

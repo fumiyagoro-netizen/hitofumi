@@ -52,3 +52,12 @@ export interface Shelf {
   title: string;
   punchline_ids: string[];
 }
+
+/** 作家情報 */
+export interface AuthorInfo {
+  name_kana: string;
+  birth_year: number;
+  death_year: number;
+  description: string;
+  image?: string;
+}
