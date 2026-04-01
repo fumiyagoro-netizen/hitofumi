@@ -5,6 +5,7 @@ import type { WorkMeta, Punchline } from "@/types/content";
 import type { AutoShelf } from "@/lib/data";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
+import GenreTag from "@/components/GenreTag";
 import FeedbackModal from "@/components/FeedbackModal";
 import Link from "next/link";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
@@ -382,6 +383,9 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
             >
               <BookCover gradient={w.gradient as [string, string]} size="md">
                 <div style={{ padding: "0 12px 12px" }}>
+                  <div style={{ marginBottom: 6 }}>
+                    <GenreTag genre={w.genre} size="sm" />
+                  </div>
                   <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
                     {w.title}
                   </div>

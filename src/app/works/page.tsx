@@ -2,6 +2,7 @@ import { getAllWorks } from "@/lib/data";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import BookCover from "@/components/BookCover";
+import GenreTag from "@/components/GenreTag";
 
 export default function WorksPage() {
   const works = getAllWorks().sort((a, b) => a.author.localeCompare(b.author, "ja"));
@@ -40,8 +41,11 @@ export default function WorksPage() {
             >
               <BookCover gradient={w.gradient as [string, string]} size="sm" />
               <div className="flex-1 min-w-0">
-                <div className="font-mincho text-[14px] text-white/80 truncate">
-                  {w.title}
+                <div className="flex items-center" style={{ gap: 6 }}>
+                  <div className="font-mincho text-[14px] text-white/80 truncate">
+                    {w.title}
+                  </div>
+                  <GenreTag genre={w.genre} size="sm" />
                 </div>
                 <div className="font-gothic text-[11px] text-white/30" style={{ marginTop: 2 }}>
                   {w.author}

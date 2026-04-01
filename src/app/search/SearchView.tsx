@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { getAllPunchlines, getAllWorks } from "@/lib/data";
 import type { Punchline, WorkMeta } from "@/types/content";
 import PunchlineCard from "@/components/PunchlineCard";
+import GenreTag from "@/components/GenreTag";
 import BackButton from "@/components/BackButton";
 import Link from "next/link";
 
@@ -127,8 +128,11 @@ export default function SearchView() {
                         }}
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[14px] text-white/80 truncate">
-                          {w.title}
+                        <div className="flex items-center" style={{ gap: 6 }}>
+                          <div className="font-mincho text-[14px] text-white/80 truncate">
+                            {w.title}
+                          </div>
+                          <GenreTag genre={w.genre} size="sm" />
                         </div>
                         <div className="font-gothic text-[11px] text-white/30" style={{ marginTop: 2 }}>
                           {w.author}

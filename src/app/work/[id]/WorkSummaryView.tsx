@@ -5,6 +5,7 @@ import BackButton from "@/components/BackButton";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
 import Tag from "@/components/Tag";
+import GenreTag from "@/components/GenreTag";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 
@@ -55,8 +56,12 @@ export default function WorkSummaryView({ work }: Props) {
               {work.author}（{work.year}年）
             </div>
             <div className="flex flex-wrap" style={{ gap: 8 }}>
+              <GenreTag genre={work.genre} />
               <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.8)">約{work.reading_time_min}分</Tag>
               <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.8)">{work.char_count.toLocaleString()}字</Tag>
+              {work.tags?.map((t) => (
+                <Tag key={t} bg="rgba(255,255,255,0.08)" color="rgba(255,255,255,0.5)">{t}</Tag>
+              ))}
             </div>
           </div>
         </BookCover>

@@ -1,3 +1,6 @@
+/** 作品ジャンル */
+export type Genre = "小説" | "童話" | "エッセイ" | "評論・思想" | "詩" | "戯曲";
+
 /** パンチライン: 心が動く一文 */
 export interface Punchline {
   id: string;
@@ -35,6 +38,8 @@ export interface WorkMeta {
   summary: string;
   punchlines: Punchline[];
   gradient: [string, string];
+  genre: Genre;
+  tags?: string[];
 }
 
 /** 作品データ（読書ページ用） */
