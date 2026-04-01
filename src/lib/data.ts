@@ -71,6 +71,17 @@ import chumonnoData from "@/data/works/chumonno.json";
 import gaucheData from "@/data/works/gauche.json";
 import mikanData from "@/data/works/mikan.json";
 import torokkoData from "@/data/works/torokko.json";
+// 超短編作品
+import haeData from "@/data/works/hae.json";
+import saigonoData from "@/data/works/saigono.json";
+import dendenData from "@/data/works/denden.json";
+import majutsuData from "@/data/works/majutsu.json";
+import momotaroData from "@/data/works/momotaro.json";
+import gyofukukiData from "@/data/works/gyofukuki.json";
+import ushitsubakiData from "@/data/works/ushitsubaki.json";
+import meijindenData from "@/data/works/meijinden.json";
+import yamanashiData from "@/data/works/yamanashi.json";
+import hazakuraData from "@/data/works/hazakura.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -145,6 +156,17 @@ const works: Work[] = [
   gaucheData as Work,
   mikanData as Work,
   torokkoData as Work,
+  // 超短編作品
+  haeData as Work,
+  saigonoData as Work,
+  dendenData as Work,
+  majutsuData as Work,
+  momotaroData as Work,
+  gyofukukiData as Work,
+  ushitsubakiData as Work,
+  meijindenData as Work,
+  yamanashiData as Work,
+  hazakuraData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
