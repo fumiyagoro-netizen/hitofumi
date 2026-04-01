@@ -20,14 +20,32 @@ const gothic = Zen_Kaku_Gothic_New({
 });
 
 export const metadata: Metadata = {
-  title: "ひとふみ — 一文から始まる読書体験",
+  metadataBase: new URL("https://hitofumi.jp"),
+  title: {
+    default: "ひとふみ — 一文から始まる読書体験",
+    template: "%s | ひとふみ",
+  },
   description:
-    "名作文学のひとふみから始まる、新しい読書体験。青空文庫の作品を、読みやすい言葉で。",
+    "名作文学の心に刺さる一文（ひとふみ）から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介など80以上の名作を、あらすじ・名言・全文つきで無料で読める。",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
     title: "ひとふみ",
+  },
+  verification: {
+    google: "R10K5g__Vp2rsWW3pkkEHHdsczBubLagA5JHN7cLklo",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "ひとふみ",
+    locale: "ja_JP",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
+  alternates: {
+    canonical: "https://hitofumi.jp",
   },
 };
 

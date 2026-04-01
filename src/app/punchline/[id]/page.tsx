@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPunchline, getAllPunchlines } from "@/lib/data";
 import PunchlineFeed from "./PunchlineFeed";
+import JsonLd from "@/components/JsonLd";
 
 interface Props {
   params: Promise<{ id: string }>;
+}
+
+export function generateStaticParams() {
+  return getAllPunchlines().map((p) => ({ id: p.id }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -12,24 +17,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = getPunchline(id);
 
   if (!data) {
-    return { title: "ひとふみ" };
+    return { title: "ひとふみが見つかりません" };
   }
 
-  const titleText =
-    data.text.length > 60 ? data.text.slice(0, 60) + "..." : data.text;
+  const quote =
+    data.text.length > 50 ? data.text.slice(0, 50) + "…" : data.text;
+  const title = `「${quote}」— ${data.work.author}『${data.work.title}』の名言`;
+  const description = `${data.work.author}『${data.work.title}』より。${data.explanation ? data.explanation.slice(0, 100) : data.context_hint}`;
 
   return {
-    title: `${titleText} | ひとふみ`,
-    description: `${data.work.author}『${data.work.title}』より`,
+    title,
+    description,
     openGraph: {
-      title: titleText,
-      description: `${data.work.author}『${data.work.title}』より`,
+      title,
+      description,
       type: "article",
+      url: `/punchline/${id}`,
     },
     twitter: {
       card: "summary_large_image",
-      title: titleText,
-      description: `${data.work.author}『${data.work.title}』より`,
+      title,
+      description,
+    },
+    alternates: {
+      canonical: `/punchline/${id}`,
     },
   };
 }
@@ -58,10 +69,37 @@ export default async function PunchlinePage({ params }: Props) {
 
   const initial = all.find((p) => p.punchline.id === id)!;
 
+  const quotationJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Quotation",
+    text: data.text,
+    creator: {
+      "@type": "Person",
+      name: data.work.author,
+    },
+    isPartOf: {
+      "@type": "Book",
+      name: data.work.title,
+      author: { "@type": "Person", name: data.work.author },
+    },
+    url: `https://hitofumi.jp/punchline/${id}`,
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "ホーム", item: "https://hitofumi.jp" },
+      { "@type": "ListItem", position: 2, name: data.work.title, item: `https://hitofumi.jp/work/${data.work.work_id}` },
+      { "@type": "ListItem", position: 3, name: data.text.slice(0, 30), item: `https://hitofumi.jp/punchline/${id}` },
+    ],
+  };
+
   return (
-    <PunchlineFeed
-      initial={initial}
-      all={all}
-    />
+    <>
+      <JsonLd data={quotationJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
+      <PunchlineFeed initial={initial} all={all} />
+    </>
   );
 }
