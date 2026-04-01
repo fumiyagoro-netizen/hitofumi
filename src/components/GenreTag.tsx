@@ -1,12 +1,12 @@
 import type { Genre } from "@/types/content";
 
-const genreStyle: Record<Genre, { bg: string; color: string }> = {
-  "小説":     { bg: "rgba(116,185,255,0.18)", color: "rgba(116,185,255,0.9)" },
-  "童話":     { bg: "rgba(253,203,110,0.18)", color: "rgba(253,203,110,0.9)" },
-  "エッセイ": { bg: "rgba(85,239,196,0.18)",  color: "rgba(85,239,196,0.9)" },
-  "評論・思想": { bg: "rgba(162,155,254,0.18)", color: "rgba(162,155,254,0.9)" },
-  "詩":       { bg: "rgba(253,121,168,0.18)", color: "rgba(253,121,168,0.9)" },
-  "戯曲":     { bg: "rgba(255,159,67,0.18)",  color: "rgba(255,159,67,0.9)" },
+const genreColor: Record<Genre, string> = {
+  "小説":     "#74B9FF",
+  "童話":     "#FDCB6E",
+  "エッセイ": "#55EFC4",
+  "評論・思想": "#A29BFE",
+  "詩":       "#FD79A8",
+  "戯曲":     "#FF9F43",
 };
 
 interface Props {
@@ -15,13 +15,17 @@ interface Props {
 }
 
 export default function GenreTag({ genre, size = "md" }: Props) {
-  const s = genreStyle[genre] ?? genreStyle["小説"];
+  const color = genreColor[genre] ?? genreColor["小説"];
   return (
     <span
-      className={`font-gothic font-semibold rounded-full whitespace-nowrap ${
+      className={`font-gothic font-semibold rounded-full whitespace-nowrap backdrop-blur-[6px] ${
         size === "sm" ? "text-[8px] px-1.5 py-[1px]" : "text-[10px] px-2.5 py-0.5"
       }`}
-      style={{ background: s.bg, color: s.color }}
+      style={{
+        background: "rgba(0,0,0,0.5)",
+        color,
+        border: `1px solid ${color}33`,
+      }}
     >
       {genre}
     </span>
