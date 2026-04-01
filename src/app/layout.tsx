@@ -4,6 +4,8 @@ import "./globals.css";
 import { UserDataProvider } from "@/contexts/UserDataContext";
 import InstallPrompt from "@/components/InstallPrompt";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { ToastProvider } from "@/components/Toast";
+import BottomNav from "@/components/BottomNav";
 
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700", "800"],
@@ -65,9 +67,12 @@ export default function RootLayout({
     <html lang="ja" className={`${mincho.variable} ${gothic.variable}`}>
       <body>
         <UserDataProvider>
-          {children}
-          <InstallPrompt />
-          <ServiceWorkerRegistration />
+          <ToastProvider>
+            {children}
+            <BottomNav />
+            <InstallPrompt />
+            <ServiceWorkerRegistration />
+          </ToastProvider>
         </UserDataProvider>
       </body>
     </html>

@@ -108,38 +108,13 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
             一文から始まる読書体験
           </div>
         </div>
-        <div className="flex items-center" style={{ gap: 6 }}>
-          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
-            </svg>
-          </Link>
-          <Link href="/search" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </Link>
-          <Link href="/bookshelf" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-          </Link>
-          <Link href="/favorites" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-            </svg>
-          </Link>
-          <Link href="/history" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "var(--color-subtle)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-          </Link>
-        </div>
+        <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+        </Link>
       </header>
 
       {/* Hero — 言葉が主役のフルスクリーン */}
@@ -363,6 +338,54 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           </div>
         </div>
       ))}
+
+      {/* Genre shelf */}
+      <div
+        className="animate-fade-up"
+        style={{ marginBottom: 32, animationDelay: "0.33s" }}
+      >
+        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
+          <div className="text-[16px] font-bold font-gothic text-text/90">ジャンルで探す</div>
+          <Link
+            href="/genre"
+            className="text-[12px] font-gothic no-underline"
+            style={{ color: "var(--color-accent)" }}
+          >
+            すべて見る
+          </Link>
+        </div>
+        <div
+          className="flex overflow-x-auto hide-scrollbar"
+          style={{ gap: 10, padding: "0 24px" }}
+        >
+          {([
+            { genre: "小説", icon: "📖", color: "#74B9FF" },
+            { genre: "童話", icon: "🌙", color: "#FDCB6E" },
+            { genre: "エッセイ", icon: "🖋", color: "#55EFC4" },
+            { genre: "評論・思想", icon: "💭", color: "#A29BFE" },
+            { genre: "詩", icon: "🪶", color: "#FD79A8" },
+            { genre: "戯曲", icon: "🎭", color: "#FF9F43" },
+          ] as const).map((g) => (
+            <Link
+              key={g.genre}
+              href={`/genre/${encodeURIComponent(g.genre)}`}
+              className="flex-shrink-0 rounded-2xl no-underline transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
+              style={{
+                width: 100,
+                padding: "16px 14px",
+                background: `linear-gradient(160deg, ${g.color}15, ${g.color}08)`,
+                border: `1px solid ${g.color}20`,
+                textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: 22, marginBottom: 8 }}>{g.icon}</div>
+              <div className="font-gothic text-[12px] font-bold" style={{ color: g.color }}>
+                {g.genre}
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
 
       {/* Works shelf */}
       <div

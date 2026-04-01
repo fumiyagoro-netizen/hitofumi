@@ -7,6 +7,7 @@ import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUserData } from "@/contexts/UserDataContext";
+import { useToast } from "@/components/Toast";
 
 interface Props {
   punchline: Punchline;
@@ -19,6 +20,7 @@ export default function PunchlineView({ punchline: pl, work, prevId, nextId }: P
   const [showShareModal, setShowShareModal] = useState(false);
   const router = useRouter();
   const { isFavorite, toggleFavorite, addHistory } = useUserData();
+  const toast = useToast();
   const favorited = isFavorite(pl.id);
 
   // Record history on visit
@@ -79,7 +81,10 @@ export default function PunchlineView({ punchline: pl, work, prevId, nextId }: P
         </Link>
         <div className="flex items-center" style={{ gap: 8 }}>
           <button
-            onClick={() => toggleFavorite(pl.id)}
+            onClick={() => {
+              toggleFavorite(pl.id);
+              toast.show(favorited ? "お気に入りから削除しました" : "お気に入りに追加しました");
+            }}
             className="border-none rounded-lg cursor-pointer backdrop-blur-[8px] flex items-center justify-center"
             style={{
               background: "rgba(255,255,255,0.12)",

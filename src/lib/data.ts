@@ -282,6 +282,24 @@ export function getAllAuthors(): { name: string; info: AuthorInfo | undefined; w
     });
 }
 
+/** ジャンルで作品をフィルタ */
+export function getWorksByGenre(genre: string): WorkMeta[] {
+  return works.filter((w) => w.genre === genre).map(stripSections);
+}
+
+/** 全ジャンルとその作品数 */
+export function getGenreSummary(): { genre: string; count: number; color: string }[] {
+  const genreColors: Record<string, string> = {
+    "小説": "#74B9FF", "童話": "#FDCB6E", "エッセイ": "#55EFC4",
+    "評論・思想": "#A29BFE", "詩": "#FD79A8", "戯曲": "#FF9F43",
+  };
+  const counts: Record<string, number> = {};
+  for (const w of works) counts[w.genre] = (counts[w.genre] || 0) + 1;
+  return Object.entries(counts)
+    .map(([genre, count]) => ({ genre, count, color: genreColors[genre] || "#aaa" }))
+    .sort((a, b) => b.count - a.count);
+}
+
 /** 作者ごとに作品をグループ化 */
 export function getWorksByAuthor(): { author: string; works: WorkMeta[] }[] {
   const map = new Map<string, WorkMeta[]>();

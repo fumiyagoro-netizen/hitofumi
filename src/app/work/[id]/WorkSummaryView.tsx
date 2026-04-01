@@ -8,6 +8,7 @@ import Tag from "@/components/Tag";
 import GenreTag from "@/components/GenreTag";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
+import { useToast } from "@/components/Toast";
 
 interface Props {
   work: WorkMeta;
@@ -15,6 +16,7 @@ interface Props {
 
 export default function WorkSummaryView({ work }: Props) {
   const { getWorkProgress, isInBookshelf, toggleBookshelf } = useUserData();
+  const toast = useToast();
   const inShelf = isInBookshelf(work.work_id);
   const progress = getWorkProgress(work.work_id);
   const progressRatio = progress
@@ -29,7 +31,10 @@ export default function WorkSummaryView({ work }: Props) {
         <BackButton href="/" />
         <div className="flex items-center" style={{ gap: 8 }}>
           <button
-            onClick={() => toggleBookshelf(work.work_id)}
+            onClick={() => {
+              toggleBookshelf(work.work_id);
+              toast.show(inShelf ? "本棚から削除しました" : "本棚に追加しました");
+            }}
             className="flex items-center justify-center border-none cursor-pointer rounded-xl transition-all duration-200"
             style={{
               width: 36,

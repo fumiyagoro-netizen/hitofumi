@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAllWorks, getAllPunchlines, getAllAuthors } from "@/lib/data";
+import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary } from "@/lib/data";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://hitofumi.jp";
@@ -26,7 +26,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.5,
     },
+    {
+      url: `${baseUrl}/genre`,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
   ];
+
+  // ジャンルページ
+  const genres = getGenreSummary();
+  const genrePages: MetadataRoute.Sitemap = genres.map((g) => ({
+    url: `${baseUrl}/genre/${encodeURIComponent(g.genre)}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
 
   // 作品ページ
   const works = getAllWorks();
@@ -59,5 +72,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ]);
 
-  return [...staticPages, ...workPages, ...authorPages, ...punchlinePages];
+  return [...staticPages, ...genrePages, ...workPages, ...authorPages, ...punchlinePages];
 }
