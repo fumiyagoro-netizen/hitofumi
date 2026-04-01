@@ -1,4 +1,5 @@
-import type { Work, WorkMeta, Punchline, Shelf } from "@/types/content";
+import type { Work, WorkMeta, Punchline, Shelf, AuthorInfo } from "@/types/content";
+import authorsData from "@/data/authors.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -82,6 +83,9 @@ import ushitsubakiData from "@/data/works/ushitsubaki.json";
 import meijindenData from "@/data/works/meijinden.json";
 import yamanashiData from "@/data/works/yamanashi.json";
 import hazakuraData from "@/data/works/hazakura.json";
+// 新規追加作品
+import yaginoutaData from "@/data/works/yaginouta.json";
+import fukuoData from "@/data/works/fukuo.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -167,6 +171,9 @@ const works: Work[] = [
   meijindenData as Work,
   yamanashiData as Work,
   hazakuraData as Work,
+  // 新規追加作品
+  yaginoutaData as Work,
+  fukuoData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
@@ -248,6 +255,31 @@ export function getRandomPunchlines(
 export interface AutoShelf {
   title: string;
   punchlines: (Punchline & { work: WorkMeta })[];
+}
+
+/** 作家情報マスター */
+const authorInfoMap = authorsData as Record<string, AuthorInfo>;
+
+/** 作家情報を取得 */
+export function getAuthorInfo(name: string): AuthorInfo | undefined {
+  return authorInfoMap[name];
+}
+
+/** 全作家情報を取得 */
+export function getAllAuthors(): { name: string; info: AuthorInfo | undefined; works: WorkMeta[] }[] {
+  const map = new Map<string, WorkMeta[]>();
+  for (const w of works) {
+    const list = map.get(w.author) || [];
+    list.push(stripSections(w));
+    map.set(w.author, list);
+  }
+  return Array.from(map.entries())
+    .map(([name, ws]) => ({ name, info: authorInfoMap[name], works: ws }))
+    .sort((a, b) => {
+      const kanaA = a.info?.name_kana ?? a.name;
+      const kanaB = b.info?.name_kana ?? b.name;
+      return kanaA.localeCompare(kanaB, "ja");
+    });
 }
 
 /** 作者ごとに作品をグループ化 */
