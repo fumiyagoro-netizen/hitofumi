@@ -71,9 +71,9 @@ export default function Onboarding({ onComplete }: Props) {
 
       {/* Content */}
       <div
-        className="flex flex-col items-center text-center animate-fade-up"
+        className="flex flex-col items-center text-center"
         key={step}
-        style={{ padding: "0 40px", maxWidth: 360 }}
+        style={{ padding: "0 40px", maxWidth: 360, animation: "fadeIn 0.4s ease" }}
       >
         {/* Icon */}
         <div
