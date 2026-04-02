@@ -53,17 +53,8 @@ export default function Onboarding({ onComplete }: Props) {
 
   return (
     <div
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center"
       style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 200,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
         background: "linear-gradient(160deg, #131316, #1a1a2e)",
       }}
     >
@@ -71,83 +62,60 @@ export default function Onboarding({ onComplete }: Props) {
       {step < STEPS.length - 1 && (
         <button
           onClick={onComplete}
-          style={{
-            position: "absolute",
-            top: 16,
-            right: 20,
-            color: "rgba(255,255,255,0.3)",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            padding: "8px 12px",
-            fontSize: 12,
-            fontFamily: "var(--font-gothic), sans-serif",
-          }}
+          className="absolute top-4 right-5 font-gothic text-[12px] border-none cursor-pointer"
+          style={{ color: "rgba(255,255,255,0.3)", background: "none", padding: "8px 12px" }}
         >
           スキップ
         </button>
       )}
 
-      {/* Icon */}
+      {/* Content */}
       <div
-        style={{
-          width: 96,
-          height: 96,
-          marginBottom: 32,
-          background: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(255,255,255,0.06)",
-          borderRadius: "50%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
+        className="flex flex-col items-center text-center animate-fade-up"
+        key={step}
+        style={{ padding: "0 40px", maxWidth: 360 }}
       >
-        {current.icon}
-      </div>
+        {/* Icon */}
+        <div
+          className="flex items-center justify-center rounded-full"
+          style={{
+            width: 96,
+            height: 96,
+            marginBottom: 32,
+            background: "rgba(255,255,255,0.04)",
+            border: "1px solid rgba(255,255,255,0.06)",
+          }}
+        >
+          {current.icon}
+        </div>
 
-      {/* Title */}
-      <div
-        style={{
-          marginBottom: 16,
-          lineHeight: 1.5,
-          fontSize: 22,
-          fontWeight: "bold",
-          color: "#ffffff",
-          fontFamily: "var(--font-mincho), serif",
-          textAlign: "center",
-        }}
-      >
-        {current.title}
-      </div>
+        {/* Title */}
+        <div
+          className="font-mincho text-[22px] font-bold text-white"
+          style={{ marginBottom: 16, lineHeight: 1.5 }}
+        >
+          {current.title}
+        </div>
 
-      {/* Body */}
-      <div
-        style={{
-          lineHeight: 1.9,
-          marginBottom: 48,
-          fontSize: 14,
-          color: "rgba(255,255,255,0.5)",
-          fontFamily: "var(--font-gothic), sans-serif",
-          textAlign: "center",
-          whiteSpace: "pre-line",
-          padding: "0 40px",
-          maxWidth: 360,
-        }}
-      >
-        {current.body}
+        {/* Body */}
+        <div
+          className="font-gothic text-[14px] text-white/50 whitespace-pre-line"
+          style={{ lineHeight: 1.9, marginBottom: 48 }}
+        >
+          {current.body}
+        </div>
       </div>
 
       {/* Progress dots */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 32 }}>
+      <div className="flex items-center" style={{ gap: 8, marginBottom: 32 }}>
         {STEPS.map((_, i) => (
           <div
             key={i}
+            className="rounded-full transition-all duration-300"
             style={{
               width: i === step ? 24 : 8,
               height: 8,
-              borderRadius: 999,
-              background: i === step ? "#6C5CE7" : "rgba(255,255,255,0.15)",
-              transition: "all 0.3s ease",
+              background: i === step ? "var(--color-accent)" : "rgba(255,255,255,0.15)",
             }}
           />
         ))}
@@ -156,6 +124,7 @@ export default function Onboarding({ onComplete }: Props) {
       {/* Action button */}
       <button
         onClick={handleNext}
+        className="font-gothic text-[15px] font-bold border-none cursor-pointer rounded-[14px] transition-transform hover:scale-[1.03] active:scale-[0.97]"
         style={{
           padding: "16px 48px",
           background: step === STEPS.length - 1
@@ -164,12 +133,6 @@ export default function Onboarding({ onComplete }: Props) {
           color: step === STEPS.length - 1 ? "#fff" : "rgba(255,255,255,0.7)",
           boxShadow: step === STEPS.length - 1 ? "0 6px 24px rgba(108,92,231,0.3)" : "none",
           minWidth: 200,
-          border: "none",
-          borderRadius: 14,
-          cursor: "pointer",
-          fontSize: 15,
-          fontWeight: "bold",
-          fontFamily: "var(--font-gothic), sans-serif",
         }}
       >
         {step === STEPS.length - 1 ? "はじめる" : "次へ"}

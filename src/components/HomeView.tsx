@@ -117,6 +117,15 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
   );
 
   return (
+    <>
+    {showOnboarding && (
+      <Onboarding
+        onComplete={() => {
+          localStorage.setItem("hitofumi:onboarded", "1");
+          setShowOnboarding(false);
+        }}
+      />
+    )}
     <div className="animate-fade-up">
       {/* Header */}
       <header
@@ -572,15 +581,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
       </div>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
-
-      {showOnboarding && (
-        <Onboarding
-          onComplete={() => {
-            localStorage.setItem("hitofumi:onboarded", "1");
-            setShowOnboarding(false);
-          }}
-        />
-      )}
     </div>
+    </>
   );
 }
