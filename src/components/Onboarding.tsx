@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 
 const STEPS = [
   {
@@ -51,7 +52,7 @@ export default function Onboarding({ onComplete }: Props) {
 
   const current = STEPS[step];
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[200] flex flex-col items-center justify-center"
       style={{
@@ -137,6 +138,7 @@ export default function Onboarding({ onComplete }: Props) {
       >
         {step === STEPS.length - 1 ? "はじめる" : "次へ"}
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

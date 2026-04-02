@@ -342,11 +342,25 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
 
-  // Don't render until client-side mount (localStorage read complete)
+  // Show skeleton while reading direction/position from localStorage
   if (!mounted) {
     return (
-      <div className="flex flex-col min-h-dvh items-center justify-center">
-        <div className="text-white/20 text-sm font-gothic">読み込み中…</div>
+      <div className="flex flex-col min-h-dvh">
+        <div
+          className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
+          style={{ padding: "12px 20px" }}
+        >
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+            <BackButton href={`/work/${work.work_id}`} />
+            <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
+              {work.title}
+            </div>
+            <div style={{ width: 40 }} />
+          </div>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-white/15 text-sm font-gothic">読み込み中…</div>
+        </div>
       </div>
     );
   }

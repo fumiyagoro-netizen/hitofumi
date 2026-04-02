@@ -11,7 +11,8 @@ import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getPersonalizedRecommendations, getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
+import { getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
+import { getAllPunchlines } from "@/lib/data";
 import Onboarding from "@/components/Onboarding";
 
 interface AuthorGroup {
@@ -27,25 +28,18 @@ interface Props {
   openings: (Punchline & { work: WorkMeta })[];
   shortWorks: WorkMeta[];
   mediumWorks: WorkMeta[];
-  allPunchlines: (Punchline & { work: WorkMeta })[];
+  defaultToday: (Punchline & { work: WorkMeta })[];
+  defaultOpenings: (Punchline & { work: WorkMeta })[];
 }
 
-export default function HomeView({ shelves, works, authors, openings, shortWorks, mediumWorks, allPunchlines }: Props) {
+export default function HomeView({ shelves, works, authors, openings, shortWorks, mediumWorks, defaultToday, defaultOpenings }: Props) {
   const seed = useMemo(() => dateSeed(), []);
   const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-
   useEffect(() => {
     syncReadingProgress();
   }, [syncReadingProgress]);
-
-  // Show onboarding on first visit (separate effect to avoid dependency issues)
-  useEffect(() => {
-    if (!localStorage.getItem("hitofumi:onboarded")) {
-      setShowOnboarding(true);
-    }
-  }, []);
 
   // 続きを読む
   const continueReading = useMemo(
@@ -55,32 +49,21 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   // 今日のひとふみ（ユーザー履歴ベースのレコメンド）
   const todayPunchlines = useMemo(() => {
+    if (favorites.length === 0 && history.length === 0) return defaultToday;
+    // 履歴あり → クライアントでレコメンド計算（必要時のみallPunchlines取得）
+    const allPunchlines = getAllPunchlines();
     const recommended = getRecommendedToday(allPunchlines, favorites, history, readWorks, 8);
-    if (recommended.length > 0) return recommended;
-    // 履歴なし → 日替わりシャッフルで各作品から1つずつ
-    const shuffled = seededShuffle(allPunchlines, seed);
-    const seen = new Set<string>();
-    const picked: (Punchline & { work: WorkMeta })[] = [];
-    for (const pl of shuffled) {
-      if (!seen.has(pl.work.work_id)) {
-        seen.add(pl.work.work_id);
-        picked.push(pl);
-      }
-      if (picked.length >= 8) break;
-    }
-    return picked;
-  }, [allPunchlines, favorites, history, readWorks, seed]);
+    return recommended.length > 0 ? recommended : defaultToday;
+  }, [defaultToday, favorites, history, readWorks]);
 
   // ヒーローパンチライン
   const hero = todayPunchlines[0];
 
   // 書きだしのひとふみ（ユーザー履歴ベースのレコメンド）
   const recommendedOpenings = useMemo(() => {
-    const recommended = getRecommendedOpenings(openings, favorites, history, readWorks, 8);
-    if (favorites.length > 0 || history.length > 0) return recommended;
-    // 履歴なし → 日替わりシャッフル
-    return seededShuffle(openings, seed + 7).slice(0, 8);
-  }, [openings, favorites, history, readWorks, seed]);
+    if (favorites.length === 0 && history.length === 0) return defaultOpenings;
+    return getRecommendedOpenings(openings, favorites, history, readWorks, 8);
+  }, [defaultOpenings, openings, favorites, history, readWorks]);
 
   // 5分で読める作品集（日替わりシャッフル）
   const shuffledShortWorks = useMemo(
@@ -117,15 +100,6 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
   );
 
   return (
-    <>
-    {showOnboarding && (
-      <Onboarding
-        onComplete={() => {
-          localStorage.setItem("hitofumi:onboarded", "1");
-          setShowOnboarding(false);
-        }}
-      />
-    )}
     <div className="animate-fade-up">
       {/* Header */}
       <header
@@ -140,13 +114,22 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
             一文から始まる読書体験
           </div>
         </div>
-        <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="20" x2="18" y2="10" />
-            <line x1="12" y1="20" x2="12" y2="4" />
-            <line x1="6" y1="20" x2="6" y2="14" />
-          </svg>
-        </Link>
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <button
+            onClick={() => setShowOnboarding(true)}
+            className="flex items-center justify-center rounded-xl font-gothic text-[11px] font-semibold border-none cursor-pointer"
+            style={{ height: 36, padding: "0 12px", background: "rgba(255,255,255,0.06)", color: "var(--color-muted)" }}
+          >
+            ひとふみ？
+          </button>
+          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+          </Link>
+        </div>
       </header>
 
       {/* Hero — 今日のひとふみ（ヒーロー） */}
@@ -581,7 +564,10 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
       </div>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
+
+      {showOnboarding && (
+        <Onboarding onComplete={() => setShowOnboarding(false)} />
+      )}
     </div>
-    </>
   );
 }
