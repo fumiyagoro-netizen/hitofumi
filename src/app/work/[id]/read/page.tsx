@@ -12,7 +12,10 @@ export default async function ReadPage({ params }: Props) {
   if (!work) notFound();
 
   // Get other works for "next" suggestions (lightweight, no sections)
-  const otherWorks = getAllWorks().filter((w) => w.work_id !== id).slice(0, 4);
+  const allOtherWorks = getAllWorks().filter((w) => w.work_id !== id);
+  const sameAuthorWorks = allOtherWorks.filter((w) => w.author === work.author).slice(0, 4);
+  const sameGenreWorks = allOtherWorks.filter((w) => w.genre === work.genre && w.author !== work.author).slice(0, 4);
+  const otherWorks = allOtherWorks.slice(0, 4);
 
-  return <ReadingView work={work} otherWorks={otherWorks} />;
+  return <ReadingView work={work} otherWorks={otherWorks} sameAuthorWorks={sameAuthorWorks} sameGenreWorks={sameGenreWorks} />;
 }

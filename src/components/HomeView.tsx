@@ -12,6 +12,7 @@ import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getPersonalizedRecommendations, getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
+import Onboarding from "@/components/Onboarding";
 
 interface AuthorGroup {
   name: string;
@@ -33,9 +34,14 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
   const seed = useMemo(() => dateSeed(), []);
   const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
     syncReadingProgress();
+    // Show onboarding on first visit
+    if (typeof window !== "undefined" && !localStorage.getItem("hitofumi:onboarded")) {
+      setShowOnboarding(true);
+    }
   }, [syncReadingProgress]);
 
   // 続きを読む
@@ -563,6 +569,15 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
       </div>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
+
+      {showOnboarding && (
+        <Onboarding
+          onComplete={() => {
+            localStorage.setItem("hitofumi:onboarded", "1");
+            setShowOnboarding(false);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -16,9 +16,11 @@ import { getWorkProgress as getWorkProgressDirect, saveReadingProgress as savePr
 interface Props {
   work: Work;
   otherWorks: WorkMeta[];
+  sameAuthorWorks: WorkMeta[];
+  sameGenreWorks: WorkMeta[];
 }
 
-export default function ReadingView({ work, otherWorks }: Props) {
+export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
 
   // ── Client-only mount: read localStorage AFTER hydration ──
@@ -236,6 +238,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
     charOffset: number;
   } | null>(null);
   const [bookmarkNote, setBookmarkNote] = useState("");
+  const [shareToast, setShareToast] = useState<string | null>(null);
 
   // Find text at a given screen coordinate
   const getTextAtPoint = useCallback((clientX: number, clientY: number) => {
@@ -297,6 +300,34 @@ export default function ReadingView({ work, otherWorks }: Props) {
     setBookmarkPopup(null);
     setBookmarkNote("");
   }, [bookmarkPopup, bookmarkNote, work.work_id, addBookmark]);
+
+  // Share excerpt from bookmark popup
+  const handleShareExcerpt = useCallback(async () => {
+    if (!bookmarkPopup) return;
+    const url = typeof window !== "undefined"
+      ? `${window.location.origin}/work/${work.work_id}`
+      : "";
+    const text = `「${bookmarkPopup.excerpt}」\n── ${work.author}『${work.title}』\n\n#ひとふみ #文学`;
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ text, url });
+        setBookmarkPopup(null);
+        return;
+      } catch {
+        // User cancelled or not supported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setShareToast("コピーしました");
+      setTimeout(() => setShareToast(null), 2000);
+      setBookmarkPopup(null);
+    } catch {
+      setShareToast("コピーできませんでした");
+      setTimeout(() => setShareToast(null), 2000);
+    }
+  }, [bookmarkPopup, work]);
 
   const workBookmarks = useMemo(() => getWorkBookmarks(work.work_id), [getWorkBookmarks, work.work_id]);
   const [jumpToBookmarkId, setJumpToBookmarkId] = useState<string | null>(null);
@@ -548,12 +579,77 @@ export default function ReadingView({ work, otherWorks }: Props) {
               </Link>
             </div>
 
-            {shuffledOtherWorks.length > 0 && (
+            {sameAuthorWorks.length > 0 && (
+              <div style={{ marginBottom: 24 }}>
+                <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+                  <div className="font-gothic text-[12px] text-white/30">
+                    {work.author}の他の作品
+                  </div>
+                  <Link
+                    href={`/author/${encodeURIComponent(work.author)}`}
+                    className="font-gothic text-[11px] no-underline"
+                    style={{ color: "var(--color-accent)" }}
+                  >
+                    すべて見る
+                  </Link>
+                </div>
+                <div className="flex flex-col" style={{ gap: 8 }}>
+                  {sameAuthorWorks.map((w) => (
+                    <Link
+                      key={w.work_id}
+                      href={`/work/${w.work_id}`}
+                      className="flex items-center rounded-xl no-underline"
+                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
+                    >
+                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
+                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
+                      </div>
+                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {sameGenreWorks.length > 0 && (
+              <div style={{ marginBottom: 24 }}>
+                <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+                  <div className="font-gothic text-[12px] text-white/30">
+                    同じジャンル（{work.genre}）の作品
+                  </div>
+                  <Link
+                    href={`/genre/${encodeURIComponent(work.genre)}`}
+                    className="font-gothic text-[11px] no-underline"
+                    style={{ color: "var(--color-accent)" }}
+                  >
+                    すべて見る
+                  </Link>
+                </div>
+                <div className="flex flex-col" style={{ gap: 8 }}>
+                  {sameGenreWorks.map((w) => (
+                    <Link
+                      key={w.work_id}
+                      href={`/work/${w.work_id}`}
+                      className="flex items-center rounded-xl no-underline"
+                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
+                    >
+                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
+                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
+                      </div>
+                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0 && (
               <div>
-                <div
-                  className="font-gothic text-[12px] text-white/30"
-                  style={{ marginBottom: 12 }}
-                >
+                <div className="font-gothic text-[12px] text-white/30" style={{ marginBottom: 12 }}>
                   他の作品を読む
                 </div>
                 <div className="flex flex-col" style={{ gap: 8 }}>
@@ -562,25 +658,14 @@ export default function ReadingView({ work, otherWorks }: Props) {
                       key={w.work_id}
                       href={`/work/${w.work_id}`}
                       className="flex items-center rounded-xl no-underline"
-                      style={{
-                        padding: "14px 16px",
-                        background: "rgba(255,255,255,0.03)",
-                        border: "1px solid rgba(255,255,255,0.04)",
-                        gap: 14,
-                      }}
+                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
                     >
                       <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
                       <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[14px] text-white/80 truncate">
-                          {w.title}
-                        </div>
-                        <div className="font-gothic text-[11px] text-white/30">
-                          {w.author}
-                        </div>
+                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
+                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
                       </div>
-                      <div className="font-gothic text-[10px] text-white/20 shrink-0">
-                        約{w.reading_time_min}分
-                      </div>
+                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
                     </Link>
                   ))}
                 </div>
@@ -598,6 +683,8 @@ export default function ReadingView({ work, otherWorks }: Props) {
           fontSize={fontSize}
           work={work}
           otherWorks={otherWorks}
+          sameAuthorWorks={sameAuthorWorks}
+          sameGenreWorks={sameGenreWorks}
           initialProgress={progressRef.current}
           onProgressChange={handleVerticalProgress}
           bookmarks={workBookmarks}
@@ -793,6 +880,23 @@ export default function ReadingView({ work, otherWorks }: Props) {
                 キャンセル
               </button>
               <button
+                onClick={handleShareExcerpt}
+                className="font-gothic text-[11px] font-semibold border-none cursor-pointer rounded-lg flex items-center"
+                style={{
+                  padding: "7px 14px",
+                  gap: 4,
+                  background: "linear-gradient(135deg, #6C5CE7, #A29BFE)",
+                  color: "#fff",
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+                シェア
+              </button>
+              <button
                 onClick={handleSaveBookmark}
                 className="font-gothic text-[11px] font-semibold border-none cursor-pointer rounded-lg flex items-center"
                 style={{
@@ -805,7 +909,7 @@ export default function ReadingView({ work, otherWorks }: Props) {
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
                 </svg>
-                貼る
+                付箋
               </button>
             </div>
           </div>
@@ -848,6 +952,29 @@ export default function ReadingView({ work, otherWorks }: Props) {
             }
           }}
         />
+      )}
+
+      {/* Share toast */}
+      {shareToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 100,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 60,
+            background: "rgba(0,0,0,0.85)",
+            color: "#fff",
+            padding: "10px 20px",
+            borderRadius: 20,
+            fontSize: 13,
+            fontFamily: "var(--font-gothic), sans-serif",
+            animation: "fadeIn 0.2s ease",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {shareToast}
+        </div>
       )}
     </div>
   );

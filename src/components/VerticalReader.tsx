@@ -16,6 +16,8 @@ interface Props {
   fontSize: number;
   work: Work;
   otherWorks: WorkMeta[];
+  sameAuthorWorks?: WorkMeta[];
+  sameGenreWorks?: WorkMeta[];
   /** 0-1 progress ratio through the work */
   initialProgress?: number;
   onProgressChange?: (progress: number, page: number, totalPages: number) => void;
@@ -32,6 +34,8 @@ export default function VerticalReader({
   fontSize,
   work,
   otherWorks,
+  sameAuthorWorks = [],
+  sameGenreWorks = [],
   initialProgress,
   onProgressChange,
   bookmarks,
@@ -525,17 +529,58 @@ export default function VerticalReader({
             </Link>
           </div>
 
-          {recommendedWorks.length > 0 && (
+          {sameAuthorWorks.length > 0 && (
+            <div className="w-full" style={{ maxWidth: 320, margin: "0 auto 16px" }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+                <div className="font-gothic text-[12px] text-text/30">{work.author}の他の作品</div>
+                <Link href={`/author/${encodeURIComponent(work.author)}`} className="font-gothic text-[11px] no-underline" style={{ color: "var(--color-accent)" }}>
+                  すべて見る
+                </Link>
+              </div>
+              <div className="flex flex-col" style={{ gap: 8 }}>
+                {sameAuthorWorks.map((w) => (
+                  <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline" style={{ padding: "12px 14px", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)", gap: 12 }}>
+                    <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
+                      <div className="font-gothic text-[10px] text-text/30">{w.author}</div>
+                    </div>
+                    <div className="font-gothic text-[10px] text-text/20 shrink-0">約{w.reading_time_min}分</div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {sameGenreWorks.length > 0 && (
+            <div className="w-full" style={{ maxWidth: 320, margin: "0 auto 16px" }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+                <div className="font-gothic text-[12px] text-text/30">同じジャンル（{work.genre}）の作品</div>
+                <Link href={`/genre/${encodeURIComponent(work.genre)}`} className="font-gothic text-[11px] no-underline" style={{ color: "var(--color-accent)" }}>
+                  すべて見る
+                </Link>
+              </div>
+              <div className="flex flex-col" style={{ gap: 8 }}>
+                {sameGenreWorks.map((w) => (
+                  <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline" style={{ padding: "12px 14px", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)", gap: 12 }}>
+                    <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
+                      <div className="font-gothic text-[10px] text-text/30">{w.author}</div>
+                    </div>
+                    <div className="font-gothic text-[10px] text-text/20 shrink-0">約{w.reading_time_min}分</div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && recommendedWorks.length > 0 && (
             <div className="w-full" style={{ maxWidth: 320, margin: "0 auto" }}>
               <div className="font-gothic text-[12px] text-text/30" style={{ marginBottom: 10 }}>この作品が好きなら</div>
               <div className="flex flex-col" style={{ gap: 8 }}>
                 {recommendedWorks.map((w) => (
-                  <Link
-                    key={w.work_id}
-                    href={`/work/${w.work_id}`}
-                    className="flex items-center rounded-xl no-underline"
-                    style={{ padding: "12px 14px", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)", gap: 12 }}
-                  >
+                  <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline" style={{ padding: "12px 14px", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)", gap: 12 }}>
                     <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
                     <div className="flex-1 min-w-0">
                       <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
