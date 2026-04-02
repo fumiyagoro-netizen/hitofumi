@@ -94,10 +94,11 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shelves]);
 
-  // 作品リスト（日替わりシャッフル）
-  const shuffledWorks = useMemo(
-    () => seededShuffle(works, seed + 13),
-    [works, seed],
+  // 作品を読む（毎回ランダム）
+  const randomWorks = useMemo(
+    () => randomShuffle(works).slice(0, 12),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [works],
   );
 
   // 作者リスト（日替わりシャッフル）
@@ -492,6 +493,49 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
           </div>
         </div>
       ))}
+
+      {/* 11. 作品を読む（毎回ランダム） */}
+      <div
+        className="animate-fade-up"
+        style={{ marginBottom: 40, animationDelay: "0.54s" }}
+      >
+        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
+          <div className="text-[16px] font-bold font-gothic text-text/90">作品を読む</div>
+          <Link
+            href="/works"
+            className="text-[12px] font-gothic no-underline"
+            style={{ color: "var(--color-accent)" }}
+          >
+            すべて見る
+          </Link>
+        </div>
+        <div
+          className="flex overflow-x-auto hide-scrollbar"
+          style={{ gap: 14, padding: "0 24px" }}
+        >
+          {randomWorks.map((w) => (
+            <Link
+              key={w.work_id}
+              href={`/work/${w.work_id}`}
+              className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
+            >
+              <BookCover gradient={w.gradient as [string, string]} size="md">
+                <div style={{ padding: "0 12px 12px" }}>
+                  <div style={{ marginBottom: 6 }}>
+                    <GenreTag genre={w.genre} size="sm" />
+                  </div>
+                  <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
+                    {w.title}
+                  </div>
+                  <div className="text-[10px] text-white/60 font-gothic">
+                    {w.author} · {w.reading_time_min}分
+                  </div>
+                </div>
+              </BookCover>
+            </Link>
+          ))}
+        </div>
+      </div>
 
       {/* Footer */}
       <div
