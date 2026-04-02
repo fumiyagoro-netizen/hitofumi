@@ -272,7 +272,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
           >
             {recommendedOpenings.map((pl) => (
               <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard punchline={pl} work={pl.work} href={`/work/${pl.work.work_id}`} />
+                <PunchlineCard punchline={pl} work={pl.work} />
               </div>
             ))}
           </div>

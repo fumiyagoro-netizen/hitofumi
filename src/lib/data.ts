@@ -244,15 +244,22 @@ export function getPunchline(punchlineId: string): (Punchline & { work: WorkMeta
     const pl = work.punchlines.find((p) => p.id === punchlineId);
     if (pl) return { ...pl, work: stripSections(work) };
   }
+  // opening パンチラインを検索
+  if (punchlineId.endsWith("-opening")) {
+    const openings = getOpeningSentences();
+    return openings.find((o) => o.id === punchlineId);
+  }
   return undefined;
 }
 
-/** 全パンチラインを取得 */
+/** 全パンチラインを取得（書きだしパンチライン含む） */
 export function getAllPunchlines(): (Punchline & { work: WorkMeta })[] {
-  return works.flatMap((work) => {
+  const regular = works.flatMap((work) => {
     const meta = stripSections(work);
     return work.punchlines.map((pl) => ({ ...pl, work: meta }));
   });
+  const openings = getOpeningSentences();
+  return [...regular, ...openings];
 }
 
 /** 指定パンチラインの前後を取得（フィード順） */
