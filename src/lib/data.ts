@@ -325,6 +325,13 @@ export function getAllAuthors(): { name: string; info: AuthorInfo | undefined; w
 }
 
 /** ジャンルで作品をフィルタ */
+/** 文字数範囲で作品を取得 */
+export function getWorksByCharRange(min: number, max: number): WorkMeta[] {
+  return works
+    .filter((w) => w.char_count >= min && w.char_count <= max)
+    .map(stripSections);
+}
+
 export function getWorksByGenre(genre: string): WorkMeta[] {
   return works.filter((w) => w.genre === genre).map(stripSections);
 }

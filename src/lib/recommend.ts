@@ -138,6 +138,109 @@ export function getRelatedWorks(
 }
 
 /**
+ * 書きだしのひとふみをユーザー履歴ベースでレコメンドする。
+ * 未読作品を優先し、お気に入りの著者・ジャンルに近いものを上位に。
+ * 履歴がない場合はランダムシャッフルで返す。
+ */
+export function getRecommendedOpenings(
+  openings: (Punchline & { work: WorkMeta })[],
+  favorites: string[],
+  history: HistoryEntry[],
+  readWorks: string[],
+  count: number = 8,
+): (Punchline & { work: WorkMeta })[] {
+  if (favorites.length === 0 && history.length === 0) {
+    return openings; // caller will shuffle
+  }
+
+  const readSet = new Set(readWorks);
+  const authorCounts = new Map<string, number>();
+  const genreCounts = new Map<string, number>();
+  const favoriteSet = new Set(favorites);
+
+  const profileIds = [...favorites, ...history.slice(0, 30).map((h) => h.punchlineId)];
+  for (const id of profileIds) {
+    const pl = getPunchline(id);
+    if (!pl) continue;
+    const weight = favoriteSet.has(id) ? 3 : 1;
+    authorCounts.set(pl.work.author, (authorCounts.get(pl.work.author) || 0) + weight);
+    if (pl.work.genre) {
+      genreCounts.set(pl.work.genre, (genreCounts.get(pl.work.genre) || 0) + weight);
+    }
+  }
+
+  const scored = openings.map((op) => {
+    let score = 0;
+    if (!readSet.has(op.work.work_id)) score += 3;
+    score += (authorCounts.get(op.work.author) || 0) * 2;
+    score += (genreCounts.get(op.work.genre) || 0);
+    score += Math.random() * 1.5;
+    return { op, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, count).map((s) => s.op);
+}
+
+/**
+ * 今日のひとふみをユーザー履歴ベースでレコメンドする。
+ * 既存のgetPersonalizedRecommendationsと似ているが、
+ * 各作品から最大1つに制限して多様性を確保。
+ */
+export function getRecommendedToday(
+  allPunchlines: (Punchline & { work: WorkMeta })[],
+  favorites: string[],
+  history: HistoryEntry[],
+  readWorks: string[],
+  count: number = 8,
+): (Punchline & { work: WorkMeta })[] {
+  if (favorites.length === 0 && history.length === 0) {
+    return []; // caller will fall back to shuffled display
+  }
+
+  const seenIds = new Set(history.map((h) => h.punchlineId));
+  const favoriteSet = new Set(favorites);
+
+  const emotionCounts = new Map<string, number>();
+  const impactCounts = new Map<string, number>();
+  const authorCounts = new Map<string, number>();
+
+  const profileIds = [...favorites, ...history.slice(0, 30).map((h) => h.punchlineId)];
+  for (const id of profileIds) {
+    const pl = getPunchline(id);
+    if (!pl) continue;
+    const weight = favoriteSet.has(id) ? 3 : 1;
+    emotionCounts.set(pl.emotion, (emotionCounts.get(pl.emotion) || 0) + weight);
+    impactCounts.set(pl.impact_type, (impactCounts.get(pl.impact_type) || 0) + weight);
+    authorCounts.set(pl.work.author, (authorCounts.get(pl.work.author) || 0) + weight);
+  }
+
+  const scored = allPunchlines
+    .filter((pl) => !favoriteSet.has(pl.id) && !seenIds.has(pl.id))
+    .map((pl) => {
+      let score = 0;
+      score += (emotionCounts.get(pl.emotion) || 0) * 3;
+      score += (impactCounts.get(pl.impact_type) || 0) * 2;
+      score += (authorCounts.get(pl.work.author) || 0) * 2;
+      if (!readWorks.includes(pl.work.work_id)) score += 1;
+      score += Math.random() * 1.0;
+      return { pl, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  // 各作品から最大1つ（多様性確保）
+  const seen = new Set<string>();
+  const result: (Punchline & { work: WorkMeta })[] = [];
+  for (const { pl } of scored) {
+    if (seen.has(pl.work.work_id)) continue;
+    seen.add(pl.work.work_id);
+    result.push(pl);
+    if (result.length >= count) break;
+  }
+  return result;
+}
+
+/**
  * 読書中の作品を「続きを読む」として返す
  */
 export function getContinueReading(

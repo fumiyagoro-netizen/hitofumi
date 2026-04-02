@@ -1,4 +1,4 @@
-import { getAutoShelves, getAllWorks, getAllAuthors, getOpeningSentences } from "@/lib/data";
+import { getAutoShelves, getAllWorks, getAllAuthors, getOpeningSentences, getWorksByCharRange, getAllPunchlines } from "@/lib/data";
 import HomeView from "@/components/HomeView";
 import JsonLd from "@/components/JsonLd";
 
@@ -7,6 +7,9 @@ export default function Home() {
   const works = getAllWorks();
   const authors = getAllAuthors();
   const openings = getOpeningSentences();
+  const shortWorks = getWorksByCharRange(0, 2500);
+  const mediumWorks = getWorksByCharRange(2501, 8000);
+  const allPunchlines = getAllPunchlines();
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -27,7 +30,15 @@ export default function Home() {
   return (
     <>
       <JsonLd data={websiteJsonLd} />
-      <HomeView shelves={shelves} works={works} authors={authors} openings={openings} />
+      <HomeView
+        shelves={shelves}
+        works={works}
+        authors={authors}
+        openings={openings}
+        shortWorks={shortWorks}
+        mediumWorks={mediumWorks}
+        allPunchlines={allPunchlines}
+      />
     </>
   );
 }

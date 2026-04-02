@@ -9,9 +9,9 @@ import GenreTag from "@/components/GenreTag";
 import FeedbackModal from "@/components/FeedbackModal";
 import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
-import { dateSeed, seededShuffle } from "@/lib/shuffle";
+import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getPersonalizedRecommendations, getContinueReading } from "@/lib/recommend";
+import { getPersonalizedRecommendations, getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
 
 interface AuthorGroup {
   name: string;
@@ -24,24 +24,19 @@ interface Props {
   works: WorkMeta[];
   authors: AuthorGroup[];
   openings: (Punchline & { work: WorkMeta })[];
+  shortWorks: WorkMeta[];
+  mediumWorks: WorkMeta[];
+  allPunchlines: (Punchline & { work: WorkMeta })[];
 }
 
-export default function HomeView({ shelves, works, authors, openings }: Props) {
+export default function HomeView({ shelves, works, authors, openings, shortWorks, mediumWorks, allPunchlines }: Props) {
   const seed = useMemo(() => dateSeed(), []);
   const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
 
-  // Re-sync readingProgress from localStorage on mount
-  // (ReadingView uses direct localStorage writes that bypass Context)
   useEffect(() => {
     syncReadingProgress();
   }, [syncReadingProgress]);
-
-  // パーソナライズおすすめ
-  const recommendations = useMemo(
-    () => getPersonalizedRecommendations(favorites, history, readWorks, 8),
-    [favorites, history, readWorks],
-  );
 
   // 続きを読む
   const continueReading = useMemo(
@@ -49,45 +44,63 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
     [readingProgress],
   );
 
-  // 日替わりでシャッフルされた棚データ
-  const displayShelves = useMemo(() => {
-    return shelves.map((shelf, si) => {
-      // 棚ごとにシードをずらしてシャッフル
-      const shuffled = seededShuffle(shelf.punchlines, seed + si * 7919);
-      // 「今日のひとふみ」は各作品から1つずつ選出
-      if (si === 0) {
-        const seen = new Set<string>();
-        const picked: (Punchline & { work: WorkMeta })[] = [];
-        for (const pl of shuffled) {
-          if (!seen.has(pl.work.work_id)) {
-            seen.add(pl.work.work_id);
-            picked.push(pl);
-          }
-          if (picked.length >= 8) break;
-        }
-        return { ...shelf, punchlines: picked };
+  // 今日のひとふみ（ユーザー履歴ベースのレコメンド）
+  const todayPunchlines = useMemo(() => {
+    const recommended = getRecommendedToday(allPunchlines, favorites, history, readWorks, 8);
+    if (recommended.length > 0) return recommended;
+    // 履歴なし → 日替わりシャッフルで各作品から1つずつ
+    const shuffled = seededShuffle(allPunchlines, seed);
+    const seen = new Set<string>();
+    const picked: (Punchline & { work: WorkMeta })[] = [];
+    for (const pl of shuffled) {
+      if (!seen.has(pl.work.work_id)) {
+        seen.add(pl.work.work_id);
+        picked.push(pl);
       }
-      // 他の棚は最大8件
-      return { ...shelf, punchlines: shuffled.slice(0, 8) };
-    });
-  }, [shelves, seed]);
+      if (picked.length >= 8) break;
+    }
+    return picked;
+  }, [allPunchlines, favorites, history, readWorks, seed]);
 
-  // ヒーローパンチライン（日替わり）
-  const hero = displayShelves[0]?.punchlines[0];
+  // ヒーローパンチライン
+  const hero = todayPunchlines[0];
 
-  // 書き出しのひとふみ（日替わりシャッフル）
-  const shuffledOpenings = useMemo(
-    () => seededShuffle(openings, seed + 7).slice(0, 8),
-    [openings, seed],
+  // 書きだしのひとふみ（ユーザー履歴ベースのレコメンド）
+  const recommendedOpenings = useMemo(() => {
+    const recommended = getRecommendedOpenings(openings, favorites, history, readWorks, 8);
+    if (favorites.length > 0 || history.length > 0) return recommended;
+    // 履歴なし → 日替わりシャッフル
+    return seededShuffle(openings, seed + 7).slice(0, 8);
+  }, [openings, favorites, history, readWorks, seed]);
+
+  // 5分で読める作品集（日替わりシャッフル）
+  const shuffledShortWorks = useMemo(
+    () => seededShuffle(shortWorks, seed + 41),
+    [shortWorks, seed],
   );
 
-  // 作品リストも日替わりでシャッフル
+  // アニメ20分で読める作品集（日替わりシャッフル）
+  const shuffledMediumWorks = useMemo(
+    () => seededShuffle(mediumWorks, seed + 53),
+    [mediumWorks, seed],
+  );
+
+  // ハッとする・考えたくなる・クライマックスの3棚（毎回ランダム）
+  const randomizedShelves = useMemo(() => {
+    return shelves.slice(1).map((shelf) => ({
+      ...shelf,
+      punchlines: randomShuffle(shelf.punchlines).slice(0, 8),
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shelves]);
+
+  // 作品リスト（日替わりシャッフル）
   const shuffledWorks = useMemo(
     () => seededShuffle(works, seed + 13),
     [works, seed],
   );
 
-  // 作者リストも日替わりでシャッフル
+  // 作者リスト（日替わりシャッフル）
   const shuffledAuthors = useMemo(
     () => seededShuffle(authors, seed + 31),
     [authors, seed],
@@ -117,7 +130,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         </Link>
       </header>
 
-      {/* Hero — 言葉が主役のフルスクリーン */}
+      {/* Hero — 今日のひとふみ（ヒーロー） */}
       {hero && (
         <div
           className="animate-fade-up"
@@ -161,7 +174,7 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         </div>
       )}
 
-      {/* Continue reading shelf */}
+      {/* 1. 続きを読む */}
       {continueReading.length > 0 && (
         <div
           className="animate-fade-up"
@@ -219,68 +232,30 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         </div>
       )}
 
-      {/* Personalized recommendations shelf */}
-      {recommendations.length > 0 && (
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 32, animationDelay: "0.09s" }}
-        >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              あなたへのおすすめ
-            </div>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{
-              gap: 14,
-              padding: "0 24px",
-              scrollSnapType: "x mandatory",
-            }}
-          >
-            {recommendations.map((pl) => (
-              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard punchline={pl} work={pl.work} />
-              </div>
-            ))}
+      {/* 2. 今日のひとふみ */}
+      <div
+        className="animate-fade-up"
+        style={{ marginBottom: 40, animationDelay: "0.1s" }}
+      >
+        <div style={{ padding: "0 24px", marginBottom: 16 }}>
+          <div className="text-[16px] font-bold font-gothic text-text/90">
+            今日のひとふみ
           </div>
         </div>
-      )}
-
-      {/* Punchline shelves — first shelf (今日のひとふみ) */}
-      {displayShelves.slice(0, 1).map((shelf, si) => (
         <div
-          key={shelf.title}
-          className="animate-fade-up"
-          style={{
-            marginBottom: 40,
-            animationDelay: `${0.1 + si * 0.08}s`,
-          }}
+          className="flex overflow-x-auto hide-scrollbar"
+          style={{ gap: 14, padding: "0 24px", scrollSnapType: "x mandatory" }}
         >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              {shelf.title}
+          {todayPunchlines.slice(1).map((pl) => (
+            <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
+              <PunchlineCard punchline={pl} work={pl.work} />
             </div>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{
-              gap: 14,
-              padding: "0 24px",
-              scrollSnapType: "x mandatory",
-            }}
-          >
-            {shelf.punchlines.map((pl) => (
-              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard punchline={pl} work={pl.work} />
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
-      ))}
+      </div>
 
-      {/* 書きだしのひとふみ */}
-      {shuffledOpenings.length > 0 && (
+      {/* 3. 書きだしのひとふみ */}
+      {recommendedOpenings.length > 0 && (
         <div
           className="animate-fade-up"
           style={{ marginBottom: 40, animationDelay: "0.18s" }}
@@ -292,13 +267,9 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           </div>
           <div
             className="flex overflow-x-auto hide-scrollbar"
-            style={{
-              gap: 14,
-              padding: "0 24px",
-              scrollSnapType: "x mandatory",
-            }}
+            style={{ gap: 14, padding: "0 24px", scrollSnapType: "x mandatory" }}
           >
-            {shuffledOpenings.map((pl) => (
+            {recommendedOpenings.map((pl) => (
               <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
                 <PunchlineCard punchline={pl} work={pl.work} href={`/work/${pl.work.work_id}`} />
               </div>
@@ -307,42 +278,96 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         </div>
       )}
 
-      {/* Remaining punchline shelves */}
-      {displayShelves.slice(1).map((shelf, si) => (
+      {/* 4. 5分で読める作品集 */}
+      {shuffledShortWorks.length > 0 && (
         <div
-          key={shelf.title}
           className="animate-fade-up"
-          style={{
-            marginBottom: 40,
-            animationDelay: `${0.2 + si * 0.08}s`,
-          }}
+          style={{ marginBottom: 32, animationDelay: "0.22s" }}
         >
           <div style={{ padding: "0 24px", marginBottom: 16 }}>
             <div className="text-[16px] font-bold font-gothic text-text/90">
-              {shelf.title}
+              5分で読める作品集
+            </div>
+            <div className="text-[11px] font-gothic text-muted mt-1">
+              2,500文字以内のサクッと読める名作
             </div>
           </div>
           <div
             className="flex overflow-x-auto hide-scrollbar"
-            style={{
-              gap: 14,
-              padding: "0 24px",
-              scrollSnapType: "x mandatory",
-            }}
+            style={{ gap: 14, padding: "0 24px" }}
           >
-            {shelf.punchlines.map((pl) => (
-              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard punchline={pl} work={pl.work} />
-              </div>
+            {shuffledShortWorks.map((w) => (
+              <Link
+                key={w.work_id}
+                href={`/work/${w.work_id}`}
+                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
+              >
+                <BookCover gradient={w.gradient as [string, string]} size="md">
+                  <div style={{ padding: "0 12px 12px" }}>
+                    <div style={{ marginBottom: 6 }}>
+                      <GenreTag genre={w.genre} size="sm" />
+                    </div>
+                    <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
+                      {w.title}
+                    </div>
+                    <div className="text-[10px] text-white/60 font-gothic">
+                      {w.author} · {w.reading_time_min}分
+                    </div>
+                  </div>
+                </BookCover>
+              </Link>
             ))}
           </div>
         </div>
-      ))}
+      )}
 
-      {/* Genre shelf */}
+      {/* 5. アニメを見る20分あれば読める作品集 */}
+      {shuffledMediumWorks.length > 0 && (
+        <div
+          className="animate-fade-up"
+          style={{ marginBottom: 32, animationDelay: "0.26s" }}
+        >
+          <div style={{ padding: "0 24px", marginBottom: 16 }}>
+            <div className="text-[16px] font-bold font-gothic text-text/90">
+              アニメを見る20分あれば読める作品集
+            </div>
+            <div className="text-[11px] font-gothic text-muted mt-1">
+              2,500〜8,000文字の珠玉の短編
+            </div>
+          </div>
+          <div
+            className="flex overflow-x-auto hide-scrollbar"
+            style={{ gap: 14, padding: "0 24px" }}
+          >
+            {shuffledMediumWorks.map((w) => (
+              <Link
+                key={w.work_id}
+                href={`/work/${w.work_id}`}
+                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
+              >
+                <BookCover gradient={w.gradient as [string, string]} size="md">
+                  <div style={{ padding: "0 12px 12px" }}>
+                    <div style={{ marginBottom: 6 }}>
+                      <GenreTag genre={w.genre} size="sm" />
+                    </div>
+                    <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
+                      {w.title}
+                    </div>
+                    <div className="text-[10px] text-white/60 font-gothic">
+                      {w.author} · {w.reading_time_min}分
+                    </div>
+                  </div>
+                </BookCover>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 6. ジャンルで探す */}
       <div
         className="animate-fade-up"
-        style={{ marginBottom: 32, animationDelay: "0.33s" }}
+        style={{ marginBottom: 32, animationDelay: "0.3s" }}
       >
         <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
           <div className="text-[16px] font-bold font-gothic text-text/90">ジャンルで探す</div>
@@ -387,53 +412,10 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
         </div>
       </div>
 
-      {/* Works shelf */}
+      {/* 7. 作者で選ぶ */}
       <div
         className="animate-fade-up"
-        style={{ marginBottom: 32, animationDelay: "0.35s" }}
-      >
-        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div className="text-[16px] font-bold font-gothic text-text/90">作品を読む</div>
-          <Link
-            href="/works"
-            className="text-[12px] font-gothic no-underline"
-            style={{ color: "var(--color-accent)" }}
-          >
-            すべて見る
-          </Link>
-        </div>
-        <div
-          className="flex overflow-x-auto hide-scrollbar"
-          style={{ gap: 14, padding: "0 24px" }}
-        >
-          {shuffledWorks.map((w) => (
-            <Link
-              key={w.work_id}
-              href={`/work/${w.work_id}`}
-              className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-            >
-              <BookCover gradient={w.gradient as [string, string]} size="md">
-                <div style={{ padding: "0 12px 12px" }}>
-                  <div style={{ marginBottom: 6 }}>
-                    <GenreTag genre={w.genre} size="sm" />
-                  </div>
-                  <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
-                    {w.title}
-                  </div>
-                  <div className="text-[10px] text-white/60 font-gothic">
-                    {w.author}
-                  </div>
-                </div>
-              </BookCover>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Authors shelf */}
-      <div
-        className="animate-fade-up"
-        style={{ marginBottom: 32, animationDelay: "0.4s" }}
+        style={{ marginBottom: 32, animationDelay: "0.33s" }}
       >
         <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
           <div className="text-[16px] font-bold font-gothic text-text/90">作者で選ぶ</div>
@@ -478,6 +460,38 @@ export default function HomeView({ shelves, works, authors, openings }: Props) {
           ))}
         </div>
       </div>
+
+      {/* 8-10. ハッとする・考えたくなる・クライマックスのひとふみ（毎回ランダム） */}
+      {randomizedShelves.map((shelf, si) => (
+        <div
+          key={shelf.title}
+          className="animate-fade-up"
+          style={{
+            marginBottom: 40,
+            animationDelay: `${0.36 + si * 0.06}s`,
+          }}
+        >
+          <div style={{ padding: "0 24px", marginBottom: 16 }}>
+            <div className="text-[16px] font-bold font-gothic text-text/90">
+              {shelf.title}
+            </div>
+          </div>
+          <div
+            className="flex overflow-x-auto hide-scrollbar"
+            style={{
+              gap: 14,
+              padding: "0 24px",
+              scrollSnapType: "x mandatory",
+            }}
+          >
+            {shelf.punchlines.map((pl) => (
+              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
+                <PunchlineCard punchline={pl} work={pl.work} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
 
       {/* Footer */}
       <div
