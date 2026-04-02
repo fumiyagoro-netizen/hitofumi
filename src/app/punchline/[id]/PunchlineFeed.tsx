@@ -434,18 +434,33 @@ function FeedCard({
         className="relative z-[2] shrink-0"
         style={{ padding: "12px 24px 44px" }}
       >
-        <Link
-          href={`/punchline/${pl.id}/explanation`}
-          className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
-          style={{
-            padding: "15px 20px",
-            background: "rgba(255,255,255,0.95)",
-            color: pl.gradient[0],
-            boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
-          }}
-        >
-          この一文の背景を知る →
-        </Link>
+        {pl.explanation ? (
+          <Link
+            href={`/punchline/${pl.id}/explanation`}
+            className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
+            style={{
+              padding: "15px 20px",
+              background: "rgba(255,255,255,0.95)",
+              color: pl.gradient[0],
+              boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+            }}
+          >
+            この一文の背景を知る →
+          </Link>
+        ) : (
+          <Link
+            href={`/work/${work.work_id}/read`}
+            className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
+            style={{
+              padding: "15px 20px",
+              background: "rgba(255,255,255,0.95)",
+              color: pl.gradient[0],
+              boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+            }}
+          >
+            この作品を読む →
+          </Link>
+        )}
         <Link
           href={`/work/${work.work_id}`}
           className="block text-center rounded-[14px] text-[13px] font-gothic cursor-pointer no-underline"
