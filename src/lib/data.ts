@@ -95,6 +95,18 @@ import senninData from "@/data/works/sennin.json";
 import kitsuneData from "@/data/works/kitsune.json";
 import amedamaData from "@/data/works/amedama.json";
 import sarukaniData from "@/data/works/sarukani.json";
+// 新規追加作品（5作品）
+import aruahouData from "@/data/works/aruahou.json";
+import shiseiData from "@/data/works/shisei.json";
+import gekashitsuData from "@/data/works/gekashitsu.json";
+import kshotenData from "@/data/works/kshoten.json";
+import akairousokuData from "@/data/works/akairousoku.json";
+// 短編作品（追加バッチ2）
+import chikukendanData from "@/data/works/chikukendan.json";
+import ougonfukeiData from "@/data/works/ougonfukei.json";
+import toujurouData from "@/data/works/toujurou.json";
+import akaifuneData from "@/data/works/akaifune.json";
+import katachiData from "@/data/works/katachi.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -192,6 +204,18 @@ const works: Work[] = [
   kitsuneData as Work,
   amedamaData as Work,
   sarukaniData as Work,
+  // 新規追加作品（5作品）
+  aruahouData as Work,
+  shiseiData as Work,
+  gekashitsuData as Work,
+  kshotenData as Work,
+  akairousokuData as Work,
+  // 短編作品（追加バッチ2）
+  chikukendanData as Work,
+  ougonfukeiData as Work,
+  toujurouData as Work,
+  akaifuneData as Work,
+  katachiData as Work,
 ];
 
 /** sectionsを除外した軽量Work */
