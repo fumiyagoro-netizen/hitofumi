@@ -38,11 +38,14 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   useEffect(() => {
     syncReadingProgress();
-    // Show onboarding on first visit
-    if (typeof window !== "undefined" && !localStorage.getItem("hitofumi:onboarded")) {
+  }, [syncReadingProgress]);
+
+  // Show onboarding on first visit (separate effect to avoid dependency issues)
+  useEffect(() => {
+    if (!localStorage.getItem("hitofumi:onboarded")) {
       setShowOnboarding(true);
     }
-  }, [syncReadingProgress]);
+  }, []);
 
   // 続きを読む
   const continueReading = useMemo(
