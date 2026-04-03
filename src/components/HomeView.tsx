@@ -104,12 +104,24 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shelves]);
 
-  // 作品を読む（毎回ランダム）
-  const randomWorks = useMemo(
-    () => randomShuffle(works).slice(0, 12),
+  // 作品を読む（毎回ランダム、著者分散）
+  const randomWorks = useMemo(() => {
+    const shuffled = randomShuffle(works);
+    // 著者が連続しないようにグリーディに選択
+    const result: typeof works = [];
+    const remaining = [...shuffled];
+    while (remaining.length > 0 && result.length < 12) {
+      const lastAuthor = result.length > 0 ? result[result.length - 1].author : "";
+      const idx = remaining.findIndex((w) => w.author !== lastAuthor);
+      if (idx >= 0) {
+        result.push(remaining.splice(idx, 1)[0]);
+      } else {
+        result.push(remaining.shift()!);
+      }
+    }
+    return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [works],
-  );
+  }, [works]);
 
   // 作者リスト（日替わりシャッフル）
   const shuffledAuthors = useMemo(

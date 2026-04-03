@@ -471,9 +471,18 @@ export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
       bodyLines.push(line);
     }
     text = bodyLines.join("\n").trim();
-    // 最初の句点（。）までを抽出。なければ最初の100文字
+    // 最初の句点（。）までを抽出。なければ最初の60文字
     const match = text.match(/^[\s\S]*?。/);
-    const opening = match ? match[0].replace(/\n/g, "") : text.replace(/\n/g, "").slice(0, 100);
+    let opening = match ? match[0].replace(/\n/g, "") : text.replace(/\n/g, "").slice(0, 60);
+    // 60字超の場合は最初の読点（、）か60字で切って「……」を付加
+    if (opening.length > 60) {
+      const commaIdx = opening.indexOf("、", 20);
+      if (commaIdx > 0 && commaIdx <= 55) {
+        opening = opening.slice(0, commaIdx + 1) + "……";
+      } else {
+        opening = opening.slice(0, 57) + "……";
+      }
+    }
     return {
       id: `${work.work_id}-opening`,
       text: opening,
@@ -499,19 +508,19 @@ export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
  * 2. SHELF_DEFINITIONS に { title: "棚名", tag: "新テーマ" } を追加
  */
 function resolveTags(p: Punchline): string[] {
-  if (p.tags && p.tags.length > 0) return p.tags;
-  const auto: string[] = [];
+  // 明示的タグをベースにしつつ、棚用タグは常に自動付与する
+  const tags: string[] = p.tags && p.tags.length > 0 ? [...p.tags] : [];
   // impact_type からタグを生成
   if (typeof p.impact_type === "string") {
-    if (p.impact_type.includes("驚き")) auto.push("ハッとする");
-    if (p.impact_type.includes("問い")) auto.push("考えたくなる");
-    if (p.impact_type.includes("共感")) auto.push("共感");
+    if (p.impact_type.includes("驚き") && !tags.includes("ハッとする")) tags.push("ハッとする");
+    if (p.impact_type.includes("問い") && !tags.includes("考えたくなる")) tags.push("考えたくなる");
+    if (p.impact_type.includes("共感") && !tags.includes("共感")) tags.push("共感");
   }
   // position からタグを生成
   if (p.position === "終盤" || p.position === "ラスト" || p.position === "ラスト直前" || p.position === "ラスト手前") {
-    auto.push("クライマックス");
+    if (!tags.includes("クライマックス")) tags.push("クライマックス");
   }
-  return auto;
+  return tags;
 }
 
 /** タグでフィルタしたひとふみを取得 */
@@ -531,7 +540,8 @@ const SHELF_DEFINITIONS: { title: string; tag: string | null }[] = [
 ];
 
 export function getAutoShelves(): AutoShelf[] {
-  const all = getAllPunchlines();
+  // 書きだしのひとふみ（冒頭）は棚から除外
+  const all = getAllPunchlines().filter((p) => p.position !== "冒頭");
 
   return SHELF_DEFINITIONS.map((def) => ({
     title: def.title,
