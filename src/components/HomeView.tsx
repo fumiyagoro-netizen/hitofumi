@@ -142,10 +142,12 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
         style={{ padding: "16px 24px" }}
       >
         <div>
-          <div className="font-mincho text-xl font-extrabold tracking-wider">
-            ひとふみ
-          </div>
-          <div className="font-gothic text-[8px] tracking-[0.2em] mt-0.5 text-white/30">
+          <img
+            src="/hitofumi_logo.png"
+            alt="ひとふみ"
+            style={{ height: 18, width: "auto", display: "block" }}
+          />
+          <div className="font-gothic text-[8px] tracking-[0.2em] mt-1.5 text-white/30">
             一文から始まる読書体験
           </div>
         </div>
@@ -575,7 +577,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
       {/* Footer */}
       <div
-        className="text-center"
+        className="text-center flex flex-col items-center"
         style={{ padding: "40px 24px 32px", borderTop: "1px solid var(--color-subtle)" }}
       >
         <div className="font-mincho text-[13px] text-text/20 leading-[2]" style={{ marginBottom: 16 }}>

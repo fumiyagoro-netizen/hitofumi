@@ -25,6 +25,16 @@ const STEPS = [
     ),
   },
   {
+    title: "読みやすく、整えました",
+    body: "古い言葉づかいや漢字は\n現代の文章にそっと変換。\n文学の美しさはそのままに、\nすらすら読める「readable」でお届け。",
+    icon: (
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(116,185,255,0.8)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+      </svg>
+    ),
+  },
+  {
     title: "すべて無料で読める",
     body: "太宰治・夏目漱石・芥川龍之介など\n100作品以上の名作を全文無料で。\nアカウント登録も不要です。",
     icon: (
