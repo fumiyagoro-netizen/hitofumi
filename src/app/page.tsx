@@ -17,28 +17,28 @@ export default function Home() {
   // 書きだしのひとふみは「今日のひとふみ」（ヒーロー含む）から除外
   const nonOpenings = allPunchlines.filter(pl => pl.position !== "冒頭");
   const shuffled = seededShuffle(nonOpenings, seed);
-  const seen = new Set<string>();
-  const candidates: typeof allPunchlines = [];
-  for (const pl of shuffled) {
-    if (!seen.has(pl.work.work_id)) {
-      seen.add(pl.work.work_id);
-      candidates.push(pl);
-    }
-    if (candidates.length >= 16) break; // 分散用に多めに取得
-  }
-  // 同じ著者が連続しないように並べ替え
+  // 著者が重複しないように選択（1著者1パンチライン）
   const defaultToday: typeof allPunchlines = [];
-  const remaining = [...candidates];
-  while (remaining.length > 0 && defaultToday.length < 9) {
-    const lastAuthor = defaultToday.length > 0 ? defaultToday[defaultToday.length - 1].work.author : "";
-    const idx = remaining.findIndex((item) => item.work.author !== lastAuthor);
-    if (idx >= 0) {
-      defaultToday.push(remaining.splice(idx, 1)[0]);
-    } else {
-      defaultToday.push(remaining.shift()!);
-    }
+  const usedAuthors = new Set<string>();
+  const usedWorks = new Set<string>();
+  for (const pl of shuffled) {
+    if (usedAuthors.has(pl.work.author)) continue;
+    if (usedWorks.has(pl.work.work_id)) continue;
+    usedAuthors.add(pl.work.author);
+    usedWorks.add(pl.work.work_id);
+    defaultToday.push(pl);
+    if (defaultToday.length >= 9) break;
   }
-  const defaultOpenings = seededShuffle(openings, seed + 7).slice(0, 8);
+  // 書きだしも著者重複なし
+  const shuffledOpenings = seededShuffle(openings, seed + 7);
+  const defaultOpenings: typeof openings = [];
+  const usedOpeningAuthors = new Set<string>();
+  for (const op of shuffledOpenings) {
+    if (usedOpeningAuthors.has(op.work.author)) continue;
+    usedOpeningAuthors.add(op.work.author);
+    defaultOpenings.push(op);
+    if (defaultOpenings.length >= 8) break;
+  }
 
   const websiteJsonLd = {
     "@context": "https://schema.org",

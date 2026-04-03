@@ -11,20 +11,15 @@ import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
 
-/** 同じ著者が連続しないようにリストを並べ替える */
-function disperseByAuthor<T extends { work: { author: string } }>(items: T[]): T[] {
-  if (items.length <= 2) return items;
+/** セクション内で著者が重複しないようにフィルタする */
+function uniqueByAuthor<T extends { work: { author: string } }>(items: T[], limit: number): T[] {
   const result: T[] = [];
-  const remaining = [...items];
-  while (remaining.length > 0) {
-    const lastAuthor = result.length > 0 ? result[result.length - 1].work.author : "";
-    const idx = remaining.findIndex((item) => item.work.author !== lastAuthor);
-    if (idx >= 0) {
-      result.push(remaining.splice(idx, 1)[0]);
-    } else {
-      // 全て同じ著者しか残っていない場合はそのまま追加
-      result.push(remaining.shift()!);
-    }
+  const usedAuthors = new Set<string>();
+  for (const item of items) {
+    if (usedAuthors.has(item.work.author)) continue;
+    usedAuthors.add(item.work.author);
+    result.push(item);
+    if (result.length >= limit) break;
   }
   return result;
 }
@@ -67,11 +62,11 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   // 今日のひとふみ（ユーザー履歴ベースのレコメンド）
   const todayPunchlines = useMemo(() => {
-    if (favorites.length === 0 && history.length === 0) return disperseByAuthor(defaultToday);
+    if (favorites.length === 0 && history.length === 0) return uniqueByAuthor(defaultToday, 9);
     // 履歴あり → クライアントでレコメンド計算（書きだしはヒーロー/今日のひとふみから除外）
     const allPunchlines = getAllPunchlines().filter(pl => pl.position !== "冒頭");
     const recommended = getRecommendedToday(allPunchlines, favorites, history, readWorks, 8);
-    return disperseByAuthor(recommended.length > 0 ? recommended : defaultToday);
+    return uniqueByAuthor(recommended.length > 0 ? recommended : defaultToday, 9);
   }, [defaultToday, favorites, history, readWorks]);
 
   // ヒーローパンチライン
@@ -79,45 +74,55 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   // 書きだしのひとふみ（ユーザー履歴ベースのレコメンド）
   const recommendedOpenings = useMemo(() => {
-    if (favorites.length === 0 && history.length === 0) return disperseByAuthor(defaultOpenings);
-    return disperseByAuthor(getRecommendedOpenings(openings, favorites, history, readWorks, 8));
+    if (favorites.length === 0 && history.length === 0) return uniqueByAuthor(defaultOpenings, 8);
+    return uniqueByAuthor(getRecommendedOpenings(openings, favorites, history, readWorks, 8), 8);
   }, [defaultOpenings, openings, favorites, history, readWorks]);
 
-  // 5分で読める作品集（日替わりシャッフル）
-  const shuffledShortWorks = useMemo(
-    () => seededShuffle(shortWorks, seed + 41),
-    [shortWorks, seed],
-  );
+  // 5分で読める作品集（日替わりシャッフル、著者重複なし）
+  const shuffledShortWorks = useMemo(() => {
+    const shuffled = seededShuffle(shortWorks, seed + 41);
+    const result: typeof shortWorks = [];
+    const usedAuthors = new Set<string>();
+    for (const w of shuffled) {
+      if (usedAuthors.has(w.author)) continue;
+      usedAuthors.add(w.author);
+      result.push(w);
+    }
+    return result;
+  }, [shortWorks, seed]);
 
-  // アニメ20分で読める作品集（日替わりシャッフル）
-  const shuffledMediumWorks = useMemo(
-    () => seededShuffle(mediumWorks, seed + 53),
-    [mediumWorks, seed],
-  );
+  // アニメ20分で読める作品集（日替わりシャッフル、著者重複なし）
+  const shuffledMediumWorks = useMemo(() => {
+    const shuffled = seededShuffle(mediumWorks, seed + 53);
+    const result: typeof mediumWorks = [];
+    const usedAuthors = new Set<string>();
+    for (const w of shuffled) {
+      if (usedAuthors.has(w.author)) continue;
+      usedAuthors.add(w.author);
+      result.push(w);
+    }
+    return result;
+  }, [mediumWorks, seed]);
 
   // ハッとする・考えたくなる・クライマックスの3棚（毎回ランダム）
   const randomizedShelves = useMemo(() => {
     return shelves.slice(1).map((shelf) => ({
       ...shelf,
-      punchlines: disperseByAuthor(randomShuffle(shelf.punchlines).slice(0, 8)),
+      punchlines: uniqueByAuthor(randomShuffle(shelf.punchlines), 8),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shelves]);
 
-  // 作品を読む（毎回ランダム、著者分散）
+  // 作品を読む（毎回ランダム、著者重複なし）
   const randomWorks = useMemo(() => {
     const shuffled = randomShuffle(works);
-    // 著者が連続しないようにグリーディに選択
     const result: typeof works = [];
-    const remaining = [...shuffled];
-    while (remaining.length > 0 && result.length < 12) {
-      const lastAuthor = result.length > 0 ? result[result.length - 1].author : "";
-      const idx = remaining.findIndex((w) => w.author !== lastAuthor);
-      if (idx >= 0) {
-        result.push(remaining.splice(idx, 1)[0]);
-      } else {
-        result.push(remaining.shift()!);
-      }
+    const usedAuthors = new Set<string>();
+    for (const w of shuffled) {
+      if (usedAuthors.has(w.author)) continue;
+      usedAuthors.add(w.author);
+      result.push(w);
+      if (result.length >= 12) break;
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
