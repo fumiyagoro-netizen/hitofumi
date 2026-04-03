@@ -36,7 +36,7 @@ export default function PunchlineCard({ punchline, work, size = "normal", href }
             </span>
           )}
           <div
-            className="font-mincho font-bold text-white whitespace-pre-line"
+            className="font-murecho font-bold text-white whitespace-pre-line"
             style={{
               fontSize: isHero ? 30 : 14,
               lineHeight: isHero ? 1.7 : 1.6,

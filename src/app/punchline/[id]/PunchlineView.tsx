@@ -135,7 +135,7 @@ export default function PunchlineView({ punchline: pl, work, prevId, nextId }: P
       {/* Main content */}
       <div className="flex-1 flex flex-col justify-center items-center relative z-[1] animate-fade-up overflow-hidden" style={{ padding: "0 32px" }}>
         <div className="text-3xl mb-3 opacity-15">&#10077;</div>
-        <div className="font-mincho text-[26px] font-extrabold leading-[1.7] text-white text-center whitespace-pre-line mb-4 animate-float">
+        <div className="font-murecho text-[26px] font-extrabold leading-[1.7] text-white text-center whitespace-pre-line mb-4 animate-float">
           {pl.text}
         </div>
         <Link
@@ -153,44 +153,59 @@ export default function PunchlineView({ punchline: pl, work, prevId, nextId }: P
 
       {/* Bottom CTAs */}
       <div className="relative z-[2] animate-fade-up shrink-0" style={{ animationDelay: "0.15s", padding: "12px 24px 44px" }}>
-        {pl.explanation ? (
-          <Link
-            href={`/punchline/${pl.id}/explanation`}
-            className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
-            style={{
-              padding: "15px 20px",
-              background: "rgba(255,255,255,0.95)",
-              color: pl.gradient[0],
-              boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
-            }}
-          >
-            この一文の背景を知る →
-          </Link>
+        {pl.position !== "冒頭" ? (
+          <>
+            <Link
+              href={`/punchline/${pl.id}/explanation`}
+              className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
+              style={{
+                padding: "15px 20px",
+                background: "rgba(255,255,255,0.95)",
+                color: pl.gradient[0],
+                boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+              }}
+            >
+              この言葉の背景を見る →
+            </Link>
+            <Link
+              href={`/work/${work.work_id}`}
+              className="block text-center rounded-[14px] text-[13px] font-gothic font-semibold cursor-pointer no-underline"
+              style={{
+                padding: "12px 20px",
+                color: "rgba(255,255,255,0.7)",
+                background: "rgba(255,255,255,0.08)",
+              }}
+            >
+              この作品のあらすじを見る →
+            </Link>
+          </>
         ) : (
-          <Link
-            href={`/work/${work.work_id}/read`}
-            className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
-            style={{
-              padding: "15px 20px",
-              background: "rgba(255,255,255,0.95)",
-              color: pl.gradient[0],
-              boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
-            }}
-          >
-            この作品を読む →
-          </Link>
+          <>
+            <Link
+              href={`/work/${work.work_id}/read`}
+              className="block text-center rounded-[14px] text-[15px] font-gothic font-bold cursor-pointer transition-transform hover:scale-[1.03] active:scale-[0.97] no-underline mb-3"
+              style={{
+                padding: "15px 20px",
+                background: "rgba(255,255,255,0.95)",
+                color: pl.gradient[0],
+                boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+              }}
+            >
+              この作品を読む →
+            </Link>
+            <Link
+              href={`/work/${work.work_id}`}
+              className="block text-center rounded-[14px] text-[13px] font-gothic font-semibold cursor-pointer no-underline"
+              style={{
+                padding: "12px 20px",
+                color: "rgba(255,255,255,0.7)",
+                background: "rgba(255,255,255,0.08)",
+              }}
+            >
+              この作品のあらすじを見る →
+            </Link>
+          </>
         )}
-        <Link
-          href={`/work/${work.work_id}`}
-          className="block text-center rounded-[14px] text-[13px] font-gothic cursor-pointer no-underline"
-          style={{
-            padding: "12px 20px",
-            color: "rgba(255,255,255,0.5)",
-            background: "rgba(255,255,255,0.08)",
-          }}
-        >
-          『{work.title}』を見る
-        </Link>
       </div>
     </div>
   );

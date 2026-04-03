@@ -1,7 +1,7 @@
 // Service Worker for ひとふみ PWA
-// Provides offline support with strategic caching
+// Provides fast PWA launch with stale-while-revalidate for pages
 
-const CACHE_VERSION = 'hitofumi-v3';
+const CACHE_VERSION = 'hitofumi-v4';
 const PRECACHE_URLS = [
   '/',
 ];
@@ -17,7 +17,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activate: clean up old caches
+// Activate: clean up old caches, claim clients immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -52,9 +52,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (HTML pages): Network first, fallback to cache
+  // Navigation requests (HTML pages): Stale-while-revalidate for fast PWA launch
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request));
+    event.respondWith(staleWhileRevalidate(request));
     return;
   }
 
@@ -76,43 +76,52 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Next.js data routes (_next/data/*): Network first
+  // Next.js data routes (_next/data/*): Stale-while-revalidate
   if (url.pathname.startsWith('/_next/data/')) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(staleWhileRevalidate(request));
     return;
   }
 
-  // Default: network first
-  event.respondWith(networkFirst(request));
+  // Default: stale-while-revalidate
+  event.respondWith(staleWhileRevalidate(request));
 });
 
-// Network First strategy: try network, fall back to cache
-async function networkFirst(request) {
-  try {
-    const networkResponse = await fetch(request);
+// Stale-While-Revalidate: return cache immediately, update in background
+async function staleWhileRevalidate(request) {
+  const cache = await caches.open(CACHE_VERSION);
+  const cachedResponse = await cache.match(request);
+
+  // Always fetch in background to update cache
+  const fetchPromise = fetch(request).then((networkResponse) => {
     if (networkResponse.ok) {
-      const cache = await caches.open(CACHE_VERSION);
       cache.put(request, networkResponse.clone());
     }
     return networkResponse;
-  } catch (error) {
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse) {
-      return cachedResponse;
-    }
-    // For navigation requests, try returning the cached home page as fallback
-    if (request.mode === 'navigate') {
-      const fallback = await caches.match('/');
-      if (fallback) {
-        return fallback;
-      }
-    }
-    return new Response('Offline', {
-      status: 503,
-      statusText: 'Service Unavailable',
-      headers: { 'Content-Type': 'text/plain' },
-    });
+  }).catch(() => null);
+
+  // Return cached version immediately if available, otherwise wait for network
+  if (cachedResponse) {
+    return cachedResponse;
   }
+
+  const networkResponse = await fetchPromise;
+  if (networkResponse) {
+    return networkResponse;
+  }
+
+  // Offline fallback for navigation
+  if (request.mode === 'navigate') {
+    const fallback = await cache.match('/');
+    if (fallback) {
+      return fallback;
+    }
+  }
+
+  return new Response('Offline', {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain' },
+  });
 }
 
 // Cache First strategy: try cache, fall back to network

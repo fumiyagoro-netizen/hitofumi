@@ -14,15 +14,29 @@ export default function Home() {
   // Pre-compute default "today" punchlines server-side (for no-history users)
   const seed = dateSeed();
   const allPunchlines = getAllPunchlines();
-  const shuffled = seededShuffle(allPunchlines, seed);
+  // 書きだしのひとふみは「今日のひとふみ」（ヒーロー含む）から除外
+  const nonOpenings = allPunchlines.filter(pl => pl.position !== "冒頭");
+  const shuffled = seededShuffle(nonOpenings, seed);
   const seen = new Set<string>();
-  const defaultToday: typeof allPunchlines = [];
+  const candidates: typeof allPunchlines = [];
   for (const pl of shuffled) {
     if (!seen.has(pl.work.work_id)) {
       seen.add(pl.work.work_id);
-      defaultToday.push(pl);
+      candidates.push(pl);
     }
-    if (defaultToday.length >= 9) break;
+    if (candidates.length >= 16) break; // 分散用に多めに取得
+  }
+  // 同じ著者が連続しないように並べ替え
+  const defaultToday: typeof allPunchlines = [];
+  const remaining = [...candidates];
+  while (remaining.length > 0 && defaultToday.length < 9) {
+    const lastAuthor = defaultToday.length > 0 ? defaultToday[defaultToday.length - 1].work.author : "";
+    const idx = remaining.findIndex((item) => item.work.author !== lastAuthor);
+    if (idx >= 0) {
+      defaultToday.push(remaining.splice(idx, 1)[0]);
+    } else {
+      defaultToday.push(remaining.shift()!);
+    }
   }
   const defaultOpenings = seededShuffle(openings, seed + 7).slice(0, 8);
 

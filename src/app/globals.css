@@ -3,6 +3,7 @@
 @theme inline {
   --font-mincho: var(--font-mincho);
   --font-gothic: var(--font-gothic);
+  --font-murecho: var(--font-murecho);
 
   --color-bg: #131316;
   --color-text: #F0EDE8;

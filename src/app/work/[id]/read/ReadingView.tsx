@@ -6,6 +6,7 @@ import BackButton from "@/components/BackButton";
 import BookCover from "@/components/BookCover";
 import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
+import PunchlinePanel from "@/components/PunchlinePanel";
 import { renderWithRuby } from "@/lib/ruby";
 import { renderLineWithHighlights } from "@/lib/highlight";
 import { randomShuffle } from "@/lib/shuffle";
@@ -227,6 +228,7 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
   }, [direction, work.work_id]);
 
   const [showBookmarks, setShowBookmarks] = useState(false);
+  const [showPunchlines, setShowPunchlines] = useState(false);
 
   // ── Bookmark mode: tap anywhere to place a bookmark ──
   const [bookmarkMode, setBookmarkMode] = useState(false);
@@ -338,6 +340,17 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
 
   const sections = work.sections;
   const hasReadable = sections.some((s) => !!s.readable);
+
+  // ── Punchline → section index mapping ──
+  const punchlineSectionMap = useMemo(() => {
+    const map = new Map<string, number>();
+    sections.forEach((sec, si) => {
+      for (const pid of sec.punchline_ids) {
+        if (!map.has(pid)) map.set(pid, si);
+      }
+    });
+    return map;
+  }, [sections]);
 
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
@@ -513,6 +526,15 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
                 <span className="text-[13px] font-mincho font-semibold text-white/45">
                   {sec.title}
                 </span>
+                {sec.punchline_ids.length > 0 && (
+                  <span
+                    className="text-[11px] font-gothic shrink-0"
+                    style={{ color: work.gradient[0], opacity: 0.6 }}
+                    title="この章にひとふみがあります"
+                  >
+                    ✦ {sec.punchline_ids.length}
+                  </span>
+                )}
                 <div className="flex-1 h-px bg-white/[0.04]" />
               </div>
 
@@ -521,33 +543,13 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
                 className="font-mincho leading-[2.2] text-white/[0.78] whitespace-pre-wrap"
                 style={{ fontSize }}
               >
-                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => {
-                  const isPunchline =
-                    !readable && sec.punchline_ids.length > 0 && li === 0;
-                  return (
-                    <p
-                      key={li}
-                      style={{
-                        marginBottom: 10,
-                        ...(isPunchline
-                          ? {
-                              color: "#fff",
-                              background:
-                                "linear-gradient(90deg, rgba(108,92,231,0.12), transparent)",
-                              borderLeft: "3px solid #6C5CE7",
-                              paddingLeft: 14,
-                              marginLeft: -17,
-                              borderRadius: "0 4px 4px 0",
-                            }
-                          : {}),
-                      }}
-                    >
+                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => (
+                    <p key={li} style={{ marginBottom: 10 }}>
                       {workBookmarks.length > 0
                         ? renderLineWithHighlights(line, workBookmarks, si)
                         : renderWithRuby(line)}
                     </p>
-                  );
-                })}
+                ))}
               </div>
             </div>
           ))}
@@ -705,6 +707,7 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
           jumpToBookmarkId={jumpToBookmarkId}
           onJumpComplete={() => setJumpToBookmarkId(null)}
           bookmarkMode={bookmarkMode}
+          punchlineSectionMap={punchlineSectionMap}
           onBookmarkTap={(clientX, clientY) => {
             const info = getTextAtPoint(clientX, clientY);
             if (info) {
@@ -751,7 +754,7 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
         </div>
       )}
 
-      {/* ── Bottom bookmark buttons ── */}
+      {/* ── Bottom action buttons ── */}
       <div
         style={{
           position: "fixed",
@@ -764,6 +767,26 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
           gap: 10,
         }}
       >
+        {/* Punchline panel toggle */}
+        {work.punchlines.length > 0 && !bookmarkMode && (
+          <button
+            onClick={() => setShowPunchlines(true)}
+            className="flex items-center justify-center rounded-full border-none cursor-pointer transition-all duration-200"
+            style={{
+              width: 44,
+              height: 44,
+              background: `linear-gradient(135deg, ${work.gradient[0]}20, ${work.gradient[1]}10)`,
+              border: `1px solid ${work.gradient[0]}30`,
+              boxShadow: `0 4px 16px rgba(0,0,0,0.3)`,
+              fontSize: 16,
+              color: work.gradient[0],
+            }}
+            aria-label="ひとふみ一覧"
+          >
+            ✦
+          </button>
+        )}
+
         {/* Bookmark mode toggle */}
         <button
           onClick={() => { setBookmarkMode(!bookmarkMode); setBookmarkPopup(null); }}
@@ -960,6 +983,67 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
                     setTimeout(() => {
                       el!.style.background = "rgba(253,203,110,0.18)";
                     }, 1200);
+                  }
+                }
+              });
+            }
+          }}
+        />
+      )}
+
+      {/* ── Punchline panel ── */}
+      {showPunchlines && (
+        <PunchlinePanel
+          punchlines={work.punchlines}
+          workTitle={work.title}
+          gradient={work.gradient}
+          onClose={() => setShowPunchlines(false)}
+          onJumpTo={(punchlineId) => {
+            setShowPunchlines(false);
+            const sectionIndex = punchlineSectionMap.get(punchlineId);
+            if (sectionIndex == null) return;
+
+            if (direction === "vertical") {
+              // Jump to punchline section in vertical reader
+              // Use the same pattern as bookmark jumping — find the section element
+              requestAnimationFrame(() => {
+                const el = document.querySelector(`[data-section-index="${sectionIndex}"]`) as HTMLElement | null;
+                if (!el) return;
+                const inner = document.querySelector("[style*='writing-mode']") as HTMLElement | null;
+                if (!inner) return;
+
+                const saved = inner.style.transform;
+                const savedT = inner.style.transition;
+                inner.style.transition = "none";
+                inner.style.transform = "translateX(0)";
+                void inner.offsetHeight;
+
+                const innerRect = inner.getBoundingClientRect();
+                const elRect = el.getBoundingClientRect();
+                const dist = innerRect.right - elRect.right;
+                const outer = inner.parentElement;
+                const pageWidth = outer?.clientWidth || 1;
+                const textPages = Math.max(1, Math.ceil(inner.offsetWidth / pageWidth));
+                const targetPage = Math.max(0, Math.min(Math.floor(dist / pageWidth), textPages - 1));
+
+                inner.style.transform = saved;
+                inner.style.transition = savedT;
+
+                // Dispatch a custom event that VerticalReader listens for
+                window.dispatchEvent(new CustomEvent("hitofumi-jump-page", { detail: { page: targetPage } }));
+              });
+            } else {
+              // Horizontal: scroll to the section
+              requestAnimationFrame(() => {
+                const el = document.querySelector(`[data-section-index="${sectionIndex}"]`) as HTMLElement | null;
+                if (el) {
+                  el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  // Brief flash effect
+                  const header = el.querySelector(".flex.items-center") as HTMLElement | null;
+                  if (header) {
+                    header.style.transition = "background 0.3s ease";
+                    header.style.background = `${work.gradient[0]}20`;
+                    setTimeout(() => { header.style.background = "transparent"; }, 1500);
                   }
                 }
               });

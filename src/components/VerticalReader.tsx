@@ -26,6 +26,7 @@ interface Props {
   onJumpComplete?: () => void;
   bookmarkMode?: boolean;
   onBookmarkTap?: (clientX: number, clientY: number) => void;
+  punchlineSectionMap?: Map<string, number>;
 }
 
 export default function VerticalReader({
@@ -43,6 +44,7 @@ export default function VerticalReader({
   onJumpComplete,
   bookmarkMode,
   onBookmarkTap,
+  punchlineSectionMap,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
@@ -319,6 +321,18 @@ export default function VerticalReader({
 
   const onBarPointerUp = useCallback(() => { barDraggingRef.current = false; }, []);
 
+  // ── Jump to punchline (from PunchlinePanel) ──
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const page = (e as CustomEvent).detail?.page;
+      if (typeof page === "number") {
+        setPageAndUpdate(page);
+      }
+    };
+    window.addEventListener("hitofumi-jump-page", handler);
+    return () => window.removeEventListener("hitofumi-jump-page", handler);
+  }, [setPageAndUpdate]);
+
   // ── Jump to bookmark ──
   useEffect(() => {
     if (!jumpToBookmarkId || !innerRef.current || !pageWidthRef.current) return;
@@ -361,6 +375,27 @@ export default function VerticalReader({
 
     onJumpComplete?.();
   }, [jumpToBookmarkId, bookmarks, onJumpComplete, setPageAndUpdate]);
+
+  // ── Compute punchline positions as 0-1 ratios for progress bar markers ──
+  const punchlinePositions = useMemo(() => {
+    if (!punchlineSectionMap || punchlineSectionMap.size === 0) return [];
+    // Compute total character count across sections
+    let totalChars = 0;
+    const sectionStarts: number[] = [];
+    for (const sec of sections) {
+      sectionStarts.push(totalChars);
+      const text = readable && sec.readable ? sec.readable : sec.original;
+      totalChars += text.length;
+    }
+    if (totalChars === 0) return [];
+
+    // Get unique section indices that have punchlines
+    const sectionIndices = new Set(punchlineSectionMap.values());
+    return Array.from(sectionIndices).map((si) => ({
+      ratio: sectionStarts[si] / totalChars,
+      gradient: work.gradient,
+    }));
+  }, [punchlineSectionMap, sections, readable, work.gradient]);
 
   const accentColor = readable ? "var(--color-accent-green)" : "var(--color-accent)";
   const totalPages = getTotalPages();
@@ -444,9 +479,23 @@ export default function VerticalReader({
           >
             {sections.map((sec, si) => {
               const text = readable && sec.readable ? sec.readable : sec.original;
+              const hasPunchline = sec.punchline_ids.length > 0;
               return (
                 <React.Fragment key={sec.section_id}>
                   {si > 0 && "\n\n\n"}
+                  {hasPunchline && (
+                    <span
+                      style={{
+                        color: work.gradient[0],
+                        opacity: 0.45,
+                        fontSize: "0.7em",
+                        userSelect: "none",
+                      }}
+                      data-punchline-marker
+                    >
+                      {"✦ "}
+                    </span>
+                  )}
                   <span data-section-index={si}>
                     {text.split("\n").map((line, li) => (
                       <React.Fragment key={li}>
@@ -615,8 +664,8 @@ export default function VerticalReader({
           </span>
           <div
             ref={progressBarRef}
-            className="flex-1 rounded-full overflow-hidden cursor-pointer"
-            style={{ height: 16, background: "transparent", direction: "rtl", touchAction: "none" }}
+            className="flex-1 rounded-full cursor-pointer"
+            style={{ height: 16, background: "transparent", direction: "rtl", touchAction: "none", position: "relative" }}
             onPointerDown={onBarPointerDown}
             onPointerMove={onBarPointerMove}
             onPointerUp={onBarPointerUp}
@@ -636,6 +685,24 @@ export default function VerticalReader({
                 }}
               />
             </div>
+            {/* Punchline position markers on progress bar */}
+            {punchlinePositions.map((pp, i) => (
+              <div
+                key={i}
+                style={{
+                  position: "absolute",
+                  right: `${pp.ratio * 100}%`,
+                  top: 3,
+                  width: 4,
+                  height: 4,
+                  borderRadius: "50%",
+                  background: pp.gradient[0],
+                  opacity: 0.5,
+                  pointerEvents: "none",
+                  transform: "translateX(50%)",
+                }}
+              />
+            ))}
           </div>
           <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20 }}>
             {pageRef.current + 1}

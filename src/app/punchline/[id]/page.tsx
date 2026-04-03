@@ -68,6 +68,11 @@ export default async function PunchlinePage({ params }: Props) {
   }));
 
   const initial = all.find((p) => p.punchline.id === id)!;
+  const isOpening = initial.punchline.position === "冒頭";
+  // 書きだし→書きだしのみ、通常→書きだし除外
+  const filtered = isOpening
+    ? all.filter((p) => p.punchline.position === "冒頭")
+    : all.filter((p) => p.punchline.position !== "冒頭");
 
   const quotationJsonLd = {
     "@context": "https://schema.org",
@@ -99,7 +104,7 @@ export default async function PunchlinePage({ params }: Props) {
     <>
       <JsonLd data={quotationJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      <PunchlineFeed initial={initial} all={all} />
+      <PunchlineFeed initial={initial} all={filtered} />
     </>
   );
 }

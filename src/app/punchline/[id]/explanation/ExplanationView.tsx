@@ -29,7 +29,7 @@ export default function ExplanationView({ punchline: pl, work, siblings }: Props
           border: `1px solid ${pl.gradient[0]}30`,
         }}
       >
-        <div className="font-mincho text-[17px] font-semibold leading-[1.7] text-white whitespace-pre-line" style={{ marginBottom: 8 }}>
+        <div className="font-murecho text-[17px] font-semibold leading-[1.7] text-white whitespace-pre-line" style={{ marginBottom: 8 }}>
           {pl.text}
         </div>
         <div className="text-[11px] text-white/35 font-gothic">

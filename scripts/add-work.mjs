@@ -33,7 +33,7 @@ import http from "http";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
-const MODEL = "claude-haiku-4-5-20251001";
+const MODEL = "claude-sonnet-4-20250514";
 const RATE_LIMIT_MS = 500;
 const MAX_RETRIES = 1;
 
@@ -63,19 +63,30 @@ const GRADIENT_PALETTE = {
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  const parsed = { url: null, id: null };
+  const parsed = { url: null, id: null, genre: null };
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--url" && args[i + 1]) {
       parsed.url = args[++i];
     } else if (args[i] === "--id" && args[i + 1]) {
       parsed.id = args[++i];
+    } else if (args[i] === "--genre" && args[i + 1]) {
+      parsed.genre = args[++i];
     }
   }
 
   if (!parsed.url || !parsed.id) {
-    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id>");
+    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id> [--genre <ジャンル>]");
     console.error("例:     node scripts/add-work.mjs --url \"https://www.aozora.gr.jp/cards/000035/card270.html\" --id fugaku");
+    console.error("\nジャンル（--genre）オプション:");
+    console.error("  classic    古典の現代語訳（源氏物語等）");
+    console.error("  poetry     詩・韻文");
+    console.error("  meiji      明治・大正の文学");
+    console.error("  essay      随筆・評論");
+    console.error("  children   児童文学");
+    console.error("  philosophy 哲学・思想");
+    console.error("  translation 翻訳文学");
+    console.error("  （省略時: 年代・タイトルから自動判定）");
     process.exit(1);
   }
 
@@ -503,62 +514,297 @@ ${text}`;
 // Step 4: パンチライン抽出
 // ---------------------------------------------------------------------------
 
-async function extractPunchlines(sections, workId) {
+async function extractPunchlines(sections, workId, metadata) {
   console.log("\n[Step 4] パンチラインを抽出中...");
 
+  const charCount = sections.reduce((sum, s) => sum + (s.readable || s.original || "").length, 0);
+  const LONG_WORK_THRESHOLD = 150000; // これ以上はチャンク分割＋2段階方式
+
+  // PUNCHLINE_RULES.md の目安数に従う
+  let targetCount;
+  if (charCount <= 5000) targetCount = "3〜5";
+  else if (charCount <= 20000) targetCount = "5〜8";
+  else if (charCount <= 50000) targetCount = "8〜12";
+  else if (charCount <= 100000) targetCount = "10〜15";
+  else targetCount = "12〜16";
+
+  console.log(`  文字数: ${charCount}字 → 目安: ${targetCount}個`);
+
+  const systemPrompt = `あなたは「ひとふみ」のパンチライン選定AIです。
+
+### サービス概要
+「ひとふみ」は、日本の名作文学から心に刺さる一文（＝ひとふみ）を切り出し、
+そこから作品全文の読書体験へとつなげるアプリです。
+
+### あなたの役割
+作品のreadableテキストから、ユーザーが「この作品を読んでみたい」と
+思うきっかけになる一文を厳選することです。
+文学的に優れた一文を選ぶのではなく、
+**本を読まない人が立ち止まる一文**を選んでください。
+
+### ターゲットユーザー
+- 10〜30代、古典文学に馴染みがない
+- スマホでSNSのようにスクロールしている
+- 「何を読めばいいかわからない」読書初心者
+- 長い文章より、短いフレーズに反応する
+
+### 良いパンチラインとは
+以下のうち1つ以上を満たす一文です:
+
+1. **「え、どういうこと？」** — 意外性があり、前後が気になる
+   例: 「恥の多い生涯を送って来ました。」
+
+2. **「わかる、これ自分のことだ」** — 普遍的な感情を言い当てている
+   例: 「智に働けば角が立つ。情に棹させば流される。」
+
+3. **「こんな表現があるのか」** — 言葉の力に驚く
+   例: 「メロスは激怒した。」
+
+4. **「この人、何があったんだろう」** — 人物の背景を知りたくなる
+   例: 「吾輩は猫である。名前はまだ無い。」
+
+### 避けるべきパンチライン
+- 文脈がないと意味がわからない文（人名・状況に依存しすぎ）
+- 風景描写・状況説明だけの文（「春の日は暖かかった」のような）
+- 文が途中で切れている（「〜であるが」「〜のを」で終わる）
+- 教科書的に有名すぎる一文ばかり（1個までは可）
+- 和歌と散文が混在した文（和歌なら和歌だけ）
+
+### フォーマットルール
+- **文字数: 20〜60字**（厳守。理想は30〜50字）
+- **完結した一文**であること
+- readableテキスト内に**実在する文の正確な引用**であること（一字一句正確に）
+
+### 多様性
+- emotion（感情）を散らす
+- impact_type（共感・驚き・問い）をバランスよく
+- position（冒頭〜ラスト）を散らす。中盤を厚めに
+- 「冒頭」は作品の第1〜3文目から選ぶ場合のみ`;
+
+  // テキスト長に応じて通常方式 or 2段階方式を自動選択
+  let rawPunchlines;
+  if (charCount > LONG_WORK_THRESHOLD) {
+    console.log(`  ⚡ 超長編のため2段階方式で抽出（閾値: ${LONG_WORK_THRESHOLD}字）`);
+    rawPunchlines = await extractPunchlinesLongWork(sections, metadata, systemPrompt, targetCount);
+  } else {
+    rawPunchlines = await extractPunchlinesStandard(sections, metadata, systemPrompt, targetCount);
+  }
+
+  // readableテキスト全文（バリデーション用）
+  const readableText = sections.map((s) => s.readable || s.original || "").join("\n\n");
+  const normalizedReadable = readableText.replace(/\s+/g, "");
+
+  // バリデーション + ID付与
   const allPunchlines = [];
   let punchlineCount = 0;
+  for (const pl of rawPunchlines) {
+    if (!pl.text || pl.text.length < 10) {
+      console.log(`    ⚠ スキップ（短すぎ ${pl.text?.length || 0}字）: ${pl.text}`);
+      continue;
+    }
+    if (pl.text.length > 60) {
+      console.log(`    ⚠ スキップ（長すぎ ${pl.text.length}字）: ${pl.text.slice(0, 40)}...`);
+      continue;
+    }
+    const normalizedText = pl.text.replace(/\s+/g, "");
+    if (!normalizedReadable.includes(normalizedText)) {
+      const partial = normalizedText.slice(0, Math.min(20, normalizedText.length));
+      if (!normalizedReadable.includes(partial)) {
+        console.log(`    ⚠ スキップ（テキスト内に不在）: ${pl.text.slice(0, 40)}...`);
+        continue;
+      }
+    }
 
-  for (const section of sections) {
-    console.log(`  ${section.title}...`);
+    punchlineCount++;
+    const id = `${workId}-${String(punchlineCount).padStart(3, "0")}`;
+    let sectionId = sections[0]?.section_id || "sec-01";
+    for (const s of sections) {
+      const sText = (s.readable || s.original || "").replace(/\s+/g, "");
+      if (sText.includes(normalizedText) || sText.includes(normalizedText.slice(0, 20))) {
+        sectionId = s.section_id;
+        break;
+      }
+    }
+    allPunchlines.push({
+      id, text: pl.text, emotion: pl.emotion, situation: pl.situation,
+      impact_type: pl.impact_type, position: pl.position,
+      context_hint: pl.context_hint, section_id: sectionId,
+      // 2段階方式では explanation/hook が既に含まれる
+      ...(pl.explanation ? { explanation: pl.explanation } : {}),
+      ...(pl.hook ? { hook: pl.hook } : {}),
+    });
 
-    const result = await callClaudeJSON(
-      "あなたは日本文学の感動ポイントを見抜く専門家です。若者の心に響く一文を見つけてください。",
-      `この文章から、若者の心に刺さる印象的な一文（パンチライン）を1〜2個抽出してください。
+    const sec = sections.find((s) => s.section_id === sectionId);
+    if (sec) sec.punchline_ids.push(id);
+
+    console.log(`    ✅ ${id} | ${pl.text.length}字 | ${pl.position} | ${pl.text.slice(0, 40)}`);
+  }
+
+  console.log(`  合計 ${allPunchlines.length} 個のパンチラインを抽出`);
+  return allPunchlines;
+}
+
+// --- 通常方式: 全文を1回のAPI呼び出しで処理 ---
+async function extractPunchlinesStandard(sections, metadata, systemPrompt, targetCount) {
+  const readableText = sections.map((s) => s.readable || s.original || "").join("\n\n");
+
+  const userPrompt = `${metadata.author}『${metadata.title}』からパンチライン（ひとふみ）を${targetCount}個厳選してください。
+
+### この作品について
+- ジャンル: ${metadata.genre || '小説'}
+- 時代: ${metadata.year}年
+- あらすじ: ${metadata.one_line || metadata.summary || ''}
+
+### 選定の心構え
+この作品を全く知らない20代が、スマホでこの一文だけを見ます。
+「何これ、気になる」と思わせる一文を選んでください。
+文学的な価値ではなく、**初見のインパクト**で選んでください。
 
 JSONのみを返してください:
 {
   "punchlines": [
     {
-      "text": "原文からの正確な引用（改行は\\nで表現）",
-      "emotion": "感情（例: 怒り, 決意, 孤独, 切なさ, 希望, 悲しみ, 喜び, 恐怖）",
-      "situation": "〜のとき（例: 怒りを感じた日に, 誰かを信じたいとき）",
-      "impact_type": "共感 or 驚き or 問い のいずれか",
-      "position": "冒頭 or 序盤 or 中盤 or 終盤 or ラスト のいずれか",
-      "context_hint": "この一文が登場する場面の短い説明"
+      "text": "readableテキストからの正確な引用（20〜60字）",
+      "emotion": "感情タグ1語（例: 怒り, 決意, 孤独, 切なさ, 希望, 悲しみ, 喜び, 恐怖, 恋慕, 哀愁, 無常, 覚悟, 慈愛, 皮肉, 郷愁, 静寂, 好奇心, 狂気, ユーモア, 諦念, 畏怖）",
+      "situation": "〜のとき（読者がこの言葉に出会うべき場面）",
+      "impact_type": "共感 or 驚き or 問い",
+      "position": "冒頭 or 序盤 or 中盤 or 終盤 or ラスト",
+      "context_hint": "この一文が登場する場面の短い説明（80字以内）",
+      "explanation": "解説（2〜3文。友達に話すような口調で。この一文の何がすごいのか、背景に何があるのかを伝える。150字以内）",
+      "hook": "続きが気になる一文（40字以内。「この後どうなると思う？」的な引き）"
     }
   ]
 }
 
-セクション「${section.title}」の本文:
-${section.original.slice(0, 8000)}`,
-      4096
-    );
+=== readableテキスト ===
+${readableText}`;
 
-    const punchlines = result.punchlines || [];
-    for (const pl of punchlines) {
-      punchlineCount++;
-      const id = `${workId}-${String(punchlineCount).padStart(3, "0")}`;
-      allPunchlines.push({
-        id,
-        text: pl.text,
-        emotion: pl.emotion,
-        situation: pl.situation,
-        impact_type: pl.impact_type,
-        position: pl.position,
-        context_hint: pl.context_hint,
-        section_id: section.section_id,
-        // explanation, hook, gradient は後のステップで追加
-      });
-      section.punchline_ids.push(id);
+  const result = await callClaudeJSON(systemPrompt, userPrompt, 8192);
+  return result.punchlines || [];
+}
+
+// --- 2段階方式: 超長編用。チャンク分割→候補抽出→最終選定 ---
+async function extractPunchlinesLongWork(sections, metadata, systemPrompt, targetCount) {
+  const CHUNK_MAX = 150000;
+
+  // セクションをチャンクに分割
+  const chunks = [];
+  let currentText = "";
+  let currentSections = [];
+  for (const s of sections) {
+    const sText = s.readable || s.original || "";
+    if (currentText.length + sText.length > CHUNK_MAX && currentText.length > 0) {
+      chunks.push({ text: currentText, sections: currentSections });
+      currentText = "";
+      currentSections = [];
     }
+    currentText += sText + "\n\n";
+    currentSections.push(s.title);
+  }
+  if (currentText) chunks.push({ text: currentText, sections: currentSections });
 
-    console.log(`    -> ${punchlines.length} 個抽出`);
+  console.log(`    ${sections.length}セクション → ${chunks.length}チャンクに分割`);
+
+  // 第1段階: 各チャンクから候補を多めに抽出
+  const allCandidates = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    const partLabel = `（${i + 1}/${chunks.length}、${chunk.sections[0]}〜${chunk.sections[chunk.sections.length - 1]}）`;
+    console.log(`    第1段階 チャンク${i + 1}${partLabel}...`);
+
+    const userPrompt = `${metadata.author}『${metadata.title}』${partLabel}から、パンチライン候補を8〜10個抽出してください。
+多めに出して構いません。後のステップで最終選定します。
+
+### この作品について
+- ジャンル: ${metadata.genre || '小説'}
+- あらすじ: ${metadata.one_line || metadata.summary || ''}
+
+JSONのみを返してください:
+{
+  "punchlines": [
+    {
+      "text": "正確な引用（20〜60字）",
+      "emotion": "感情タグ1語",
+      "situation": "〜のとき",
+      "impact_type": "共感 or 驚き or 問い",
+      "position": "冒頭 or 序盤 or 中盤 or 終盤 or ラスト",
+      "context_hint": "場面説明（80字以内）"
+    }
+  ]
+}
+
+=== テキスト ===
+${chunk.text}`;
+
+    try {
+      const result = await callClaudeJSON(systemPrompt, userPrompt, 4096);
+      for (const pl of (result.punchlines || [])) {
+        if (pl.text && pl.text.length >= 10 && pl.text.length <= 60) {
+          allCandidates.push(pl);
+        }
+      }
+      console.log(`      → ${(result.punchlines || []).length}個抽出、累計${allCandidates.length}個`);
+    } catch (err) {
+      console.error(`      ❌ チャンク${i + 1}エラー: ${err.message}`);
+    }
     await sleep(RATE_LIMIT_MS);
   }
 
-  console.log(`  合計 ${allPunchlines.length} 個のパンチラインを抽出`);
-  return allPunchlines;
+  if (allCandidates.length === 0) return [];
+
+  // 第2段階: 全候補からベストを選定
+  console.log(`    第2段階: ${allCandidates.length}候補から${targetCount}個を最終選定...`);
+
+  const candidateList = allCandidates.map((c, i) =>
+    `${i + 1}. [${c.position}] ${c.text} （${c.emotion}/${c.impact_type}）`
+  ).join("\n");
+
+  const selectSystemPrompt = `あなたは「ひとふみ」のパンチライン最終選定AIです。
+候補リストから、最もインパクトのあるパンチラインを厳選してください。
+文学的価値ではなく、**本を読まない10〜30代が立ち止まるかどうか**で判断してください。
+多様性（感情・位置・タイプ）のバランスも考慮してください。`;
+
+  const selectPrompt = `${metadata.author}『${metadata.title}』のパンチライン候補から、最終的に${targetCount}個を選んでください。
+
+### 選定基準
+- この作品を全く知らない20代が、スマホでこの一文だけを見て「何これ、気になる」と思うもの
+- emotion・impact_type・positionの多様性を確保
+- 文学的価値ではなく**初見のインパクト**
+
+### 候補リスト
+${candidateList}
+
+選んだ番号と、各パンチラインの解説・フックをJSONで返してください:
+{
+  "selected": [
+    {
+      "index": 1,
+      "explanation": "解説（2〜3文。友達に話す口調。150字以内）",
+      "hook": "続きが気になる一文（40字以内）"
+    }
+  ]
+}`;
+
+  try {
+    const selectResult = await callClaudeJSON(selectSystemPrompt, selectPrompt, 4096);
+    const finalPunchlines = [];
+    for (const sel of (selectResult.selected || [])) {
+      const idx = sel.index - 1;
+      if (idx < 0 || idx >= allCandidates.length) continue;
+      const c = allCandidates[idx];
+      finalPunchlines.push({
+        text: c.text, emotion: c.emotion, situation: c.situation,
+        impact_type: c.impact_type, position: c.position,
+        context_hint: c.context_hint,
+        explanation: sel.explanation, hook: sel.hook,
+      });
+    }
+    return finalPunchlines;
+  } catch (err) {
+    console.error(`    ❌ 最終選定エラー: ${err.message}`);
+    // フォールバック: 候補から先頭をそのまま返す
+    return allCandidates.slice(0, 12);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -603,22 +849,165 @@ JSONのみを返してください:
 // Step 6: 読みやすい版生成
 // ---------------------------------------------------------------------------
 
-const READABLE_SYSTEM = `あなたは日本文学のリライト専門家です。青空文庫の古典文学作品を、10代〜20代の若者が読みやすい現代日本語にリライトしてください。
+// ジャンル・時代に応じたreadable生成プロンプトを返す
+// --genre オプションで明示指定可能。省略時は年代・タイトルから自動判定。
+function getReadableSystemPrompt(metadata) {
+  const year = metadata.year || 0;
+  const title = metadata.title || "";
+  const author = metadata.author || "";
+  const genre = metadata.genre || null; // CLIから渡される
 
-ルール：
-- 文語体・古語を自然な現代語に変換する（「〜ぬ」→「〜ない」、「〜たり」→「〜した」等）
-- 難読漢字にはふりがなを（）で付ける
-- 一文が長すぎる場合は適度に分割する
-- 段落構成はそのまま維持する
-- 会話文の「」はそのまま残す
-- 作者の文体の雰囲気やリズム感はできる限り残す
-- 意味を変えない、内容を省略しない
-- ルビ表記の「（かな）」が既にある場合はそのまま残す
-- 改行・空行の構造を維持する
-- リライト結果のテキストのみを出力する（説明や注釈は不要）`;
+  // --- 共通システムプロンプト ---
+  const COMMON_SYSTEM_PROMPT = `あなたは「ひとふみ」のreadableテキスト生成AIです。
 
-async function generateReadableVersions(sections, title) {
+### サービス概要
+「ひとふみ」は、日本の名作文学を若い世代に届けるアプリです。
+原文（original）をそのまま読むのが難しい読者のために、原文の「読みやすい版」（readable）を提供しています。
+
+### あなたの役割
+原文を、現代の若い読者がスマホで自然に読めるテキストに書き換えることです。
+ただし、あなたが作るのは「解説」でも「要約」でもありません。
+**作品そのもの**です。読者はこのテキストで作品を「読む」のです。
+
+### ターゲット読者
+- 10〜30代、普段は本を読まない
+- スマホで読む（長い段落は読み飛ばされやすい）
+- 古語・文語体に馴染みがない
+- ただし知性はある。子ども扱いはしない
+
+### 絶対に守ること
+
+1. **物語・論旨を一切変えない**
+   - 登場人物、場面展開、感情の流れ、結末は原文通り
+   - 人物名・地名は変えない
+   - 原文にない情報を追加しない
+   - 原文にあるエピソードを省略しない
+
+2. **文学としての美しさを可能な限り残す**
+   - 印象的な比喩・表現はそのまま活かす
+   - リズムのある文はリズムを壊さない
+   - 会話文はそのまま残す（「」の中は原則変えない）
+   - 作者固有の文体の特徴を尊重する
+
+3. **読みやすさの基準**
+   - 辞書なしで意味が取れること
+   - 一文が長すぎる場合は自然に分割する（目安60字以内）
+   - 段落構成は原文に準拠する
+   - **高校生が読めない漢字にはルビを振る**（形式: 漢字（ふりがな）。例: 邂逅（かいこう）、慟哭（どうこく）、諦観（ていかん））
+
+### 変えてよいもの
+- 文語体 → 口語体（「〜なり」→「〜だ」「〜ぬ」→「〜ない」）
+- 旧仮名遣い → 現代仮名遣い（ゐ→い、ゑ→え）
+- 旧字体 → 新字体（處→処、國→国）
+- 難読語の言い換え（意味が同じ現代語に）
+- 冗長な敬語表現の簡略化
+
+### 変えてはいけないもの
+- 物語の筋書き・展開・結末
+- 登場人物の感情・動機・関係性
+- 作者特有の比喩・レトリック
+- 会話文の内容（語尾の微調整は可）
+- 和歌・詩の原文（ふりがなの追加は可）
+- 文章量（原文の80%〜120%の範囲で）`;
+
+  // --- ジャンル固有の追加プロンプト ---
+  const GENRE_ADDITIONS = {
+    classic: `
+### ジャンル固有ルール: 古典の近代語訳
+- 宮廷用語・古典特有の役職名には初出時に（）で説明を付ける
+  例: 女御（にょご＝天皇の妃の一つ）
+- 敬語の多層構造を整理する（尊敬→丁寧程度に簡略化）
+- 和歌はそのまま残し、直後に（大意：〜）を付ける
+- 「〜のである」「〜であった」は残してよい（格調を保つため）`,
+
+    meiji: `
+### ジャンル固有ルール: 明治・大正の文学
+- 文語混じりの口語体を自然な現代口語に
+- 旧仮名遣いを現代仮名遣いに
+- 当時の風俗・制度が分かりにくい箇所は（）で最小限の補足
+- 漱石の皮肉、芥川の簡潔さ、太宰の自意識など作家の「声」を残す`,
+
+    poetry: `
+### ジャンル固有ルール: 詩
+- 詩の改行・行分けは原文通りに保つ
+- 難読語にふりがなを付ける程度にとどめる
+- 詩の言葉を「散文的に言い換え」ない
+- オノマトペ・造語はそのまま残す`,
+
+    essay: `
+### ジャンル固有ルール: 随筆・評論
+- 論旨の構造を崩さない
+- 専門用語は初出時に（）で説明
+- 引用部分は原文ママで残す`,
+
+    children: `
+### ジャンル固有ルール: 児童文学
+- 元々読みやすい文体であることが多い。変更は最小限に
+- 方言・独特の言い回しは作品の味なので残す
+- ルビ（ふりがな）で対応できる場合は言い換えない`,
+
+    philosophy: `
+### ジャンル固有ルール: 哲学・思想
+- 論理構造を絶対に崩さない
+- 概念語は安易に言い換えず、（）で補足
+- 原文の論証の流れを追えるようにする`,
+
+    translation: `
+### ジャンル固有ルール: 翻訳文学
+- 翻訳調の硬さを自然な日本語に
+- ただし原文（外国語）のニュアンスを損なわない
+- 文化的背景の補足は最小限に`,
+
+    modern: `
+### ジャンル固有ルール: 現代文学
+- すでに読みやすい文体であることが多い。変更は最小限に
+- 作家の文体を尊重し、不必要な簡略化をしない`,
+  };
+
+  // ジャンルを決定
+  let detectedGenre = genre || null;
+
+  if (!detectedGenre) {
+    // 自動判定: タイトル・著者・年代から推定
+    // 古典の現代語訳
+    if (author.includes("訳）") || author.includes("訳)") ||
+        title.includes("源氏物語") || title.includes("方丈記") || title.includes("枕草子") ||
+        title.includes("徒然草") || title.includes("平家物語") || title.includes("万葉集")) {
+      detectedGenre = "classic";
+    }
+    // 詩・韻文
+    else if (title.includes("詩") || title.includes("歌") || title.includes("ニモマケズ") ||
+        title.includes("句集") || title.includes("短歌")) {
+      detectedGenre = "poetry";
+    }
+    // 翻訳文学
+    else if (title.includes("罪と罰") || title.includes("変身") || title.includes("ファウスト") ||
+        title.includes("森の生活") || title.includes("パスカル") ||
+        author.includes("訳")) {
+      detectedGenre = "translation";
+    }
+    // 明治・大正の文学（〜1926年）
+    else if (year > 0 && year <= 1926) {
+      detectedGenre = "meiji";
+    }
+    // デフォルト: 現代文学
+    else {
+      detectedGenre = "modern";
+    }
+  }
+
+  const genreAddition = GENRE_ADDITIONS[detectedGenre] || GENRE_ADDITIONS.modern;
+  return COMMON_SYSTEM_PROMPT + "\n" + genreAddition;
+}
+
+async function generateReadableVersions(sections, title, metadata) {
   console.log("\n[Step 6] 読みやすい版を生成中...");
+  const systemPrompt = getReadableSystemPrompt(metadata);
+  // プロンプトタイプを判定してログ表示
+  const promptLabel = metadata.genre ? metadata.genre :
+    (metadata.author?.includes("訳") ? "classic" :
+     metadata.year <= 1926 ? "meiji" : "modern");
+  console.log(`  プロンプトタイプ: ${promptLabel}`);
 
   for (const section of sections) {
     const original = section.original;
@@ -631,7 +1020,7 @@ async function generateReadableVersions(sections, title) {
       for (let c = 0; c < chunks.length; c++) {
         console.log(`    チャンク ${c + 1}/${chunks.length}...`);
         const result = await callClaude(
-          READABLE_SYSTEM,
+          systemPrompt,
           `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`,
           8192
         );
@@ -642,7 +1031,7 @@ async function generateReadableVersions(sections, title) {
     } else {
       console.log(`  ${section.title} (${original.length}文字)...`);
       section.readable = await callClaude(
-        READABLE_SYSTEM,
+        systemPrompt,
         `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${original}`,
         8192
       );
@@ -764,13 +1153,14 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const { url, id: workId } = parseArgs();
+  const { url, id: workId, genre } = parseArgs();
 
   console.log("=".repeat(60));
   console.log(" ひとふみ - 作品追加パイプライン");
   console.log("=".repeat(60));
   console.log(`  URL:     ${url}`);
   console.log(`  Work ID: ${workId}`);
+  if (genre) console.log(`  Genre:   ${genre}`);
   console.log("=".repeat(60));
 
   // 既存チェック
@@ -791,6 +1181,7 @@ async function main() {
 
   // Step 2: メタデータ抽出
   const metadata = await extractMetadata(fullText);
+  if (genre) metadata.genre = genre; // CLIで指定されたジャンルをmetadataに付与
   await sleep(RATE_LIMIT_MS);
 
   // Step 3: セクション分割
@@ -798,7 +1189,7 @@ async function main() {
   await sleep(RATE_LIMIT_MS);
 
   // Step 4: パンチライン抽出
-  const punchlines = await extractPunchlines(sections, workId);
+  const punchlines = await extractPunchlines(sections, workId, metadata);
   await sleep(RATE_LIMIT_MS);
 
   // Step 5: 解説・フック生成
@@ -806,7 +1197,7 @@ async function main() {
   await sleep(RATE_LIMIT_MS);
 
   // Step 6: 読みやすい版生成
-  await generateReadableVersions(sections, metadata.title);
+  await generateReadableVersions(sections, metadata.title, metadata);
   await sleep(RATE_LIMIT_MS);
 
   // Step 7: サマリー生成

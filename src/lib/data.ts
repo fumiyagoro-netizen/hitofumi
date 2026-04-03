@@ -107,6 +107,40 @@ import ougonfukeiData from "@/data/works/ougonfukei.json";
 import toujurouData from "@/data/works/toujurou.json";
 import akaifuneData from "@/data/works/akaifune.json";
 import katachiData from "@/data/works/katachi.json";
+// 源氏物語（与謝野晶子訳）01〜33
+import genji01Data from "@/data/works/genji_01.json";
+import genji02Data from "@/data/works/genji_02.json";
+import genji03Data from "@/data/works/genji_03.json";
+import genji04Data from "@/data/works/genji_04.json";
+import genji05Data from "@/data/works/genji_05.json";
+import genji06Data from "@/data/works/genji_06.json";
+import genji07Data from "@/data/works/genji_07.json";
+import genji08Data from "@/data/works/genji_08.json";
+import genji09Data from "@/data/works/genji_09.json";
+import genji10Data from "@/data/works/genji_10.json";
+import genji11Data from "@/data/works/genji_11.json";
+import genji12Data from "@/data/works/genji_12.json";
+import genji13Data from "@/data/works/genji_13.json";
+import genji14Data from "@/data/works/genji_14.json";
+import genji15Data from "@/data/works/genji_15.json";
+import genji16Data from "@/data/works/genji_16.json";
+import genji17Data from "@/data/works/genji_17.json";
+import genji18Data from "@/data/works/genji_18.json";
+import genji19Data from "@/data/works/genji_19.json";
+import genji20Data from "@/data/works/genji_20.json";
+import genji21Data from "@/data/works/genji_21.json";
+import genji22Data from "@/data/works/genji_22.json";
+import genji23Data from "@/data/works/genji_23.json";
+import genji24Data from "@/data/works/genji_24.json";
+import genji25Data from "@/data/works/genji_25.json";
+import genji26Data from "@/data/works/genji_26.json";
+import genji27Data from "@/data/works/genji_27.json";
+import genji28Data from "@/data/works/genji_28.json";
+import genji29Data from "@/data/works/genji_29.json";
+import genji30Data from "@/data/works/genji_30.json";
+import genji31Data from "@/data/works/genji_31.json";
+import genji32Data from "@/data/works/genji_32.json";
+import genji33Data from "@/data/works/genji_33.json";
 
 const works: Work[] = [
   merosData as Work,
@@ -216,6 +250,40 @@ const works: Work[] = [
   toujurouData as Work,
   akaifuneData as Work,
   katachiData as Work,
+  // 源氏物語（与謝野晶子訳）01〜33
+  genji01Data as Work,
+  genji02Data as Work,
+  genji03Data as Work,
+  genji04Data as Work,
+  genji05Data as Work,
+  genji06Data as Work,
+  genji07Data as Work,
+  genji08Data as Work,
+  genji09Data as Work,
+  genji10Data as Work,
+  genji11Data as Work,
+  genji12Data as Work,
+  genji13Data as Work,
+  genji14Data as Work,
+  genji15Data as Work,
+  genji16Data as Work,
+  genji17Data as Work,
+  genji18Data as Work,
+  genji19Data as Work,
+  genji20Data as Work,
+  genji21Data as Work,
+  genji22Data as Work,
+  genji23Data as Work,
+  genji24Data as Work,
+  genji25Data as Work,
+  genji26Data as Work,
+  genji27Data as Work,
+  genji28Data as Work,
+  genji29Data as Work,
+  genji30Data as Work,
+  genji31Data as Work,
+  genji32Data as Work,
+  genji33Data as Work,
 ];
 
 /** sectionsを除外した軽量Work */
@@ -323,7 +391,12 @@ export function getAllAuthors(): { name: string; info: AuthorInfo | undefined; w
     map.set(w.author, list);
   }
   return Array.from(map.entries())
-    .map(([name, ws]) => ({ name, info: authorInfoMap[name], works: ws }))
+    .map(([name, ws]) => ({
+      name,
+      info: authorInfoMap[name],
+      // Sort works by work_id for series ordering (e.g., genji_01, genji_02...)
+      works: ws.sort((a, b) => a.work_id.localeCompare(b.work_id)),
+    }))
     .sort((a, b) => {
       const kanaA = a.info?.name_kana ?? a.name;
       const kanaB = b.info?.name_kana ?? b.name;

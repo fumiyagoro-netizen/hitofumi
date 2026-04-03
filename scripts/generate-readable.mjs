@@ -27,23 +27,23 @@ const SYSTEM_PROMPT = `あなたは日本文学のリライト専門家です。
 - リライト結果のテキストのみを出力する（説明や注釈は不要）`;
 
 const WORK_FILES = [
-  "meros.json",
-  "joseito.json",
-  "fugaku.json",
-  "ningen.json",
-  "shayo.json",
-  "ginga.json",
-  "rashomon.json",
-  "sangetsuki.json",
-  "lemon.json",
-  "yodaka.json",
+  "akaifune.json",
+  "akairousoku.json",
+  "amedama.json",
+  "asa.json",
+  "katachi.json",
+  "kitsune.json",
+  "kshoten.json",
+  "matsu.json",
+  "ougonfukei.json",
+  "toujurou.json",
 ];
 
 async function generateReadable(originalText, title, sectionTitle) {
   const userPrompt = `以下は${title}の「${sectionTitle}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${originalText}`;
 
   const response = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-sonnet-4-20250514",
     max_tokens: 8192,
     system: SYSTEM_PROMPT,
     messages: [{ role: "user", content: userPrompt }],

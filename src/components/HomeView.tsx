@@ -10,6 +10,24 @@ import FeedbackModal from "@/components/FeedbackModal";
 import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
+
+/** 同じ著者が連続しないようにリストを並べ替える */
+function disperseByAuthor<T extends { work: { author: string } }>(items: T[]): T[] {
+  if (items.length <= 2) return items;
+  const result: T[] = [];
+  const remaining = [...items];
+  while (remaining.length > 0) {
+    const lastAuthor = result.length > 0 ? result[result.length - 1].work.author : "";
+    const idx = remaining.findIndex((item) => item.work.author !== lastAuthor);
+    if (idx >= 0) {
+      result.push(remaining.splice(idx, 1)[0]);
+    } else {
+      // 全て同じ著者しか残っていない場合はそのまま追加
+      result.push(remaining.shift()!);
+    }
+  }
+  return result;
+}
 import { useUserData } from "@/contexts/UserDataContext";
 import { getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
 import { getAllPunchlines } from "@/lib/data";
@@ -49,11 +67,11 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   // 今日のひとふみ（ユーザー履歴ベースのレコメンド）
   const todayPunchlines = useMemo(() => {
-    if (favorites.length === 0 && history.length === 0) return defaultToday;
-    // 履歴あり → クライアントでレコメンド計算（必要時のみallPunchlines取得）
-    const allPunchlines = getAllPunchlines();
+    if (favorites.length === 0 && history.length === 0) return disperseByAuthor(defaultToday);
+    // 履歴あり → クライアントでレコメンド計算（書きだしはヒーロー/今日のひとふみから除外）
+    const allPunchlines = getAllPunchlines().filter(pl => pl.position !== "冒頭");
     const recommended = getRecommendedToday(allPunchlines, favorites, history, readWorks, 8);
-    return recommended.length > 0 ? recommended : defaultToday;
+    return disperseByAuthor(recommended.length > 0 ? recommended : defaultToday);
   }, [defaultToday, favorites, history, readWorks]);
 
   // ヒーローパンチライン
@@ -61,8 +79,8 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
 
   // 書きだしのひとふみ（ユーザー履歴ベースのレコメンド）
   const recommendedOpenings = useMemo(() => {
-    if (favorites.length === 0 && history.length === 0) return defaultOpenings;
-    return getRecommendedOpenings(openings, favorites, history, readWorks, 8);
+    if (favorites.length === 0 && history.length === 0) return disperseByAuthor(defaultOpenings);
+    return disperseByAuthor(getRecommendedOpenings(openings, favorites, history, readWorks, 8));
   }, [defaultOpenings, openings, favorites, history, readWorks]);
 
   // 5分で読める作品集（日替わりシャッフル）
@@ -81,7 +99,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
   const randomizedShelves = useMemo(() => {
     return shelves.slice(1).map((shelf) => ({
       ...shelf,
-      punchlines: randomShuffle(shelf.punchlines).slice(0, 8),
+      punchlines: disperseByAuthor(randomShuffle(shelf.punchlines).slice(0, 8)),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shelves]);
@@ -149,7 +167,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
             >
               <div style={{ padding: "40px 28px 32px" }}>
                 <div
-                  className="font-mincho font-bold text-white whitespace-pre-line"
+                  className="font-murecho font-bold text-white whitespace-pre-line"
                   style={{ fontSize: 26, lineHeight: 1.8, marginBottom: 20 }}
                 >
                   {hero.text}
