@@ -1238,6 +1238,83 @@ async function main() {
   } else {
     // APIで自動生成
     await generateReadableVersions(sections, metadata.title, metadata);
+
+    // readable品質チェック（API生成時のみ）
+    console.log("\n  [品質チェック] readable を検証中...");
+    let needsRegeneration = false;
+    for (const section of sections) {
+      const orig = (section.original || "").replace(/\s+/g, "");
+      const read = (section.readable || "").replace(/\s+/g, "");
+
+      // originalと同一
+      if (read === orig) {
+        console.log(`  ❌ ${section.title}: readableがoriginalと同一（未生成の疑い）`);
+        needsRegeneration = true;
+        continue;
+      }
+
+      // 差異5%未満
+      const shorter = Math.min(orig.length, read.length);
+      const longer = Math.max(orig.length, read.length);
+      if (shorter > 0 && longer > 0) {
+        let same = 0;
+        for (let i = 0; i < shorter; i++) {
+          if (orig[i] === read[i]) same++;
+        }
+        const similarity = same / longer;
+        if (similarity > 0.95) {
+          console.log(`  ⚠ ${section.title}: readableとoriginalの差異が${((1 - similarity) * 100).toFixed(1)}%（5%未満）`);
+          needsRegeneration = true;
+          continue;
+        }
+      }
+
+      // 文字数が80%未満
+      if (orig.length > 0 && read.length < orig.length * 0.8) {
+        console.log(`  ⚠ ${section.title}: readable文字数がoriginalの${((read.length / orig.length) * 100).toFixed(0)}%（80%未満、欠落の疑い）`);
+        needsRegeneration = true;
+        continue;
+      }
+
+      console.log(`  ✅ ${section.title}: OK (${section.readable.length}文字, original比${orig.length > 0 ? ((read.length / orig.length) * 100).toFixed(0) : "-"}%)`);
+    }
+
+    if (needsRegeneration) {
+      console.log("\n  ⚠ 品質基準を満たさないセクションがあります。再生成します...");
+      for (const section of sections) {
+        const orig = (section.original || "").replace(/\s+/g, "");
+        const read = (section.readable || "").replace(/\s+/g, "");
+        const isSame = read === orig;
+        const shorter = Math.min(orig.length, read.length);
+        const longer = Math.max(orig.length, read.length);
+        let tooSimilar = false;
+        if (shorter > 0 && longer > 0) {
+          let same = 0;
+          for (let i = 0; i < shorter; i++) { if (orig[i] === read[i]) same++; }
+          tooSimilar = same / longer > 0.95;
+        }
+        const tooShort = orig.length > 0 && read.length < orig.length * 0.8;
+
+        if (isSame || tooSimilar || tooShort) {
+          console.log(`  再生成: ${section.title}...`);
+          const systemPrompt = getReadableSystemPrompt(metadata);
+          if (section.original.length > 6000) {
+            const chunks = splitIntoChunks(section.original, 5000);
+            let readable = "";
+            for (let c = 0; c < chunks.length; c++) {
+              const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, 8192);
+              readable += (readable ? "\n\n" : "") + result;
+              await sleep(RATE_LIMIT_MS);
+            }
+            section.readable = readable;
+          } else {
+            section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, 8192);
+            await sleep(RATE_LIMIT_MS);
+          }
+          console.log(`    -> ${section.readable.length}文字`);
+        }
+      }
+    }
   }
   await sleep(RATE_LIMIT_MS);
 
