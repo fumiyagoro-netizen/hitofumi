@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "hitofumi-dev",
-      "runtimeExecutable": "/usr/local/bin/node",
+      "runtimeExecutable": "/Users/fumiyamifune/.nvm/versions/node/v20.20.2/bin/node",
       "runtimeArgs": ["/Users/fumiyamifune/Desktop/hitofumi/node_modules/.bin/next", "start"],
       "port": 3000
     }

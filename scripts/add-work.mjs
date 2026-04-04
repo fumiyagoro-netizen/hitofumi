@@ -903,7 +903,7 @@ function getReadableSystemPrompt(metadata) {
    - 辞書なしで意味が取れること
    - 一文が長すぎる場合は自然に分割する（目安60字以内）
    - 段落構成は原文に準拠する
-   - **高校生が読めない漢字にはルビを振る**（形式: 漢字（ふりがな）。例: 邂逅（かいこう）、慟哭（どうこく）、諦観（ていかん））
+   - **中学3年生までに習わない漢字・熟語にはルビを振る**（形式: 漢字（ふりがな）。例: 邂逅（かいこう）、慟哭（どうこく）、諦観（ていかん）、憂鬱（ゆううつ）、齟齬（そご）。中学3年生までに習う常用漢字にはルビ不要）
 
 ### 変えてよいもの
 - 文語体 → 口語体（「〜なり」→「〜だ」「〜ぬ」→「〜ない」）
@@ -1276,7 +1276,15 @@ async function main() {
         continue;
       }
 
-      console.log(`  ✅ ${section.title}: OK (${section.readable.length}文字, original比${orig.length > 0 ? ((read.length / orig.length) * 100).toFixed(0) : "-"}%)`);
+      // ルビの存在チェック（中学生が読めない漢字にルビがあるか）
+      const rubyCount = (section.readable.match(/（[ぁ-ん]+）/g) || []).length;
+      if (section.readable.length > 500 && rubyCount === 0) {
+        console.log(`  ⚠ ${section.title}: ルビが1つもありません（中学生が読めない漢字にルビが必要）`);
+        needsRegeneration = true;
+        continue;
+      }
+
+      console.log(`  ✅ ${section.title}: OK (${section.readable.length}文字, ルビ${rubyCount}個, original比${orig.length > 0 ? ((read.length / orig.length) * 100).toFixed(0) : "-"}%)`);
     }
 
     if (needsRegeneration) {
