@@ -7,6 +7,7 @@ import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import FeedbackModal from "@/components/FeedbackModal";
+import WorkRequestModal from "@/components/WorkRequestModal";
 import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
@@ -49,6 +50,7 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
   const seed = useMemo(() => dateSeed(), []);
   const { favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showWorkRequest, setShowWorkRequest] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   useEffect(() => {
     syncReadingProgress();
@@ -578,29 +580,43 @@ export default function HomeView({ shelves, works, authors, openings, shortWorks
       {/* Footer */}
       <div
         className="text-center flex flex-col items-center"
-        style={{ padding: "40px 24px 32px", borderTop: "1px solid var(--color-subtle)" }}
+        style={{ padding: "40px 24px calc(32px + 72px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid var(--color-subtle)" }}
       >
         <div className="font-mincho text-[13px] text-text/20 leading-[2]" style={{ marginBottom: 16 }}>
           名作ぜんぶタダ　一文からの一踏
         </div>
-        <button
-          onClick={() => setShowFeedback(true)}
-          className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
-          style={{
-            color: "var(--color-muted)",
-            padding: "8px 20px",
-            marginBottom: 12,
-            background: "var(--color-subtle)",
-          }}
-        >
-          ご意見・不具合報告
-        </button>
+        <div className="flex items-center justify-center" style={{ gap: 10, marginBottom: 12 }}>
+          <button
+            onClick={() => setShowFeedback(true)}
+            className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
+            style={{
+              color: "var(--color-muted)",
+              padding: "8px 20px",
+              background: "var(--color-subtle)",
+            }}
+          >
+            ご意見・不具合報告
+          </button>
+          <button
+            onClick={() => setShowWorkRequest(true)}
+            className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
+            style={{
+              color: "var(--color-muted)",
+              padding: "8px 20px",
+              background: "var(--color-subtle)",
+            }}
+          >
+            作品追加リクエスト
+          </button>
+        </div>
         <div className="text-[10px] text-text/15 font-gothic">
           ひとふみ — Powered by 青空文庫
         </div>
       </div>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
+
+      {showWorkRequest && <WorkRequestModal onClose={() => setShowWorkRequest(false)} />}
 
       {showOnboarding && (
         <Onboarding onComplete={() => setShowOnboarding(false)} />

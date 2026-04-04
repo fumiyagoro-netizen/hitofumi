@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "hitofumi-dev",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["next", "dev", "-p", "3000"],
+      "runtimeExecutable": "/usr/local/bin/node",
+      "runtimeArgs": ["/Users/fumiyamifune/Desktop/hitofumi/node_modules/.bin/next", "start"],
       "port": 3000
     }
   ]
