@@ -8,15 +8,16 @@
 
 ### 作品追加の流れ（必ずこの順序で実行）
 
-1. **readable生成**（Claude Sonnet APIで生成。手動・プログラム置換は絶対に不可）
+1. **readable生成**（Claude Sonnet APIで自動生成、または手動作成のテキストを提供）
 2. **readable品質チェック**（下記参照）
 3. **パンチライン生成**（Claude Sonnet APIで生成。手動選定は禁止）
 4. `src/lib/data.ts` の imports と works 配列にエントリを追加
 
 ### readable生成
 
-- **必ず Claude Sonnet API で行う**（プログラムの単純置換は絶対に不可）
-- `scripts/add-work.mjs` パイプラインを使えば自動的にAPIで生成される
+- **方法A（API自動生成）**: `scripts/add-work.mjs` を `--readable` なしで実行。APIで自動生成される
+- **方法B（手動提供）**: readableテキストを自分で作成し、`--readable ./my_readable.txt` で渡す。パンチライン等はAPIが自動生成
+- いずれの場合もプログラムの単純置換は不可（文学的な品質を保つため）
 - ジャンル・時代に応じたプロンプトが自動選択される（`--genre` で手動指定も可）
 - 対応ジャンル: `classic`（古典）, `poetry`（詩）, `meiji`（明治大正）, `essay`（随筆）, `children`（児童文学）, `philosophy`（哲学）, `translation`（翻訳）, `modern`（現代）
 
@@ -42,11 +43,22 @@
 ### 作品追加コマンド
 
 ```bash
-# 新規作品追加（readable + パンチライン + メタデータを一括生成）
+# 新規作品追加（全自動: readable + パンチライン + メタデータを一括生成）
 ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
   --url "https://www.aozora.gr.jp/cards/XXXXXX/cardXXX.html" \
   --id work_id \
   --genre classic  # 省略時は自動判定
+
+# 手動readableを使用（パンチライン・メタデータはAPI自動生成）
+ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
+  --url "https://www.aozora.gr.jp/cards/XXXXXX/cardXXX.html" \
+  --id work_id \
+  --readable ./my_readable.txt
 ```
+
+#### readableファイルの書式
+- プレーンテキスト（UTF-8）
+- 複数セクションがある場合は `---` 行（前後に改行）で区切る
+- セクション数とreadableの区切り数が一致しない場合、余りは無視/不足分はoriginalを使用
 
 追加後、`src/lib/data.ts` の imports と works 配列にエントリを追加すること。

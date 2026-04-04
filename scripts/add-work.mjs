@@ -63,7 +63,7 @@ const GRADIENT_PALETTE = {
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  const parsed = { url: null, id: null, genre: null };
+  const parsed = { url: null, id: null, genre: null, readable: null };
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--url" && args[i + 1]) {
@@ -72,21 +72,31 @@ function parseArgs() {
       parsed.id = args[++i];
     } else if (args[i] === "--genre" && args[i + 1]) {
       parsed.genre = args[++i];
+    } else if (args[i] === "--readable" && args[i + 1]) {
+      parsed.readable = args[++i];
     }
   }
 
   if (!parsed.url || !parsed.id) {
-    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id> [--genre <ジャンル>]");
+    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id> [--genre <ジャンル>] [--readable <ファイルパス>]");
     console.error("例:     node scripts/add-work.mjs --url \"https://www.aozora.gr.jp/cards/000035/card270.html\" --id fugaku");
-    console.error("\nジャンル（--genre）オプション:");
-    console.error("  classic    古典の現代語訳（源氏物語等）");
-    console.error("  poetry     詩・韻文");
-    console.error("  meiji      明治・大正の文学");
-    console.error("  essay      随筆・評論");
-    console.error("  children   児童文学");
-    console.error("  philosophy 哲学・思想");
-    console.error("  translation 翻訳文学");
-    console.error("  （省略時: 年代・タイトルから自動判定）");
+    console.error("\nオプション:");
+    console.error("  --genre <ジャンル>    ジャンルを手動指定（省略時: 自動判定）");
+    console.error("    classic    古典の現代語訳（源氏物語等）");
+    console.error("    poetry     詩・韻文");
+    console.error("    meiji      明治・大正の文学");
+    console.error("    essay      随筆・評論");
+    console.error("    children   児童文学");
+    console.error("    philosophy 哲学・思想");
+    console.error("    translation 翻訳文学");
+    console.error("  --readable <パス>    手動作成のreadableテキストファイル（省略時: APIで自動生成）");
+    console.error("                       セクション区切りは「---」行で分割");
+    process.exit(1);
+  }
+
+  // --readable が指定された場合、ファイルの存在を確認
+  if (parsed.readable && !existsSync(parsed.readable)) {
+    console.error(`[エラー] readableファイルが見つかりません: ${parsed.readable}`);
     process.exit(1);
   }
 
@@ -515,7 +525,7 @@ ${text}`;
 // ---------------------------------------------------------------------------
 
 async function extractPunchlines(sections, workId, metadata) {
-  console.log("\n[Step 4] パンチラインを抽出中...");
+  console.log("\n[Step 5] パンチラインを抽出中...");
 
   const charCount = sections.reduce((sum, s) => sum + (s.readable || s.original || "").length, 0);
   const LONG_WORK_THRESHOLD = 150000; // これ以上はチャンク分割＋2段階方式
@@ -812,7 +822,7 @@ ${candidateList}
 // ---------------------------------------------------------------------------
 
 async function generateExplanationsAndHooks(punchlines, metadata) {
-  console.log("\n[Step 5] 解説・フックを生成中...");
+  console.log("\n[Step 6] 解説・フックを生成中...");
 
   for (const pl of punchlines) {
     console.log(`  ${pl.id}: ${pl.text.slice(0, 20)}...`);
@@ -1001,7 +1011,7 @@ function getReadableSystemPrompt(metadata) {
 }
 
 async function generateReadableVersions(sections, title, metadata) {
-  console.log("\n[Step 6] 読みやすい版を生成中...");
+  console.log("\n[Step 4] 読みやすい版を生成中...");
   const systemPrompt = getReadableSystemPrompt(metadata);
   // プロンプトタイプを判定してログ表示
   const promptLabel = metadata.genre ? metadata.genre :
@@ -1153,7 +1163,7 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const { url, id: workId, genre } = parseArgs();
+  const { url, id: workId, genre, readable: readablePath } = parseArgs();
 
   console.log("=".repeat(60));
   console.log(" ひとふみ - 作品追加パイプライン");
@@ -1161,6 +1171,7 @@ async function main() {
   console.log(`  URL:     ${url}`);
   console.log(`  Work ID: ${workId}`);
   if (genre) console.log(`  Genre:   ${genre}`);
+  if (readablePath) console.log(`  Readable: ${readablePath} (手動提供)`);
   console.log("=".repeat(60));
 
   // 既存チェック
@@ -1188,16 +1199,54 @@ async function main() {
   const sections = await splitIntoSections(fullText, metadata.title);
   await sleep(RATE_LIMIT_MS);
 
-  // Step 4: パンチライン抽出
+  // Step 4: 読みやすい版生成（パンチライン抽出より先に実行）
+  if (readablePath) {
+    // 手動提供のreadableを適用
+    console.log("\n[Step 4] 手動作成のreadableテキストを適用中...");
+    const readableText = readFileSync(readablePath, "utf-8");
+    // 「---」行でセクション区切り
+    const readableParts = readableText.split(/\n---\n/).map((s) => s.trim()).filter(Boolean);
+
+    if (readableParts.length === 1) {
+      if (sections.length === 1) {
+        sections[0].readable = readableParts[0];
+        console.log(`  ${sections[0].title}: ${readableParts[0].length}文字`);
+      } else {
+        console.log(`  [注意] セクション${sections.length}個に対しreadable区切りなし。全体を最初のセクションに割当。`);
+        sections[0].readable = readableParts[0];
+        console.log(`  ${sections[0].title}: ${readableParts[0].length}文字`);
+        for (let i = 1; i < sections.length; i++) {
+          if (!sections[i].readable) sections[i].readable = sections[i].original;
+          console.log(`  ${sections[i].title}: original使用 (${sections[i].original.length}文字)`);
+        }
+      }
+    } else {
+      for (let i = 0; i < sections.length; i++) {
+        if (i < readableParts.length) {
+          sections[i].readable = readableParts[i];
+          console.log(`  ${sections[i].title}: ${readableParts[i].length}文字`);
+        } else {
+          sections[i].readable = sections[i].original;
+          console.log(`  ${sections[i].title}: readableなし → original使用 (${sections[i].original.length}文字)`);
+        }
+      }
+      if (readableParts.length > sections.length) {
+        console.log(`  [注意] readableの区切り数(${readableParts.length})がセクション数(${sections.length})より多いです。余りは無視されます。`);
+      }
+    }
+    console.log("  手動readableの適用完了");
+  } else {
+    // APIで自動生成
+    await generateReadableVersions(sections, metadata.title, metadata);
+  }
+  await sleep(RATE_LIMIT_MS);
+
+  // Step 5: パンチライン抽出（readableテキストから引用するため、readable適用後に実行）
   const punchlines = await extractPunchlines(sections, workId, metadata);
   await sleep(RATE_LIMIT_MS);
 
-  // Step 5: 解説・フック生成
+  // Step 6: 解説・フック生成
   await generateExplanationsAndHooks(punchlines, metadata);
-  await sleep(RATE_LIMIT_MS);
-
-  // Step 6: 読みやすい版生成
-  await generateReadableVersions(sections, metadata.title, metadata);
   await sleep(RATE_LIMIT_MS);
 
   // Step 7: サマリー生成
