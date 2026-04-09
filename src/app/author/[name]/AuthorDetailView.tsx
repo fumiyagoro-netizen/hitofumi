@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import type { WorkMeta, AuthorInfo, Genre } from "@/types/content";
 import BackButton from "@/components/BackButton";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import PunchlineCard from "@/components/PunchlineCard";
@@ -44,8 +45,11 @@ export default function AuthorDetailView({ name, info, works }: Props) {
       {/* Header */}
       <div
         className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
+        style={{ padding: "8px 20px 12px" }}
       >
+        <div style={{ marginBottom: 6 }}>
+          <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "作者一覧", href: "/authors" }, { label: name }]} />
+        </div>
         <div className="flex items-center justify-between">
           <BackButton href="/authors" />
           <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
@@ -101,7 +105,7 @@ export default function AuthorDetailView({ name, info, works }: Props) {
         )}
 
         {/* Stacked book covers as visual element */}
-        <div className="flex" style={{ gap: 8, marginBottom: 32 }}>
+        <div className="flex" style={{ gap: 8, marginBottom: 16 }}>
           {works.slice(0, 5).map((w) => (
             <Link key={w.work_id} href={`/work/${w.work_id}`} className="no-underline">
               <BookCover
@@ -112,6 +116,25 @@ export default function AuthorDetailView({ name, info, works }: Props) {
             </Link>
           ))}
         </div>
+
+        {/* Link to meigen page */}
+        <Link
+          href={`/author/${encodeURIComponent(name)}/meigen`}
+          className="flex items-center justify-between font-gothic no-underline rounded-xl transition-all duration-200"
+          style={{
+            padding: "12px 16px",
+            marginBottom: 32,
+            background: "rgba(162,155,254,0.06)",
+            border: "1px solid rgba(162,155,254,0.15)",
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--color-accent)" }}>
+            {name}の名言・名文集を見る
+          </span>
+          <span style={{ fontSize: 12, color: "var(--color-muted)" }}>
+            {allPunchlines.length}選 &rarr;
+          </span>
+        </Link>
       </div>
 
       {/* Divider */}

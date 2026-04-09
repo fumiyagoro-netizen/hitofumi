@@ -16,12 +16,13 @@ import { getWorkProgress as getWorkProgressDirect, saveReadingProgress as savePr
 
 interface Props {
   work: Work;
+  allWorks: WorkMeta[];
   otherWorks: WorkMeta[];
   sameAuthorWorks: WorkMeta[];
   sameGenreWorks: WorkMeta[];
 }
 
-export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
+export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
 
   // ── Client-only mount: read localStorage AFTER hydration ──
@@ -698,6 +699,7 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
           readable={readable}
           fontSize={fontSize}
           work={work}
+          allWorks={allWorks}
           otherWorks={otherWorks}
           sameAuthorWorks={sameAuthorWorks}
           sameGenreWorks={sameGenreWorks}
@@ -1004,34 +1006,12 @@ export default function ReadingView({ work, otherWorks, sameAuthorWorks, sameGen
             if (sectionIndex == null) return;
 
             if (direction === "vertical") {
-              // Jump to punchline section in vertical reader
-              // Use the same pattern as bookmark jumping — find the section element
-              requestAnimationFrame(() => {
-                const el = document.querySelector(`[data-section-index="${sectionIndex}"]`) as HTMLElement | null;
-                if (!el) return;
-                const inner = document.querySelector("[style*='writing-mode']") as HTMLElement | null;
-                if (!inner) return;
-
-                const saved = inner.style.transform;
-                const savedT = inner.style.transition;
-                inner.style.transition = "none";
-                inner.style.transform = "translateX(0)";
-                void inner.offsetHeight;
-
-                const innerRect = inner.getBoundingClientRect();
-                const elRect = el.getBoundingClientRect();
-                const dist = innerRect.right - elRect.right;
-                const outer = inner.parentElement;
-                const pageWidth = outer?.clientWidth || 1;
-                const textPages = Math.max(1, Math.ceil(inner.offsetWidth / pageWidth));
-                const targetPage = Math.max(0, Math.min(Math.floor(dist / pageWidth), textPages - 1));
-
-                inner.style.transform = saved;
-                inner.style.transition = savedT;
-
-                // Dispatch a custom event that VerticalReader listens for
-                window.dispatchEvent(new CustomEvent("hitofumi-jump-page", { detail: { page: targetPage } }));
-              });
+              // Jump to the section in vertical reader (section-virtualized)
+              // Pass punchline text for accurate position estimation within the section
+              const punchline = work.punchlines.find(p => p.id === punchlineId);
+              window.dispatchEvent(new CustomEvent("hitofumi-jump-page", {
+                detail: { sectionIndex, punchlineText: punchline?.text }
+              }));
             } else {
               // Horizontal: scroll to the section
               requestAnimationFrame(() => {

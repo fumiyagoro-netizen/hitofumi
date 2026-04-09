@@ -1,5 +1,5 @@
 /** 作品ジャンル */
-export type Genre = "小説" | "童話" | "エッセイ" | "評論・思想" | "詩" | "戯曲";
+export type Genre = "小説" | "童話" | "エッセイ" | "評論・思想" | "詩・短歌・俳句" | "戯曲";
 
 /** パンチライン: 心が動く一文 */
 export interface Punchline {
@@ -51,6 +51,12 @@ export interface Work extends WorkMeta {
 export interface Shelf {
   title: string;
   punchline_ids: string[];
+}
+
+/** パンチラインの属性から自動生成される棚定義 */
+export interface AutoShelf {
+  title: string;
+  punchlines: (Punchline & { work: WorkMeta })[];
 }
 
 /** 作家情報 */

@@ -57,7 +57,7 @@ export const metadata: Metadata = {
     template: "%s | ひとふみ",
   },
   description:
-    "名作文学の心に刺さる一文（ひとふみ）から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介など80以上の名作を、あらすじ・名言・全文つきで無料で読める。",
+    "名作文学の名言・格言・名文から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介など150以上の名作を、名言集・あらすじ・全文つきで無料で読める。",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -102,6 +102,39 @@ export default function RootLayout({
   return (
     <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${klee.variable} ${zenMaru.variable} ${mplusRounded.variable} ${murecho.variable}`}>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+// Force clear old Service Worker caches on version mismatch
+(function() {
+  var SW_VERSION = 'v9';
+  var KEY = 'hitofumi-sw-version';
+  try {
+    var stored = localStorage.getItem(KEY);
+    if (stored !== SW_VERSION && 'serviceWorker' in navigator) {
+      localStorage.setItem(KEY, SW_VERSION);
+      // Unregister all SWs and clear all caches
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        var hadSW = regs.length > 0;
+        regs.forEach(function(r) { r.unregister(); });
+        if ('caches' in window) {
+          caches.keys().then(function(names) {
+            names.forEach(function(n) { caches.delete(n); });
+            // Only reload if there was an old SW (not first visit)
+            if (hadSW) {
+              window.location.reload();
+            }
+          });
+        } else if (hadSW) {
+          window.location.reload();
+        }
+      });
+    }
+  } catch(e) {}
+})();
+`,
+          }}
+        />
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-2TMYZ0X95P"
           strategy="afterInteractive"

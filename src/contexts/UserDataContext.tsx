@@ -6,6 +6,8 @@ import * as storage from "@/lib/storage";
 import type { HistoryEntry, ReadingProgress, Bookmark } from "@/lib/storage";
 
 interface UserData {
+  /** Whether localStorage data has been loaded (false during SSR/hydration) */
+  isLoaded: boolean;
   favorites: string[];
   history: HistoryEntry[];
   readWorks: string[];
@@ -29,6 +31,7 @@ interface UserData {
 }
 
 const UserDataContext = createContext<UserData>({
+  isLoaded: false,
   favorites: [],
   history: [],
   readWorks: [],
@@ -51,6 +54,7 @@ const UserDataContext = createContext<UserData>({
 });
 
 export function UserDataProvider({ children }: { children: ReactNode }) {
+  const [isLoaded, setIsLoaded] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [readWorks, setReadWorks] = useState<string[]>([]);
@@ -66,6 +70,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     setReadingProgress(storage.getReadingProgress());
     setBookmarks(storage.getBookmarks());
     setBookshelf(storage.getBookshelf());
+    setIsLoaded(true);
   }, []);
 
   const isFavorite = useCallback(
@@ -141,6 +146,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <UserDataContext value={{
+      isLoaded,
       favorites,
       history,
       readWorks,

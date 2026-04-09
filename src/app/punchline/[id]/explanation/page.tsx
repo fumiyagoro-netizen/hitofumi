@@ -54,6 +54,11 @@ export default async function ExplanationPage({ params }: Props) {
 
   const siblings = getSiblingPunchlines(id, data.work.work_id);
 
+  const allPunchlines = getAllPunchlines();
+  const relatedByEmotion = allPunchlines
+    .filter(p => p.emotion === data.emotion && p.id !== id && p.work.work_id !== data.work.work_id)
+    .slice(0, 6);
+
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -88,7 +93,7 @@ export default async function ExplanationPage({ params }: Props) {
     <>
       <JsonLd data={articleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      <ExplanationView punchline={data} work={data.work} siblings={siblings} />
+      <ExplanationView punchline={data} work={data.work} siblings={siblings} relatedByEmotion={relatedByEmotion} />
     </>
   );
 }

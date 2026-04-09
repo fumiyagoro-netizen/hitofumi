@@ -43,22 +43,62 @@
 ### 作品追加コマンド
 
 ```bash
-# 新規作品追加（全自動: readable + パンチライン + メタデータを一括生成）
+# 新規作品追加（全自動: readable + パンチライン + メタデータ + タグを一括生成）
 ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
   --url "https://www.aozora.gr.jp/cards/XXXXXX/cardXXX.html" \
   --id work_id \
   --genre classic  # 省略時は自動判定
 
-# 手動readableを使用（パンチライン・メタデータはAPI自動生成）
+# 手動readableを使用（パンチライン・メタデータ・タグはAPI自動生成）
 ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
   --url "https://www.aozora.gr.jp/cards/XXXXXX/cardXXX.html" \
   --id work_id \
   --readable ./my_readable.txt
+
+# 発表年・タグを手動指定（APIに頼らず確実に設定）
+ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
+  --original ./original.txt \
+  --id work_id \
+  --readable ./readable.txt \
+  --year 1937 \
+  --tags "恋愛,郷愁"
 ```
+
+#### CLIオプション一覧
+| オプション | 説明 |
+|---|---|
+| `--url <URL>` | 青空文庫カードページURL（`--original`と排他） |
+| `--original <パス>` | 手動提供の原文ファイル（青空文庫にない作品用） |
+| `--id <ID>` | 作品ID（必須） |
+| `--genre <ジャンル>` | ジャンル手動指定（省略時は自動判定） |
+| `--readable <パス>` | 手動readableファイル（省略時はAPIで自動生成） |
+| `--year <年>` | 発表年を手動指定（省略時: カードページ→API推定の順で取得） |
+| `--tags <タグ>` | タグをカンマ区切りで手動指定（省略時: APIで自動生成） |
+
+#### 発表年の取得優先順位
+1. `--year` CLI指定（最優先）
+2. 青空文庫カードページHTMLから自動抽出
+3. Claude APIによるテキストからの推定
 
 #### readableファイルの書式
 - プレーンテキスト（UTF-8）
+- 先頭2行にタイトル・著者を書くとメタデータ推定精度が向上:
+  ```
+  たけくらべ
+  樋口一葉
+
+  一
+
+  廻れば大門の見返り柳...
+
+  ---
+
+  二
+
+  信如は横町の質屋の...
+  ```
 - 複数セクションがある場合は `---` 行（前後に改行）で区切る
-- セクション数とreadableの区切り数が一致しない場合、余りは無視/不足分はoriginalを使用
+- Markdownヘッダー（`# タイトル\n...\n---`）が先頭にある場合は自動除去される
+- セクション区切りがない場合、APIが自然な章分割を自動判定
 
 追加後、`src/lib/data.ts` の imports と works 配列にエントリを追加すること。

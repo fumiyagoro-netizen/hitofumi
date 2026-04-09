@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const work = getWork(id);
   if (!work) return { title: "作品が見つかりません" };
 
-  const title = `『${work.title}』${work.author} — あらすじ・名言・全文`;
-  const description = `${work.one_line} ${work.author}の${work.genre}『${work.title}』のあらすじ、名言（ひとふみ）${work.punchlines.length}選、全文が読める。`;
+  const title = `『${work.title}』のあらすじと名言 — ${work.author}｜全文無料`;
+  const description = `${work.one_line} ${work.author}『${work.title}』のあらすじ・名言・格言${work.punchlines.length}選と全文が無料で読める。${work.summary.slice(0, 80)}`;
 
   return {
     title,
@@ -77,10 +77,51 @@ export default async function WorkPage({ params }: Props) {
     ],
   };
 
+  // FAQ structured data for あらすじ・名言
+  const topQuotes = work.punchlines.slice(0, 3).map((pl) =>
+    `「${pl.text.length > 25 ? pl.text.slice(0, 25) + "…" : pl.text}」`
+  );
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: [
+      {
+        "@type": "Question",
+        name: `『${work.title}』のあらすじは？`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: work.summary,
+        },
+      },
+      {
+        "@type": "Question",
+        name: `『${work.title}』の名言は？`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `${work.author}『${work.title}』の名言には${topQuotes.join("、")}などがあります。ひとふみでは厳選した名言・名文${work.punchlines.length}選を紹介しています。`,
+        },
+      },
+      ...(work.year > 0
+        ? [
+            {
+              "@type": "Question",
+              name: `『${work.title}』はいつ書かれた作品？`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: `『${work.title}』は${work.author}が${work.year}年に発表した${work.genre}です。`,
+              },
+            },
+          ]
+        : []),
+    ],
+  };
+
   return (
     <>
       <JsonLd data={bookJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
+      <JsonLd data={faqJsonLd} />
       <WorkSummaryView work={work} />
     </>
   );

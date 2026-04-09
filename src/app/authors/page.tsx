@@ -4,9 +4,9 @@ import AuthorsListView from "./AuthorsListView";
 import JsonLd from "@/components/JsonLd";
 
 export const metadata: Metadata = {
-  title: "作者一覧 — 太宰治・夏目漱石・芥川龍之介など40名以上",
+  title: "作者一覧・名言集 — 太宰治・夏目漱石・芥川龍之介など50名以上",
   description:
-    "太宰治・夏目漱石・芥川龍之介・宮沢賢治など40名以上の作家プロフィールと作品一覧。代表作・名言・全文が読める。五十音順・作品数順で探せる。",
+    "太宰治・夏目漱石・芥川龍之介・宮沢賢治など50名以上の作家の名言・格言・名文集とプロフィール。代表作の全文が読める。五十音順・作品数順で探せる。",
   alternates: {
     canonical: "/authors",
   },

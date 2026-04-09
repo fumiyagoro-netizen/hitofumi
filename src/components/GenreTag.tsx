@@ -5,7 +5,7 @@ const genreColor: Record<Genre, string> = {
   "童話":     "#FDCB6E",
   "エッセイ": "#55EFC4",
   "評論・思想": "#A29BFE",
-  "詩":       "#FD79A8",
+  "詩・短歌・俳句": "#FD79A8",
   "戯曲":     "#FF9F43",
 };
 

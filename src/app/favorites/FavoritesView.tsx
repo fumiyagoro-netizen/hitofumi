@@ -1,16 +1,23 @@
 "use client";
 
+import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getPunchline } from "@/lib/data";
+import type { Punchline, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import PunchlineCard from "@/components/PunchlineCard";
 
-export default function FavoritesView() {
+interface Props {
+  allPunchlines: (Punchline & { work: WorkMeta })[];
+}
+
+export default function FavoritesView({ allPunchlines }: Props) {
   const { favorites } = useUserData();
 
+  const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
+
   const items = favorites
-    .map((id) => getPunchline(id))
-    .filter(Boolean) as NonNullable<ReturnType<typeof getPunchline>>[];
+    .map((id) => plMap.get(id))
+    .filter(Boolean) as (Punchline & { work: WorkMeta })[];
 
   return (
     <div className="min-h-dvh">

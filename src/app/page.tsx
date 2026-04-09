@@ -62,6 +62,7 @@ export default function Home() {
       <HomeView
         shelves={shelves}
         works={works}
+        allPunchlines={allPunchlines}
         authors={authors}
         openings={openings}
         shortWorks={shortWorks}

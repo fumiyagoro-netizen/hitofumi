@@ -63,7 +63,7 @@ const GRADIENT_PALETTE = {
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  const parsed = { url: null, id: null, genre: null, readable: null };
+  const parsed = { url: null, id: null, genre: null, readable: null, original: null, year: null, tags: null };
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--url" && args[i + 1]) {
@@ -74,12 +74,20 @@ function parseArgs() {
       parsed.genre = args[++i];
     } else if (args[i] === "--readable" && args[i + 1]) {
       parsed.readable = args[++i];
+    } else if (args[i] === "--original" && args[i + 1]) {
+      parsed.original = args[++i];
+    } else if (args[i] === "--year" && args[i + 1]) {
+      parsed.year = parseInt(args[++i], 10);
+    } else if (args[i] === "--tags" && args[i + 1]) {
+      // カンマ区切りでタグを指定: --tags "青春,恋愛"
+      parsed.tags = args[++i].split(",").map((t) => t.trim()).filter(Boolean);
     }
   }
 
-  if (!parsed.url || !parsed.id) {
-    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id> [--genre <ジャンル>] [--readable <ファイルパス>]");
+  if ((!parsed.url && !parsed.original) || !parsed.id) {
+    console.error("使い方: ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs --url <青空文庫カードURL> --id <work_id> [--genre <ジャンル>] [--readable <ファイルパス>] [--original <原文ファイルパス>]");
     console.error("例:     node scripts/add-work.mjs --url \"https://www.aozora.gr.jp/cards/000035/card270.html\" --id fugaku");
+    console.error("        node scripts/add-work.mjs --original ./original.txt --id mywork --readable ./readable.txt");
     console.error("\nオプション:");
     console.error("  --genre <ジャンル>    ジャンルを手動指定（省略時: 自動判定）");
     console.error("    classic    古典の現代語訳（源氏物語等）");
@@ -91,12 +99,21 @@ function parseArgs() {
     console.error("    translation 翻訳文学");
     console.error("  --readable <パス>    手動作成のreadableテキストファイル（省略時: APIで自動生成）");
     console.error("                       セクション区切りは「---」行で分割");
+    console.error("  --year <年>          発表年を手動指定（省略時: 青空文庫カードページから取得 or API推定）");
+    console.error("  --tags <タグ>        タグをカンマ区切りで手動指定（省略時: APIで自動生成）");
+    console.error("                       例: --tags \"青春,恋愛,孤独\"");
     process.exit(1);
   }
 
   // --readable が指定された場合、ファイルの存在を確認
   if (parsed.readable && !existsSync(parsed.readable)) {
     console.error(`[エラー] readableファイルが見つかりません: ${parsed.readable}`);
+    process.exit(1);
+  }
+
+  // --original が指定された場合、ファイルの存在を確認
+  if (parsed.original && !existsSync(parsed.original)) {
+    console.error(`[エラー] 原文ファイルが見つかりません: ${parsed.original}`);
     process.exit(1);
   }
 
@@ -186,6 +203,29 @@ function htmlToText(html) {
   return text;
 }
 
+/** 空白を無視してテキスト内の位置を検索 */
+function findTextPosition(text, searchChars, startFrom = 0) {
+  if (!searchChars || searchChars.length === 0) return -1;
+  const normalized = text.replace(/\s+/g, "");
+  // 複数の検索長で試行（長い方がより正確）
+  for (let len = Math.min(searchChars.length, 20); len >= 6; len -= 2) {
+    const search = searchChars.slice(0, len);
+    const startNorm = startFrom > 0 ? text.slice(0, startFrom).replace(/\s+/g, "").length : 0;
+    const foundInNorm = normalized.indexOf(search, startNorm);
+    if (foundInNorm >= 0) {
+      // 正規化位置から元テキスト位置を復元
+      let charCount = 0;
+      for (let j = 0; j < text.length; j++) {
+        if (!/\s/.test(text[j])) {
+          if (charCount === foundInNorm) return j;
+          charCount++;
+        }
+      }
+    }
+  }
+  return -1;
+}
+
 /** テキストを段落単位でチャンク分割（長文対応） */
 function splitIntoChunks(text, maxChars) {
   const chunks = [];
@@ -254,6 +294,34 @@ async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {
 // ---------------------------------------------------------------------------
 // Step 1: 青空文庫からテキストを取得
 // ---------------------------------------------------------------------------
+
+/** 青空文庫カードページHTMLから発表年を抽出 */
+function extractYearFromCardPage(cardPageHtml) {
+  // パターン1: 「初出」行から年を抽出
+  // 例: 「初出：「中央公論」1937（昭和12）年」
+  const shoshutsuMatch = cardPageHtml.match(/初出[：:].*?(\d{4})[（(](?:明治|大正|昭和|平成|令和)\d+[）)]\s*年/);
+  if (shoshutsuMatch) return parseInt(shoshutsuMatch[1], 10);
+
+  // パターン2: 「初版発行日」「刊行」等から年を抽出
+  const kankoMatch = cardPageHtml.match(/(?:初版|刊行|発行|発表)[：:].*?(\d{4})[（(年]/);
+  if (kankoMatch) return parseInt(kankoMatch[1], 10);
+
+  // パターン3: テーブル内の年情報を探す
+  // 青空文庫のカードページには「底本：」のところに年が書いてあることが多い
+  // 「1937（昭和12）年」形式
+  const yearPatterns = cardPageHtml.match(/(\d{4})[（(](?:明治|大正|昭和|平成|令和)\d+[）)]\s*年/g);
+  if (yearPatterns && yearPatterns.length > 0) {
+    // 複数ある場合、最も古い年（＝発表年の可能性が高い）を選ぶ
+    const years = yearPatterns.map((m) => parseInt(m.match(/(\d{4})/)[1], 10)).filter((y) => y >= 1600 && y <= 2100);
+    if (years.length > 0) return Math.min(...years);
+  }
+
+  // パターン4: 「XXXX年」形式（元号なし）
+  const simpleYearMatch = cardPageHtml.match(/(?:初出|発表|執筆|刊行)[：:].*?(\d{4})\s*年/);
+  if (simpleYearMatch) return parseInt(simpleYearMatch[1], 10);
+
+  return 0;
+}
 
 async function fetchAozoraText(cardUrl) {
   console.log("\n[Step 1] 青空文庫からテキストを取得中...");
@@ -335,8 +403,14 @@ async function fetchAozoraText(cardUrl) {
   // 冒頭の作品情報行（タイトル、著者名）を除去する可能性はあるが、
   // Claude にメタデータ抽出させるので残す
 
+  // カードページから発表年を抽出
+  const cardYear = extractYearFromCardPage(cardPageHtml);
+  if (cardYear) {
+    console.log(`  カードページから発表年を検出: ${cardYear}年`);
+  }
+
   console.log(`  取得文字数: ${plainText.length} 文字`);
-  return plainText;
+  return { text: plainText, cardYear };
 }
 
 // ---------------------------------------------------------------------------
@@ -580,10 +654,14 @@ async function extractPunchlines(sections, workId, metadata) {
 - 教科書的に有名すぎる一文ばかり（1個までは可）
 - 和歌と散文が混在した文（和歌なら和歌だけ）
 
+### 絶対に守るべきルール
+- **この作品のreadableテキスト以外から引用しないこと**（他の有名作品の一文を混ぜない）
+- 「吾輩は猫である」「メロスは激怒した」「恥の多い生涯を送って来ました」等、他作品のフレーズは絶対に使わない
+- readableテキスト内に**実在する文の正確な引用**であること（一字一句正確に）
+
 ### フォーマットルール
 - **文字数: 20〜60字**（厳守。理想は30〜50字）
 - **完結した一文**であること
-- readableテキスト内に**実在する文の正確な引用**であること（一字一句正確に）
 
 ### 多様性
 - emotion（感情）を散らす
@@ -670,6 +748,11 @@ async function extractPunchlinesStandard(sections, metadata, systemPrompt, targe
 「何これ、気になる」と思わせる一文を選んでください。
 文学的な価値ではなく、**初見のインパクト**で選んでください。
 
+### 重要な注意
+- **以下のreadableテキスト内に実在する文のみを正確に引用すること**
+- この作品以外の有名な一文（「吾輩は猫である」「メロスは激怒した」等）は絶対に含めないこと
+- テキスト内にない文章を創作しないこと
+
 JSONのみを返してください:
 {
   "punchlines": [
@@ -728,6 +811,10 @@ async function extractPunchlinesLongWork(sections, metadata, systemPrompt, targe
 ### この作品について
 - ジャンル: ${metadata.genre || '小説'}
 - あらすじ: ${metadata.one_line || metadata.summary || ''}
+
+### 重要な注意
+- **以下のテキスト内に実在する文のみを引用すること**
+- この作品以外の有名な一文（「吾輩は猫である」「メロスは激怒した」等）は絶対に含めないこと
 
 JSONのみを返してください:
 {
@@ -876,54 +963,80 @@ function getReadableSystemPrompt(metadata) {
 
 ### あなたの役割
 原文を、現代の若い読者がスマホで自然に読めるテキストに書き換えることです。
-ただし、あなたが作るのは「解説」でも「要約」でもありません。
-**作品そのもの**です。読者はこのテキストで作品を「読む」のです。
+readableは「解説」でも「要約」でもなく**「作品そのもの」**です。
+現代の読者が知識教養がなくても空気を感じられる日本語にする。
+原文の語り口や勢いは保持し、意味を変えない。
 
-### ターゲット読者
-- 10〜30代、普段は本を読まない
-- スマホで読む（長い段落は読み飛ばされやすい）
-- 古語・文語体に馴染みがない
-- ただし知性はある。子ども扱いはしない
+### 3つの原則（最重要）
+**1. 現代語に置き換えられるなら置き換える。ルビは最終手段。**
+**2. 作家の文学的意図がある当て字はルビ付きで保持する。**
+**3. 旧仮名が1つでも残っていたら失敗。**
 
-### 絶対に守ること
+### 変換の優先順位（上から順に判断）
 
-1. **物語・論旨を一切変えない**
-   - 登場人物、場面展開、感情の流れ、結末は原文通り
-   - 人物名・地名は変えない
-   - 原文にない情報を追加しない
-   - 原文にあるエピソードを省略しない
-
-2. **文学としての美しさを可能な限り残す**
-   - 印象的な比喩・表現はそのまま活かす
-   - リズムのある文はリズムを壊さない
-   - 会話文はそのまま残す（「」の中は原則変えない）
-   - 作者固有の文体の特徴を尊重する
-
-3. **読みやすさの基準**
-   - 辞書なしで意味が取れること
-   - 一文が長すぎる場合は自然に分割する（目安60字以内）
-   - 段落構成は原文に準拠する
-   - **中学3年生までに習わない漢字・熟語にはルビを振る**（形式: 漢字（ふりがな）。例: 邂逅（かいこう）、慟哭（どうこく）、諦観（ていかん）、憂鬱（ゆううつ）、齟齬（そご）。中学3年生までに習う常用漢字にはルビ不要）
-
-### 変えてよいもの
-- 文語体 → 口語体（「〜なり」→「〜だ」「〜ぬ」→「〜ない」）
-- 旧仮名遣い → 現代仮名遣い（ゐ→い、ゑ→え）
+#### 1. 置き換え（最優先）
+意味と空気が変わらないなら、ルビではなく置き換える。
+- 旧仮名遣い → 現代仮名遣い（ゐ→い、ゑ→え、けふ→きょう、さう→そう）
 - 旧字体 → 新字体（處→処、國→国）
-- 難読語の言い換え（意味が同じ現代語に）
-- 冗長な敬語表現の簡略化
+- 難読同義漢字 → 現代の同義漢字（渠→彼、寐→寝、了う→しまう）
+- 慣習的当て字 → 現代の一般語（室→部屋、暴風→嵐、洋燈→ランプ）
+- 文語的接続詞 → 口語（併し→しかし、寧ろ→むしろ、即ち→すなわち）
+- 居る → いる（散文中）
+- 青空文庫注記・繰り返し記号 → 除去・展開
 
-### 変えてはいけないもの
+#### 2. 文学的当て字の保持
+作家が意図的に別の漢字を当てた表現はルビ付きで保持する。
+「読者がルビを見て作家の意図に気づけるか」が判断基準。
+- 保持する例: 日光（ひかり）、色彩（いろ）、果実（み）
+- 置換する例: 渠→彼、暴風→嵐（文学的意図なし）
+
+#### 3. ルビ付与（置き換えでは対応できない難読語のみ）
+- 中学3年生までに習わない漢字・熟語に振る
+- 形式: 漢字（ふりがな）。例: 邂逅（かいこう）、慟哭（どうこく）
+- **初出のみルビ。2回目以降は外す**
+- 読みの正確さに注意（蒼白い→あおじろい。そうはくいは誤り）
+
+#### 4. 保持（変えないもの）
+- 固有名詞、時代用語
+- 詩のリズム・改行
+- 作者の語り口、会話文の口調、方言
+- 詩中の文語的表現はリズムの一部として保持（散文中の文語は口語化する）
 - 物語の筋書き・展開・結末
 - 登場人物の感情・動機・関係性
 - 作者特有の比喩・レトリック
-- 会話文の内容（語尾の微調整は可）
-- 和歌・詩の原文（ふりがなの追加は可）
-- 文章量（原文の80%〜120%の範囲で）`;
+- 文章量（原文の80%〜120%の範囲で）
+
+### 構成の変更
+読者が作品に出会える構成にすることも「読みやすくする」の範囲内とする。
+- 序文が長く本文への到達を妨げる場合、「後記」として後ろに移動してよい
+- 構成変更時は原文版も同じ構成にする
+
+### 章立て・レイアウト
+- セクション間を「---」で区切り、章タイトルは「## 章名」
+- 短歌: 上の句/下の句の二行分かち、下の句は全角スペース2つ字下げ、歌間は空行2行
+- 章の切り替わりは◆マーク
+
+### 品質チェック（生成後に必ず確認）
+
+#### 旧仮名残存チェック（最重要。1件でも残っていたら修正）
+以下が残っていないか確認し、あれば必ず現代仮名に変換すること:
+ゐ、ゑ、ぢ（「ぢ」は「じ」に）、〜つた/〜つて、〜ふ（動詞語尾）、
+〜ひ（形容詞・動詞活用）、〜へ（動詞活用）、は→わ未変換、
+寐、けふ、さう/かう、拗音大文字（ヂ→ジ等）
+
+#### その他チェック
+- 文字数がoriginalの80%未満なら欠落の疑い
+- 置き換え可能な語にルビで済ませていないか
+- 文学的当て字を無断で置換していないか
+- 中学3年生までに習わない漢字にルビがないものがないか
+- 置換の連鎖バグがないか（「もっともっとも」等）
+- ルビの読みが文脈に対して正確か`;
 
   // --- ジャンル固有の追加プロンプト ---
   const GENRE_ADDITIONS = {
     classic: `
-### ジャンル固有ルール: 古典の近代語訳
+### ジャンル固有ルール: 古典（源氏物語等）
+- 重点: 宮廷用語注釈、敬語簡略化、和歌保持
 - 宮廷用語・古典特有の役職名には初出時に（）で説明を付ける
   例: 女御（にょご＝天皇の妃の一つ）
 - 敬語の多層構造を整理する（尊敬→丁寧程度に簡略化）
@@ -931,45 +1044,54 @@ function getReadableSystemPrompt(metadata) {
 - 「〜のである」「〜であった」は残してよい（格調を保つため）`,
 
     meiji: `
-### ジャンル固有ルール: 明治・大正の文学
+### ジャンル固有ルール: 明治・大正（〜1926年）
+- 重点: 旧仮名・旧字体変換、文語→口語
+- 旧仮名遣い・旧字体の網羅的な現代化が最重要
 - 文語混じりの口語体を自然な現代口語に
-- 旧仮名遣いを現代仮名遣いに
 - 当時の風俗・制度が分かりにくい箇所は（）で最小限の補足
 - 漱石の皮肉、芥川の簡潔さ、太宰の自意識など作家の「声」を残す`,
 
     poetry: `
-### ジャンル固有ルール: 詩
+### ジャンル固有ルール: 詩・韻文
+- 重点: リズム・改行の最大限保持
 - 詩の改行・行分けは原文通りに保つ
+- 詩中の文語的表現はリズムの一部として保持する
 - 難読語にふりがなを付ける程度にとどめる
 - 詩の言葉を「散文的に言い換え」ない
-- オノマトペ・造語はそのまま残す`,
+- オノマトペ・造語はそのまま残す
+- 短歌: 上の句/下の句の二行分かち、下の句は全角スペース2つ字下げ`,
 
     essay: `
 ### ジャンル固有ルール: 随筆・評論
+- 重点: 論理構造保持、専門用語注釈
 - 論旨の構造を崩さない
 - 専門用語は初出時に（）で説明
 - 引用部分は原文ママで残す`,
 
     children: `
 ### ジャンル固有ルール: 児童文学
+- 重点: 温かみ・語り口の保持
 - 元々読みやすい文体であることが多い。変更は最小限に
 - 方言・独特の言い回しは作品の味なので残す
 - ルビ（ふりがな）で対応できる場合は言い換えない`,
 
     philosophy: `
 ### ジャンル固有ルール: 哲学・思想
+- 重点: 概念の正確さ最優先
 - 論理構造を絶対に崩さない
 - 概念語は安易に言い換えず、（）で補足
 - 原文の論証の流れを追えるようにする`,
 
     translation: `
 ### ジャンル固有ルール: 翻訳文学
+- 重点: 翻訳体の自然化
 - 翻訳調の硬さを自然な日本語に
 - ただし原文（外国語）のニュアンスを損なわない
 - 文化的背景の補足は最小限に`,
 
     modern: `
-### ジャンル固有ルール: 現代文学
+### ジャンル固有ルール: 昭和以降の文学（デフォルト）
+- 重点: 難読漢字の置換・ルビ
 - すでに読みやすい文体であることが多い。変更は最小限に
 - 作家の文体を尊重し、不必要な簡略化をしない`,
   };
@@ -1066,26 +1188,49 @@ async function generateSummary(sections, metadata) {
     `[${s.title}] ${s.original.slice(0, 200)}`
   ).join("\n\n");
 
+  // 作品の文字数に応じてあらすじの文字数制限を決定
+  const charCount = sections.reduce((acc, s) => acc + (s.original || "").length, 0);
+  let summaryMin, summaryMax;
+  if (charCount <= 2500) { summaryMin = 0; summaryMax = 100; }
+  else if (charCount <= 5000) { summaryMin = 100; summaryMax = 200; }
+  else if (charCount <= 10000) { summaryMin = 200; summaryMax = 300; }
+  else if (charCount <= 20000) { summaryMin = 300; summaryMax = 400; }
+  else { summaryMin = 400; summaryMax = 500; }
+
   const result = await callClaudeJSON(
-    "あなたは日本文学を若者に紹介するコピーライターです。",
-    `以下は「${metadata.title}」（${metadata.author}）の各セクションの概要です。
+    "あなたは日本文学の解説者です。",
+    `以下は「${metadata.title}」（${metadata.author}、${metadata.genre || ""}${metadata.year > 0 ? `、${metadata.year}年` : ""}）の各セクションの概要です。作品全体の文字数は約${charCount}文字です。
 
 ${sectionOverview}
 
 この作品について以下を生成してください。JSONのみを返してください:
 {
   "one_line": "短いキャッチコピー（15文字以内、若者向け）",
-  "summary": "あらすじと魅力（3〜4文、若者向けカジュアル語、ネタバレ控えめ）"
+  "summary": "あらすじ（${summaryMin}〜${summaryMax}文字厳守）。物語の導入・展開・結末を含めた筋書きを簡潔にまとめる。随筆・詩・評論など物語性が薄い作品は内容の要点と特徴をまとめる。ネタバレ可。読者が読みたいと思える文章にする。作品名・著者名は含めない。短い作品のあらすじでは内容の全てを説明しすぎないこと。${summaryMin}文字以上${summaryMax}文字以下を厳守。"
 }`,
     2048
   );
 
   console.log(`  one_line: ${result.one_line}`);
-  console.log(`  summary: ${result.summary.slice(0, 60)}...`);
+  console.log(`  summary: ${result.summary.length}字 (目標: ${summaryMin}-${summaryMax}字)`);
+
+  // Trim if over max — cut at last sentence boundary
+  let finalSummary = result.summary;
+  if (finalSummary.length > summaryMax) {
+    const cut = finalSummary.slice(0, summaryMax);
+    const endings = ["。", "）", "」", "…", "――"];
+    let lastPos = -1;
+    for (const e of endings) {
+      const idx = cut.lastIndexOf(e);
+      if (idx + e.length > lastPos) lastPos = idx + e.length;
+    }
+    finalSummary = lastPos >= summaryMax * 0.6 ? finalSummary.slice(0, lastPos) : cut;
+    console.log(`  [トリミング] ${result.summary.length}字 → ${finalSummary.length}字`);
+  }
 
   return {
     one_line: result.one_line,
-    summary: result.summary,
+    summary: finalSummary,
   };
 }
 
@@ -1117,11 +1262,172 @@ function assignWorkGradient(punchlines) {
 }
 
 // ---------------------------------------------------------------------------
+// Step 8.5: ジャンル自動判定（表示用）
+// ---------------------------------------------------------------------------
+
+async function detectDisplayGenre(sections, metadata) {
+  console.log("\n[Step 8.5a] 表示用ジャンルを判定中...");
+
+  const snippet = sections.map((s) => (s.readable || s.original || "").slice(0, 200)).join("\n").slice(0, 1500);
+
+  const result = await callClaudeJSON(
+    "あなたは日本文学の分類の専門家です。",
+    `以下の作品の表示用ジャンルを1つ選んでください。
+
+### 作品情報
+- タイトル: ${metadata.title}
+- 著者: ${metadata.author}
+- 発表年: ${metadata.year}年
+
+### テキスト抜粋
+${snippet}
+
+### 選択肢（必ずこの中から1つだけ選ぶこと。括弧内の説明は返さず、ラベル部分のみ返すこと）
+- 小説
+- 童話
+- エッセイ
+- 評論・思想
+- 詩・短歌・俳句
+- 戯曲
+
+JSONのみを返してください（genreの値は上記6つのいずれかのみ。説明や括弧は付けないこと）:
+{
+  "genre": "小説"
+}`,
+    1024
+  );
+
+  const VALID_GENRES = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
+  let genre = result.genre || "小説";
+  // APIが括弧付き説明を返した場合にラベル部分のみ抽出
+  if (!VALID_GENRES.includes(genre)) {
+    const matched = VALID_GENRES.find((g) => genre.startsWith(g));
+    genre = matched || "小説";
+  }
+  console.log(`  ジャンル: ${genre}`);
+  return genre;
+}
+
+// ---------------------------------------------------------------------------
+// Step 8.5b: タグ自動生成
+// ---------------------------------------------------------------------------
+
+async function generateTags(sections, metadata, punchlines) {
+  console.log("\n[Step 8.5] タグを自動生成中...");
+
+  // 各セクションの冒頭で作品概要を伝える
+  const sectionOverview = sections.map((s) =>
+    `[${s.title}] ${(s.readable || s.original || "").slice(0, 150)}`
+  ).join("\n\n");
+
+  const punchlineTexts = punchlines.map((pl) => `「${pl.text}」(${pl.emotion})`).join("\n");
+
+  const result = await callClaudeJSON(
+    "あなたは日本文学の分類タグを付ける専門家です。",
+    `以下の作品に対して、読者が作品を探すときに使いそうなテーマタグを1〜3個選んでください。
+
+### 作品情報
+- タイトル: ${metadata.title}
+- 著者: ${metadata.author}
+- 発表年: ${metadata.year}年
+
+### セクション概要
+${sectionOverview}
+
+### パンチライン（感情タグ付き）
+${punchlineTexts}
+
+### 使用可能なタグ一覧（この中から選ぶこと）
+青春, 恋愛, 孤独, 抒情詩, 反骨精神, 皮肉, 怪奇・幻想, 悲哀, 郷愁, 哲学, ユーモア, 家族, 自然, 社会批評, 戦争, 死, 友情, 成長, 狂気, 信仰
+
+### 注意
+- 必ず上記一覧の中から選ぶこと（新しいタグを作らない）
+- 1〜3個が適切。多すぎると意味がなくなる
+- 作品の核心テーマに合うものだけを選ぶ
+
+JSONのみを返してください:
+{
+  "tags": ["タグ1", "タグ2"]
+}`,
+    1024
+  );
+
+  const tags = result.tags || [];
+  console.log(`  タグ: ${tags.join(", ")}`);
+  return tags;
+}
+
+// ---------------------------------------------------------------------------
+// Step 8.7: 著者情報の自動生成・追加
+// ---------------------------------------------------------------------------
+
+const AUTHORS_PATH = join(__dirname, "../src/data/authors.json");
+
+async function ensureAuthorInfo(metadata) {
+  console.log("\n[Step 8.7] 著者情報を確認中...");
+
+  const authors = JSON.parse(readFileSync(AUTHORS_PATH, "utf-8"));
+
+  if (authors[metadata.author]) {
+    console.log(`  ${metadata.author}: 登録済み`);
+    return;
+  }
+
+  console.log(`  ${metadata.author}: 未登録 → APIで著者情報を生成...`);
+
+  const result = await callClaudeJSON(
+    "あなたは日本文学・世界文学の専門家です。著者のプロフィール情報を正確に生成してください。",
+    `以下の著者の情報を生成してください。
+
+### 著者
+${metadata.author}（代表作: 「${metadata.title}」, ${metadata.year}年）
+
+### 出力形式（JSONのみ返してください）
+{
+  "name_kana": "ふりがな（ひらがな）",
+  "birth_year": 生年（数値、不明なら0）,
+  "death_year": 没年（数値、存命or不明なら0）,
+  "description": "紹介文（3〜4文、150字程度。経歴・代表作・文学史上の位置づけを簡潔に。敬体不要）"
+}
+
+注意:
+- name_kanaは読みをひらがなのみで記述
+- descriptionは百科事典的な客観的記述で`,
+    2048
+  );
+
+  authors[metadata.author] = {
+    name_kana: result.name_kana || "",
+    birth_year: result.birth_year || 0,
+    death_year: result.death_year || 0,
+    description: result.description || "",
+  };
+
+  writeFileSync(AUTHORS_PATH, JSON.stringify(authors, null, 2) + "\n", "utf-8");
+  console.log(`  ${metadata.author}: authors.jsonに追加完了`);
+  console.log(`    読み: ${result.name_kana}, ${result.birth_year}〜${result.death_year}`);
+}
+
+// ---------------------------------------------------------------------------
 // Step 9: JSON 書き出し
 // ---------------------------------------------------------------------------
 
-function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient) {
+function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient, tags, displayGenre) {
   console.log("\n[Step 9] JSON を書き出し中...");
+
+  // 最初のセクションのreadable/original先頭に作品名・作者名を挿入
+  if (sections.length > 0 && metadata.title && metadata.author) {
+    const header = `${metadata.title}\n${metadata.author}\n\n`;
+    const firstSection = sections[0];
+    // readableに既に作品名が含まれていなければ挿入
+    if (firstSection.readable && !firstSection.readable.startsWith(metadata.title)) {
+      firstSection.readable = header + firstSection.readable;
+    }
+    if (firstSection.original && !firstSection.original.startsWith(metadata.title)) {
+      firstSection.original = header + firstSection.original;
+    }
+    console.log(`  作品名・作者名を第1セクション先頭に挿入`);
+  }
 
   // パンチラインの最終整形（section_id を除去）
   const finalPunchlines = punchlines.map((pl) => ({
@@ -1142,6 +1448,8 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
     title: metadata.title,
     author: metadata.author,
     year: metadata.year,
+    genre: displayGenre || "小説",
+    tags: tags || [],
     reading_time_min: metadata.reading_time_min,
     char_count: metadata.char_count,
     one_line: summary.one_line,
@@ -1163,15 +1471,18 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const { url, id: workId, genre, readable: readablePath } = parseArgs();
+  const { url, id: workId, genre, readable: readablePath, original: originalPath, year: cliYear, tags: cliTags } = parseArgs();
 
   console.log("=".repeat(60));
   console.log(" ひとふみ - 作品追加パイプライン");
   console.log("=".repeat(60));
-  console.log(`  URL:     ${url}`);
+  if (url) console.log(`  URL:     ${url}`);
+  if (originalPath) console.log(`  Original: ${originalPath} (手動提供)`);
   console.log(`  Work ID: ${workId}`);
   if (genre) console.log(`  Genre:   ${genre}`);
   if (readablePath) console.log(`  Readable: ${readablePath} (手動提供)`);
+  if (cliYear) console.log(`  Year:    ${cliYear} (手動指定)`);
+  if (cliTags) console.log(`  Tags:    ${cliTags.join(", ")} (手動指定)`);
   console.log("=".repeat(60));
 
   // 既存チェック
@@ -1181,61 +1492,180 @@ async function main() {
   }
 
   // Step 1: テキスト取得
-  const fullText = await fetchAozoraText(url);
-
-  // 原文テキストを保存
-  const originalPath = join(WORKS_DIR, `${workId}_original.txt`);
-  writeFileSync(originalPath, fullText, "utf-8");
-  console.log(`  原文保存: ${originalPath}`);
-
-  await sleep(RATE_LIMIT_MS);
-
-  // Step 2: メタデータ抽出
-  const metadata = await extractMetadata(fullText);
-  if (genre) metadata.genre = genre; // CLIで指定されたジャンルをmetadataに付与
-  await sleep(RATE_LIMIT_MS);
-
-  // Step 3: セクション分割
-  const sections = await splitIntoSections(fullText, metadata.title);
-  await sleep(RATE_LIMIT_MS);
-
-  // Step 4: 読みやすい版生成（パンチライン抽出より先に実行）
-  if (readablePath) {
-    // 手動提供のreadableを適用
-    console.log("\n[Step 4] 手動作成のreadableテキストを適用中...");
-    const readableText = readFileSync(readablePath, "utf-8");
-    // 「---」行でセクション区切り
-    const readableParts = readableText.split(/\n---\n/).map((s) => s.trim()).filter(Boolean);
-
-    if (readableParts.length === 1) {
-      if (sections.length === 1) {
-        sections[0].readable = readableParts[0];
-        console.log(`  ${sections[0].title}: ${readableParts[0].length}文字`);
-      } else {
-        console.log(`  [注意] セクション${sections.length}個に対しreadable区切りなし。全体を最初のセクションに割当。`);
-        sections[0].readable = readableParts[0];
-        console.log(`  ${sections[0].title}: ${readableParts[0].length}文字`);
-        for (let i = 1; i < sections.length; i++) {
-          if (!sections[i].readable) sections[i].readable = sections[i].original;
-          console.log(`  ${sections[i].title}: original使用 (${sections[i].original.length}文字)`);
-        }
-      }
-    } else {
-      for (let i = 0; i < sections.length; i++) {
-        if (i < readableParts.length) {
-          sections[i].readable = readableParts[i];
-          console.log(`  ${sections[i].title}: ${readableParts[i].length}文字`);
-        } else {
-          sections[i].readable = sections[i].original;
-          console.log(`  ${sections[i].title}: readableなし → original使用 (${sections[i].original.length}文字)`);
-        }
-      }
-      if (readableParts.length > sections.length) {
-        console.log(`  [注意] readableの区切り数(${readableParts.length})がセクション数(${sections.length})より多いです。余りは無視されます。`);
+  let fullText;
+  let cardYear = 0; // 青空文庫カードページから抽出した年
+  if (originalPath) {
+    // 手動提供の原文ファイルを使用
+    console.log("\n[Step 1] 原文テキストを読み込み中...");
+    fullText = readFileSync(originalPath, "utf-8");
+    console.log(`  手動原文: ${fullText.length} 文字`);
+    // --original使用時でもURLがあればカードページから年を取得
+    if (url) {
+      try {
+        const cardPageBuf = await fetchUrl(url);
+        const cardPageHtml = cardPageBuf.toString("utf-8");
+        cardYear = extractYearFromCardPage(cardPageHtml);
+        if (cardYear) console.log(`  カードページから発表年を検出: ${cardYear}年`);
+      } catch (e) {
+        console.log(`  [!] カードページの年取得失敗: ${e.message}`);
       }
     }
+  } else {
+    const result = await fetchAozoraText(url);
+    fullText = result.text;
+    cardYear = result.cardYear;
+  }
+
+  // 原文テキストを保存
+  const origSavePath = join(WORKS_DIR, `${workId}_original.txt`);
+  writeFileSync(origSavePath, fullText, "utf-8");
+  console.log(`  原文保存: ${origSavePath}`);
+
+  await sleep(RATE_LIMIT_MS);
+
+  let metadata, sections;
+
+  if (readablePath) {
+    // === 手動readable提供時: readableベースで全処理 ===
+    console.log("\n[Step 2] readableテキストを前処理中...");
+    let readableText = readFileSync(readablePath, "utf-8");
+
+    // Markdownヘッダー除去
+    const firstDash = readableText.indexOf("\n---\n");
+    if (firstDash >= 0 && firstDash < 200 && readableText.startsWith("#")) {
+      const afterDash = firstDash + "\n---\n".length;
+      console.log(`  [前処理] Markdownヘッダーを除去 (${firstDash}文字)`);
+      readableText = readableText.slice(afterDash).trim();
+    }
+
+    // readableのタイトル・著者を先頭行から抽出（あれば）
+    // 形式: タイトル\n著者\n\n本文...
+    let readableBody = readableText;
+    let hintTitle = null;
+    let hintAuthor = null;
+    const lines = readableText.split("\n");
+    // 先頭2行がタイトルと著者の場合を検出（短い行 + 空行 + 本文パターン）
+    if (lines.length > 3 && lines[0].length < 30 && lines[1].length < 20 && lines[2] === "") {
+      hintTitle = lines[0].trim();
+      hintAuthor = lines[1].trim();
+      console.log(`  readableヘッダーからタイトル推定: ${hintTitle} / ${hintAuthor}`);
+    }
+    // readableからhintが取れなかった場合、originalテキストの先頭行から取得
+    if (!hintTitle || !hintAuthor) {
+      const origLines = fullText.split("\n");
+      if (origLines.length > 3 && origLines[0].length < 30 && origLines[1].length < 20 && origLines[2] === "") {
+        hintTitle = hintTitle || origLines[0].trim();
+        hintAuthor = hintAuthor || origLines[1].trim();
+        console.log(`  originalヘッダーからタイトル推定: ${hintTitle} / ${hintAuthor}`);
+      }
+    }
+
+    // Step 2: メタデータ抽出（readableテキストベース、精度向上のため）
+    console.log("\n[Step 2] メタデータを抽出中...");
+    // readableヘッダーからタイトル・著者が取れていればAPI失敗時にフォールバック
+    if (hintTitle && hintAuthor) {
+      try {
+        metadata = await extractMetadata(readableBody);
+      } catch (e) {
+        console.log(`  [警告] API抽出失敗、readableヘッダーからメタデータを構築: ${e.message}`);
+        const charCount = readableBody.length;
+        metadata = {
+          title: hintTitle,
+          author: hintAuthor,
+          year: 0,
+          char_count: charCount,
+          reading_time_min: Math.max(1, Math.round(charCount / 600)),
+        };
+      }
+    } else {
+      metadata = await extractMetadata(readableBody);
+    }
+    // readableヘッダーからの推定タイトルがある場合は優先
+    if (hintTitle && hintTitle !== metadata.title) {
+      console.log(`  [修正] タイトルをreadableヘッダーから修正: ${metadata.title} → ${hintTitle}`);
+      metadata.title = hintTitle;
+    }
+    if (hintAuthor && hintAuthor !== metadata.author) {
+      console.log(`  [修正] 著者をreadableヘッダーから修正: ${metadata.author} → ${hintAuthor}`);
+      metadata.author = hintAuthor;
+    }
+    if (genre) metadata.genre = genre;
+    // 発表年の優先順位: CLI > カードページ > API推定
+    if (cliYear) {
+      console.log(`  [年] CLIから手動指定: ${cliYear}`);
+      metadata.year = cliYear;
+    } else if (cardYear && (!metadata.year || metadata.year === 0)) {
+      console.log(`  [年] カードページから取得: ${cardYear}`);
+      metadata.year = cardYear;
+    }
+    // 文字数はreadableではなくoriginalベース
+    metadata.char_count = fullText.length;
+    metadata.reading_time_min = Math.max(1, Math.round(fullText.length / 600));
+    await sleep(RATE_LIMIT_MS);
+
+    // Step 3: セクション分割（readableテキストベース）
+    console.log("\n[Step 3] readableテキストをセクションに分割中...");
+    sections = await splitIntoSections(readableBody, metadata.title);
+
+    // originalの対応テキストを各セクションに設定
+    // readableセクション冒頭テキストでoriginal内の対応位置を検索
+    console.log("  originalテキストを各セクションにマッピング...");
+    for (let i = 0; i < sections.length; i++) {
+      const sec = sections[i];
+      sec.readable = sec.original; // splitIntoSectionsはoriginalフィールドにテキストを入れるのでreadableに移動
+      // original内の対応位置を検索
+      const readStart = (sec.readable || "").replace(/\s+/g, "").slice(0, 20);
+      if (i === 0) {
+        // 最初のセクション: 原文の先頭から
+        if (i + 1 < sections.length) {
+          // 次のセクション開始位置までを取得
+          const nextReadStart = (sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
+          const nextPosInOrig = findTextPosition(fullText, nextReadStart);
+          sec.original = nextPosInOrig > 0 ? fullText.slice(0, nextPosInOrig).trim() : fullText.slice(0, Math.ceil(fullText.length / sections.length)).trim();
+        } else {
+          sec.original = fullText;
+        }
+      } else {
+        const posInOrig = findTextPosition(fullText, readStart);
+        if (posInOrig >= 0) {
+          let endPos = fullText.length;
+          if (i + 1 < sections.length) {
+            const nextReadStart = (sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
+            const nextPosInOrig = findTextPosition(fullText, nextReadStart, posInOrig + 1);
+            if (nextPosInOrig > posInOrig) endPos = nextPosInOrig;
+          }
+          sec.original = fullText.slice(posInOrig, endPos).trim();
+        } else {
+          // マッチ失敗時はreadableと同じテキストをoriginalにも設定
+          sec.original = sec.readable;
+          console.log(`    ${sec.title}: original照合失敗 → readableを使用`);
+        }
+      }
+      console.log(`    ${sec.title}: readable=${sec.readable.length}字, original=${sec.original.length}字`);
+    }
+
+    await sleep(RATE_LIMIT_MS);
     console.log("  手動readableの適用完了");
   } else {
+    // === 自動生成モード ===
+    // Step 2: メタデータ抽出
+    console.log("\n[Step 2] メタデータを抽出中...");
+    metadata = await extractMetadata(fullText);
+    if (genre) metadata.genre = genre;
+    // 発表年の優先順位: CLI > カードページ > API推定
+    if (cliYear) {
+      console.log(`  [年] CLIから手動指定: ${cliYear}`);
+      metadata.year = cliYear;
+    } else if (cardYear && (!metadata.year || metadata.year === 0)) {
+      console.log(`  [年] カードページから取得: ${cardYear}`);
+      metadata.year = cardYear;
+    }
+    await sleep(RATE_LIMIT_MS);
+
+    // Step 3: セクション分割
+    sections = await splitIntoSections(fullText, metadata.title);
+    await sleep(RATE_LIMIT_MS);
+
     // APIで自動生成
     await generateReadableVersions(sections, metadata.title, metadata);
 
@@ -1341,8 +1771,26 @@ async function main() {
   // Step 8: グラデーション
   const gradient = assignWorkGradient(punchlines);
 
+  // Step 8.5a: 表示用ジャンル判定
+  const displayGenre = await detectDisplayGenre(sections, metadata);
+  await sleep(RATE_LIMIT_MS);
+
+  // Step 8.5b: タグ生成
+  let tags;
+  if (cliTags) {
+    console.log(`\n[Step 8.5b] タグ（手動指定）: ${cliTags.join(", ")}`);
+    tags = cliTags;
+  } else {
+    tags = await generateTags(sections, metadata, punchlines);
+    await sleep(RATE_LIMIT_MS);
+  }
+
+  // Step 8.7: 著者情報を authors.json に追加（未登録の場合）
+  await ensureAuthorInfo(metadata);
+  await sleep(RATE_LIMIT_MS);
+
   // Step 9: JSON 書き出し
-  const resultPath = writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient);
+  const resultPath = writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient, tags, displayGenre);
 
   // 完了メッセージ
   console.log("\n" + "=".repeat(60));

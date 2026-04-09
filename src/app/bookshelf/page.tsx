@@ -1,5 +1,7 @@
+import { getAllWorks } from "@/lib/data";
 import BookshelfView from "./BookshelfView";
 
 export default function BookshelfPage() {
-  return <BookshelfView />;
+  const allWorks = getAllWorks();
+  return <BookshelfView allWorks={allWorks} />;
 }

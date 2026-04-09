@@ -2,6 +2,7 @@
 
 import type { WorkMeta, Punchline } from "@/types/content";
 import BackButton from "@/components/BackButton";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import PunchlineCard from "@/components/PunchlineCard";
 import BookCover from "@/components/BookCover";
 import Tag from "@/components/Tag";
@@ -27,7 +28,10 @@ export default function WorkSummaryView({ work }: Props) {
   const hasProgress = progressRatio > 0;
   return (
     <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
-      <div className="flex items-center justify-between" style={{ padding: "16px 24px" }}>
+      <div style={{ padding: "12px 24px 0" }}>
+        <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "作品一覧", href: "/works" }, { label: work.title }]} />
+      </div>
+      <div className="flex items-center justify-between" style={{ padding: "8px 24px" }}>
         <BackButton href="/" />
         <div className="flex items-center" style={{ gap: 8 }}>
           <button

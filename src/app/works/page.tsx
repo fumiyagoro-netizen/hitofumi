@@ -4,9 +4,9 @@ import WorksListView from "./WorksListView";
 import JsonLd from "@/components/JsonLd";
 
 export const metadata: Metadata = {
-  title: "作品一覧 — 名作文学80作品以上が無料で読める",
+  title: "作品一覧 — 名作文学150作品以上の名言・全文が無料で読める",
   description:
-    "太宰治・夏目漱石・芥川龍之介など、青空文庫の名作文学80作品以上を全文無料で読める。あらすじ・名言つき。小説・童話・エッセイ・詩を著者名・年代・ジャンルで探せる。",
+    "太宰治・夏目漱石・芥川龍之介など、名作文学150作品以上を全文無料で読める。名言・格言・名文集つき。小説・童話・エッセイ・詩を著者名・年代・ジャンルで探せる。",
   alternates: {
     canonical: "/works",
   },

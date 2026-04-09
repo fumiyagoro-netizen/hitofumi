@@ -1,17 +1,26 @@
 "use client";
 
+import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getPunchline, getWork } from "@/lib/data";
+import type { Punchline, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import Link from "next/link";
 
-export default function HistoryView() {
+interface Props {
+  allPunchlines: (Punchline & { work: WorkMeta })[];
+  allWorks: WorkMeta[];
+}
+
+export default function HistoryView({ allPunchlines, allWorks }: Props) {
   const { history } = useUserData();
+
+  const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
+  const workMap = useMemo(() => new Map(allWorks.map((w) => [w.work_id, w])), [allWorks]);
 
   const entries = history
     .map((h) => {
-      const pl = getPunchline(h.punchlineId);
-      const work = getWork(h.workId);
+      const pl = plMap.get(h.punchlineId);
+      const work = workMap.get(h.workId);
       if (!pl || !work) return null;
       return { ...h, punchline: pl, work };
     })
@@ -19,8 +28,8 @@ export default function HistoryView() {
       punchlineId: string;
       workId: string;
       timestamp: number;
-      punchline: ReturnType<typeof getPunchline> & {};
-      work: ReturnType<typeof getWork> & {};
+      punchline: Punchline & { work: WorkMeta };
+      work: WorkMeta;
     }>[];
 
   const formatTime = (ts: number) => {

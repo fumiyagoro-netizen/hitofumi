@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getAllPunchlines, getAllWorks } from "@/lib/data";
+import type { Punchline, WorkMeta } from "@/types/content";
 import type { ReadingProgress } from "@/lib/storage";
 
 // ---------------------------------------------------------------------------
@@ -54,12 +54,14 @@ function dayLabel(dateStr: string): string {
 // Component
 // ---------------------------------------------------------------------------
 
-export default function StatsView() {
+interface Props {
+  allPunchlines: (Punchline & { work: WorkMeta })[];
+  allWorks: WorkMeta[];
+}
+
+export default function StatsView({ allPunchlines, allWorks }: Props) {
   const { favorites, history, readWorks, readingProgress, bookmarks } =
     useUserData();
-
-  const allWorks = useMemo(() => getAllWorks(), []);
-  const allPunchlines = useMemo(() => getAllPunchlines(), []);
 
   // ----- Reading Summary -----
   const totalStarted = readWorks.length;

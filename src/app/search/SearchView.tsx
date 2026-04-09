@@ -1,16 +1,23 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect } from "react";
-import { getAllPunchlines, getAllWorks } from "@/lib/data";
+import { useState, useMemo, useRef, useEffect, Suspense } from "react";
 import type { Punchline, WorkMeta } from "@/types/content";
+import { useSearchParams } from "next/navigation";
 import PunchlineCard from "@/components/PunchlineCard";
 import GenreTag from "@/components/GenreTag";
 import BackButton from "@/components/BackButton";
 import Link from "next/link";
 
-export default function SearchView() {
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+interface Props {
+  allPunchlines: (Punchline & { work: WorkMeta })[];
+  allWorks: WorkMeta[];
+}
+
+function SearchViewInner({ allPunchlines, allWorks }: Props) {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q") || "";
+  const [query, setQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Auto-focus
@@ -23,9 +30,6 @@ export default function SearchView() {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
-
-  const allPunchlines = useMemo(() => getAllPunchlines(), []);
-  const allWorks = useMemo(() => getAllWorks(), []);
 
   const results = useMemo(() => {
     if (!debouncedQuery) return { punchlines: [], works: [] };
@@ -161,5 +165,13 @@ export default function SearchView() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function SearchView(props: Props) {
+  return (
+    <Suspense>
+      <SearchViewInner {...props} />
+    </Suspense>
   );
 }

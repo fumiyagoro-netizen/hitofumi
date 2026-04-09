@@ -2,6 +2,7 @@
 
 import type { Punchline, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import PunchlineCard from "@/components/PunchlineCard";
 import Link from "next/link";
 
@@ -9,12 +10,21 @@ interface Props {
   punchline: Punchline;
   work: WorkMeta;
   siblings: (Punchline & { work: WorkMeta })[];
+  relatedByEmotion: (Punchline & { work: WorkMeta })[];
 }
 
-export default function ExplanationView({ punchline: pl, work, siblings }: Props) {
+export default function ExplanationView({ punchline: pl, work, siblings, relatedByEmotion }: Props) {
   return (
     <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: "16px 24px" }}>
+      <div style={{ padding: "12px 24px 0" }}>
+        <Breadcrumbs items={[
+          { label: "ホーム", href: "/" },
+          { label: work.title, href: `/work/${work.work_id}` },
+          { label: pl.text.slice(0, 12) + "...", href: `/punchline/${pl.id}` },
+          { label: "背景解説" },
+        ]} />
+      </div>
+      <div style={{ padding: "8px 24px" }}>
         <BackButton href={`/punchline/${pl.id}`} />
       </div>
 
@@ -106,6 +116,23 @@ export default function ExplanationView({ punchline: pl, work, siblings }: Props
           >
             {siblings.map((sib) => (
               <PunchlineCard key={sib.id} punchline={sib} work={sib.work} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Related punchlines by emotion from other works */}
+      {relatedByEmotion.length > 0 && (
+        <div className="animate-fade-up" style={{ marginTop: siblings.length > 0 ? 28 : 48, animationDelay: "0.35s" }}>
+          <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 16 }}>
+            「{pl.emotion}」が響くひとふみ
+          </div>
+          <div
+            className="flex overflow-x-auto hide-scrollbar"
+            style={{ padding: "0 24px", gap: 12 }}
+          >
+            {relatedByEmotion.map((rel) => (
+              <PunchlineCard key={rel.id} punchline={rel} work={rel.work} />
             ))}
           </div>
         </div>

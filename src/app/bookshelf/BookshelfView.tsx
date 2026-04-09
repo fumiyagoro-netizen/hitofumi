@@ -1,18 +1,25 @@
 "use client";
 
+import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getWork } from "@/lib/data";
+import type { WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import BookCover from "@/components/BookCover";
 import GenreTag from "@/components/GenreTag";
 import Link from "next/link";
 
-export default function BookshelfView() {
+interface Props {
+  allWorks: WorkMeta[];
+}
+
+export default function BookshelfView({ allWorks }: Props) {
   const { bookshelf, toggleBookshelf, getWorkProgress } = useUserData();
 
+  const workMap = useMemo(() => new Map(allWorks.map((w) => [w.work_id, w])), [allWorks]);
+
   const works = bookshelf
-    .map((id) => getWork(id))
-    .filter(Boolean) as NonNullable<ReturnType<typeof getWork>>[];
+    .map((id) => workMap.get(id))
+    .filter(Boolean) as WorkMeta[];
 
   return (
     <div className="min-h-dvh">

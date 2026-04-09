@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAllAuthors, getAuthorInfo } from "@/lib/data";
+import { getFamousQuotes } from "@/lib/famous-quotes";
 import AuthorDetailView from "./AuthorDetailView";
 import JsonLd from "@/components/JsonLd";
 
@@ -21,10 +22,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const info = getAuthorInfo(name);
   const workTitles = entry.works.slice(0, 3).map((w) => `『${w.title}』`).join("");
-  const title = `${name}の作品一覧・名言 — ${workTitles}が読める`;
+  const title = `${name}の名言・格言と作品一覧 — ${workTitles}の名言が読める`;
   const description = info
-    ? `${info.description.slice(0, 100)} ${name}の代表作${workTitles}など${entry.works.length}作品の全文・名言が読める。`
-    : `${name}の作品${entry.works.length}点の全文・名言が読める。`;
+    ? `${info.description.slice(0, 80)} ${name}の代表作${workTitles}など${entry.works.length}作品の名言・格言・名文と全文が無料で読める。`
+    : `${name}の名言・格言・名文と作品${entry.works.length}点の全文が無料で読める。`;
 
   return {
     title,
@@ -83,10 +84,52 @@ export default async function AuthorPage({ params }: Props) {
     ],
   };
 
+  // FAQ structured data with famous quotes
+  const famousQuotes = getFamousQuotes(name);
+  const allPunchlineCount = entry.works.reduce(
+    (sum, w) => sum + w.punchlines.length,
+    0
+  );
+  const faqItems = [];
+
+  // General FAQ
+  faqItems.push({
+    "@type": "Question",
+    name: `${name}の有名な名言は？`,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: famousQuotes.length > 0
+        ? `${name}の有名な名言には${famousQuotes
+            .slice(0, 3)
+            .map((fq) => `「${fq.quote.length > 25 ? fq.quote.slice(0, 25) + "…" : fq.quote}」（${fq.source}）`)
+            .join("、")}などがあります。ひとふみでは${name}の作品から厳選した名言・名文${allPunchlineCount}選を紹介しています。`
+        : `ひとふみでは${name}の作品から厳選した名言・名文${allPunchlineCount}選を紹介しています。`,
+    },
+  });
+
+  // Per-quote FAQs
+  for (const fq of famousQuotes.slice(0, 3)) {
+    faqItems.push({
+      "@type": "Question",
+      name: `${name}の名言「${fq.quote.length > 30 ? fq.quote.slice(0, 30) + "…" : fq.quote}」の出典は？`,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: `この名言は${name}の${fq.source}に収録されている言葉です。`,
+      },
+    });
+  }
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems,
+  };
+
   return (
     <>
       <JsonLd data={personJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
+      <JsonLd data={faqJsonLd} />
       <AuthorDetailView name={name} info={info ?? null} works={entry.works} />
     </>
   );

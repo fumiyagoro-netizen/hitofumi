@@ -10,7 +10,7 @@ import GenreTag from "@/components/GenreTag";
 
 type SortKey = "author" | "year" | "time";
 
-const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩", "戯曲"];
+const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
 
 interface Props {
   works: WorkMeta[];

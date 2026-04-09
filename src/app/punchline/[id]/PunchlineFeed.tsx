@@ -420,12 +420,22 @@ function FeedCard({
           {work.author}「{work.title}」({work.year})
         </Link>
         <div className="flex gap-2">
-          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
-            {pl.emotion}
-          </Tag>
-          <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
-            {pl.situation}
-          </Tag>
+          <Link
+            href={`/search?q=${encodeURIComponent(pl.emotion)}`}
+            className="no-underline"
+          >
+            <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
+              {pl.emotion} →
+            </Tag>
+          </Link>
+          <Link
+            href={`/search?q=${encodeURIComponent(pl.situation)}`}
+            className="no-underline"
+          >
+            <Tag bg="rgba(255,255,255,0.15)" color="rgba(255,255,255,0.85)">
+              {pl.situation} →
+            </Tag>
+          </Link>
         </div>
       </div>
 

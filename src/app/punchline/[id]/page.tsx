@@ -6,6 +6,7 @@ import JsonLd from "@/components/JsonLd";
 
 interface Props {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ author?: string }>;
 }
 
 export function generateStaticParams() {
@@ -45,8 +46,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PunchlinePage({ params }: Props) {
+export default async function PunchlinePage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { author: authorFilter } = await searchParams;
   const data = getPunchline(id);
   if (!data) notFound();
 
@@ -68,11 +70,19 @@ export default async function PunchlinePage({ params }: Props) {
   }));
 
   const initial = all.find((p) => p.punchline.id === id)!;
-  const isOpening = initial.punchline.position === "冒頭";
-  // 書きだし→書きだしのみ、通常→書きだし除外
-  const filtered = isOpening
-    ? all.filter((p) => p.punchline.position === "冒頭")
-    : all.filter((p) => p.punchline.position !== "冒頭");
+
+  let filtered;
+  if (authorFilter) {
+    // 著者名言ページからの遷移: その著者のパンチラインのみ
+    const decodedAuthor = decodeURIComponent(authorFilter);
+    filtered = all.filter((p) => p.work.author === decodedAuthor);
+  } else {
+    const isOpening = initial.punchline.position === "冒頭";
+    // 書きだし→書きだしのみ、通常→書きだし除外
+    filtered = isOpening
+      ? all.filter((p) => p.punchline.position === "冒頭")
+      : all.filter((p) => p.punchline.position !== "冒頭");
+  }
 
   const quotationJsonLd = {
     "@context": "https://schema.org",
