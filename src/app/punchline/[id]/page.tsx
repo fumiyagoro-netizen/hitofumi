@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getPunchline, getAllPunchlines } from "@/lib/data";
+import { notFound, redirect } from "next/navigation";
+import { getPunchline, getAllPunchlines, getWork } from "@/lib/data";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
 
@@ -50,7 +50,17 @@ export default async function PunchlinePage({ params, searchParams }: Props) {
   const { id } = await params;
   const { author: authorFilter } = await searchParams;
   const data = getPunchline(id);
-  if (!data) notFound();
+  if (!data) {
+    // 削除済みパンチライン → 同じ作品の有効なパンチラインへ301リダイレクト
+    const workId = id.replace(/-\d+$/, "");
+    const work = getWork(workId);
+    if (work) {
+      const all = getAllPunchlines();
+      const firstValid = all.find((p) => p.work.work_id === workId);
+      redirect(firstValid ? `/punchline/${firstValid.id}` : `/work/${workId}`);
+    }
+    notFound();
+  }
 
   const all = getAllPunchlines().map((p) => ({
     punchline: {
