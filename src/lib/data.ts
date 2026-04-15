@@ -165,6 +165,7 @@ import kappaData from "@/data/works/kappa.json";
 import hagurumaData from "@/data/works/haguruma.json";
 import onshuData from "@/data/works/onshu.json";
 import shunkinshoData from "@/data/works/shunkinsho.json";
+import kurotokageData from "@/data/works/kurotokage.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -331,6 +332,7 @@ const works: Work[] = [
   hagurumaData as unknown as Work,
   onshuData as unknown as Work,
   shunkinshoData as unknown as Work,
+  kurotokageData as unknown as Work,
 ];
 
 /** sectionsを除外した軽量Work */
