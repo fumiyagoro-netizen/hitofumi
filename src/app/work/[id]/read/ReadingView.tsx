@@ -799,10 +799,11 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
             } else {
               requestAnimationFrame(() => {
                 // 横読み: 本文の一文へスクロールして一瞬濃くする
-                const mark = document.querySelector(`[data-pl="${punchlineId}"]`) as HTMLElement | null;
-                if (mark) {
-                  mark.scrollIntoView({ behavior: "smooth", block: "center" });
-                  flashMark(mark);
+                // 行をまたぐ一文は行ごとに印があるので、最初の行へ飛び、全部の行を濃くする
+                const marks = document.querySelectorAll<HTMLElement>(`[data-pl="${CSS.escape(punchlineId)}"]`);
+                if (marks.length > 0) {
+                  marks[0].scrollIntoView({ behavior: "smooth", block: "center" });
+                  marks.forEach(flashMark);
                   return;
                 }
                 // 見つからなければ、その章の見出しへ

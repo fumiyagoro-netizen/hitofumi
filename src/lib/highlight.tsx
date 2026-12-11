@@ -51,23 +51,65 @@ function normalize(text: string, loose: boolean): string {
   return normalizeWithMap(text, loose).text;
 }
 
+/** 見つかった範囲を広げる: 直後のルビは一緒に。loose なら句読点・閉じかっこまで、開きかっこから */
+function widen(line: string, start: number, end: number, loose: boolean): { start: number; end: number } {
+  RUBY.lastIndex = end;
+  const ruby = RUBY.exec(line);
+  if (ruby) end += ruby[0].length;
+  if (loose) {
+    while (end < line.length && CLOSE.test(line[end])) end++;
+    if (start > 0 && OPEN.test(line[start - 1])) start--;
+  }
+  return { start, end };
+}
+
 /** 行の中で needle が見つかった範囲（元の文の位置）。見つからなければ null */
 function locate(line: string, norm: { text: string; map: number[] }, needle: string, loose: boolean): { start: number; end: number } | null {
   if (needle.length < 2) return null;
   const idx = norm.text.indexOf(needle);
   if (idx < 0) return null;
-  let start = norm.map[idx];
-  let end = norm.map[idx + needle.length - 1] + 1;
-  // 直後のルビは一緒に
-  RUBY.lastIndex = end;
-  const ruby = RUBY.exec(line);
-  if (ruby) end += ruby[0].length;
-  if (loose) {
-    // 句読点・閉じかっこまで、開きかっこから
-    while (end < line.length && CLOSE.test(line[end])) end++;
-    if (start > 0 && OPEN.test(line[start - 1])) start--;
+  return widen(line, norm.map[idx], norm.map[idx + needle.length - 1] + 1, loose);
+}
+
+/** 章の本文の行をつないだもの（記号・ルビを除いた字と、その字がある行と行の中の位置） */
+interface JoinedText {
+  text: string;
+  lineOf: number[];
+  posOf: number[];
+}
+
+function joinLines(lines: string[]): JoinedText {
+  let text = "";
+  const lineOf: number[] = [];
+  const posOf: number[] = [];
+  lines.forEach((line, li) => {
+    const n = normalizeWithMap(line, true);
+    text += n.text;
+    for (const p of n.map) {
+      lineOf.push(li);
+      posOf.push(p);
+    }
+  });
+  return { text, lineOf, posOf };
+}
+
+/** 一文が行をまたぐときに、印をつけてよい行の数の上限 */
+const MAX_SPAN_LINES = 12;
+
+/** 行をまたいで見つかった一文に、行ごとの印をつける */
+function markAcrossLines(marks: LineMarks, lines: string[], joined: JoinedText, idx: number, length: number, id: string) {
+  const first = joined.lineOf[idx];
+  const last = joined.lineOf[idx + length - 1];
+  for (let li = first; li <= last; li++) {
+    const line = lines[li];
+    if (!line) continue;
+    let start = li === first ? joined.posOf[idx] : 0;
+    const end = li === last ? joined.posOf[idx + length - 1] + 1 : line.length;
+    // 行頭の字下げは含めない
+    while (start < end && /[\s　]/.test(line[start])) start++;
+    if (start >= end) continue;
+    pushMark(marks, li, { ...widen(line, start, end, true), kind: "pl", id });
   }
-  return { start, end };
 }
 
 /** 2 文字ずつの組（数つき） */
@@ -213,6 +255,24 @@ export function computeWorkMarks(
     });
     return lineMarks;
   });
+
+  // 1 行では見つからない一文（詩・歌・会話など、行をまたぐもの）: 章の行をつないで探す
+  if (found.size < needles.length) {
+    texts.forEach((text, si) => {
+      if (found.size >= needles.length) return;
+      const lines = text.split("\n");
+      const joined = joinLines(lines);
+      for (const p of needles) {
+        if (found.has(p.id)) continue;
+        const idx = joined.text.indexOf(p.needle);
+        if (idx < 0) continue;
+        if (joined.lineOf[idx + p.needle.length - 1] - joined.lineOf[idx] >= MAX_SPAN_LINES) continue;
+        found.add(p.id);
+        punchlineSection.set(p.id, si);
+        markAcrossLines(marks[si], lines, joined, idx, p.needle.length, p.id);
+      }
+    });
+  }
 
   // 原文でそのままは見つからない一文: 「読みやすく」の同じ行 → 原文の行の似ている部分
   if (alignTexts && found.size < needles.length) {

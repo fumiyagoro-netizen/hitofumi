@@ -303,12 +303,13 @@ export default function VerticalReader({
 
   const flashLater = (selector: string, delay: number) => {
     window.setTimeout(() => {
-      const el = innerRef.current?.querySelector(selector);
-      if (!el) return;
-      el.classList.remove("mark-flash");
-      void (el as HTMLElement).offsetWidth;
-      el.classList.add("mark-flash");
-      window.setTimeout(() => el.classList.remove("mark-flash"), 1500);
+      // 行をまたぐ一文は行ごとに印があるので、全部を濃くする
+      innerRef.current?.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        el.classList.remove("mark-flash");
+        void el.offsetWidth;
+        el.classList.add("mark-flash");
+        window.setTimeout(() => el.classList.remove("mark-flash"), 1500);
+      });
     }, delay);
   };
 
@@ -763,6 +764,8 @@ export default function VerticalReader({
       let offset = 0;
       text.split("\n").forEach((line, li) => {
         for (const m of marks.get(li) ?? []) {
+          // 行をまたぐ一文は、はじめの行にだけ目印を置く
+          if (m.kind === "pl" && placed.has(m.id)) continue;
           out.push({ ratio: (sectionCharInfo.starts[si] + offset + m.start) / sectionCharInfo.total, kind: m.kind });
           if (m.kind === "pl") placed.add(m.id);
         }
