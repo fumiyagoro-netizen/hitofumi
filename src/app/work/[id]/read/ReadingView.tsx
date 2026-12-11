@@ -544,13 +544,30 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 className="font-mincho leading-[2.2] text-white/[0.78] whitespace-pre-wrap"
                 style={{ fontSize }}
               >
-                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => (
+                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => {
+                  // --- 区切り線（縦書きリーダーと同じく余白として表示）
+                  if (line.trim() === "---") {
+                    return <div key={li} aria-hidden style={{ height: "1.5em" }} />;
+                  }
+                  // ## 見出し行
+                  if (line.startsWith("## ")) {
+                    return (
+                      <p
+                        key={li}
+                        style={{ marginTop: 18, marginBottom: 10, fontSize: "1.1em", fontWeight: 700, color: "rgba(255,255,255,0.92)" }}
+                      >
+                        {renderWithRuby(line.slice(3))}
+                      </p>
+                    );
+                  }
+                  return (
                     <p key={li} style={{ marginBottom: 10 }}>
                       {workBookmarks.length > 0
                         ? renderLineWithHighlights(line, workBookmarks, si)
                         : renderWithRuby(line)}
                     </p>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}
