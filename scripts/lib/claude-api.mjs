@@ -18,7 +18,8 @@ const EFFORT = "medium";
  * @param {{ system?: string, messages: Array<{role: string, content: string}>, maxTokens?: number }} params
  */
 export async function generateText(client, { system, messages, maxTokens = 4096 }) {
-  const response = await client.beta.messages.create({
+  // 長い出力（max_tokens が約2万を超える）は SDK が非ストリーミングを拒むため、常にストリーミングで受け取る
+  const stream = client.beta.messages.stream({
     model: MODEL,
     max_tokens: Math.max(maxTokens, MIN_MAX_TOKENS),
     output_config: { effort: EFFORT },
@@ -28,6 +29,7 @@ export async function generateText(client, { system, messages, maxTokens = 4096 
     ...(system ? { system } : {}),
     messages,
   });
+  const response = await stream.finalMessage();
   if (response.stop_reason === "refusal") {
     throw new Error(`モデルが応答を拒否しました (${response.stop_details?.category ?? "unknown"})`);
   }

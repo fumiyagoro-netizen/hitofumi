@@ -35,6 +35,10 @@ import http from "http";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
 const RATE_LIMIT_MS = 500;
+// readable 生成の max_tokens。Opus 5.5 は思考分も含むため、5000字のチャンクで1万2千トークン前後を使う。途中で切れると作品全体の生成が失われるので余裕を持たせる
+const READABLE_MAX_TOKENS = 32000;
+// readable をセクション単位で並行生成する数（長編の待ち時間短縮用。既定は1＝従来どおり順番に処理）
+const READABLE_CONCURRENCY = Math.max(1, Number(process.env.READABLE_CONCURRENCY) || 1);
 const MAX_RETRIES = 1;
 
 // 感情 → グラデーションのプリセットパレット
@@ -1163,8 +1167,10 @@ async function generateReadableVersions(sections, title, metadata) {
     (metadata.author?.includes("訳") ? "classic" :
      metadata.year <= 1926 ? "meiji" : "modern");
   console.log(`  プロンプトタイプ: ${promptLabel}`);
+  if (READABLE_CONCURRENCY > 1) console.log(`  並行数: ${READABLE_CONCURRENCY}`);
 
-  for (const section of sections) {
+  // 各セクションは自分の readable にだけ書き込むので、並行に処理しても順序は崩れない
+  const generateSection = async (section) => {
     const original = section.original;
 
     if (original.length > 6000) {
@@ -1177,7 +1183,7 @@ async function generateReadableVersions(sections, title, metadata) {
         const result = await callClaude(
           systemPrompt,
           `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`,
-          8192
+          READABLE_MAX_TOKENS
         );
         readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
         await sleep(RATE_LIMIT_MS);
@@ -1188,14 +1194,20 @@ async function generateReadableVersions(sections, title, metadata) {
       section.readable = await callClaude(
         systemPrompt,
         `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${original}`,
-        8192
+        READABLE_MAX_TOKENS
       );
       await sleep(RATE_LIMIT_MS);
     }
 
     section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);
-    console.log(`    -> ${section.readable.length}文字`);
-  }
+    console.log(`    ${section.title} -> ${section.readable.length}文字`);
+  };
+
+  let next = 0;
+  const worker = async () => {
+    while (next < sections.length) await generateSection(sections[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(READABLE_CONCURRENCY, sections.length) }, worker));
 
   console.log("  読みやすい版生成完了");
 }
@@ -1764,13 +1776,13 @@ async function main() {
             const chunks = splitIntoChunks(section.original, 5000);
             let readable = "";
             for (let c = 0; c < chunks.length; c++) {
-              const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, 8192);
+              const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, READABLE_MAX_TOKENS);
               readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
               await sleep(RATE_LIMIT_MS);
             }
             section.readable = readable;
           } else {
-            section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, 8192);
+            section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, READABLE_MAX_TOKENS);
             await sleep(RATE_LIMIT_MS);
           }
           section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);
