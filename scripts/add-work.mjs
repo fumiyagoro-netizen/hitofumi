@@ -22,6 +22,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
+import { resolveAozoraNotes } from "./lib/aozora-notes.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -153,6 +154,13 @@ function fetchUrl(url) {
   });
 }
 
+/** 外字の注記を文字に直し、改ページ・底本との違いなどの注記を外す（scripts/lib/aozora-notes.mjs） */
+function cleanAozoraNotes(text) {
+  const { text: out, unknown } = resolveAozoraNotes(text);
+  if (unknown.length) console.warn(`  ⚠️ 文字が決められない外字の注記が ${unknown.length} 件残っています: ${[...new Set(unknown)].slice(0, 5).join(" ")}`);
+  return out;
+}
+
 /** HTML からテキストを抽出（ルビを 漢字（かな） 形式に変換） */
 function htmlToText(html) {
   let text = html;
@@ -185,6 +193,12 @@ function htmlToText(html) {
   text = text.replace(/<\/p>/gi, "\n");
   // <div> 閉じ → 改行
   text = text.replace(/<\/div>/gi, "\n");
+
+  // 外字の画像は代替テキスト（※(「木＋無」、第3水準1-86-12) など）に置き換え、あとで文字に直す
+  text = text.replace(/<img[^>]*>/gi, (m) => {
+    const alt = (m.match(/\balt="([^"]*)"/i) || [])[1] || "";
+    return /gaiji/i.test(m) || alt.startsWith("※") ? alt : "";
+  });
 
   // 残りの HTML タグを除去
   text = text.replace(/<[^>]+>/g, "");
@@ -422,6 +436,8 @@ async function fetchAozoraText(cardUrl) {
   if (teiMatch > 0) {
     plainText = plainText.slice(0, teiMatch).trim();
   }
+  plainText = cleanAozoraNotes(plainText);
+
   // 冒頭の作品情報行（タイトル、著者名）を除去する可能性はあるが、
   // Claude にメタデータ抽出させるので残す
 
@@ -1534,7 +1550,7 @@ async function main() {
   if (originalPath) {
     // 手動提供の原文ファイルを使用
     console.log("\n[Step 1] 原文テキストを読み込み中...");
-    fullText = readFileSync(originalPath, "utf-8");
+    fullText = cleanAozoraNotes(readFileSync(originalPath, "utf-8"));
     console.log(`  手動原文: ${fullText.length} 文字`);
     // --original使用時でもURLがあればカードページから年を取得
     if (url) {
