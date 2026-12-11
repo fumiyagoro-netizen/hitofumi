@@ -7,6 +7,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import SentenceItem from "@/components/SentenceItem";
 import WorkRow from "@/components/WorkRow";
 import AuthorImage from "@/components/AuthorImage";
+import ShareButton from "@/components/ShareButton";
 import Link from "next/link";
 import { useState, useMemo } from "react";
 
@@ -54,7 +55,10 @@ export default function MeigenView({
 
   return (
     <div className="min-h-dvh pb-[calc(64px+env(safe-area-inset-bottom,0px))] lg:pb-24">
-      <DetailHeader backHref={`/author/${authorParam}`} />
+      <DetailHeader
+        backHref={`/author/${authorParam}`}
+        right={<ShareButton title={`${name}の名言・名文集｜ひとふみ`} text={`${name}の名言・名文集\n\n#ひとふみ #文学`} />}
+      />
 
       <div className="wrap pt-2 lg:pt-6">
         <Breadcrumbs

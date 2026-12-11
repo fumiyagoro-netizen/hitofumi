@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 import { useToast } from "@/components/Toast";
 import Phrases from "@/components/Phrases";
+import ShareButton from "@/components/ShareButton";
 import { readingTime, readingTimeText } from "@/lib/format";
 
 interface Props {
@@ -42,18 +43,24 @@ export default function WorkSummaryView({ work }: Props) {
       <DetailHeader
         backHref="/"
         right={
-          <button
-            type="button"
-            onClick={() => {
-              toggleBookshelf(work.work_id);
-              toast.show(inShelf ? "本棚から外しました" : "本棚に入れました");
-            }}
-            className={`btn btn-sm !min-h-[36px] !px-3.5 ${inShelf ? "btn-solid" : "btn-quiet"}`}
-            aria-pressed={inShelf}
-          >
-            <Icon name={inShelf ? "check" : "plus"} size={15} strokeWidth={2} />
-            {inShelf ? "本棚にあります" : "本棚に入れる"}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                toggleBookshelf(work.work_id);
+                toast.show(inShelf ? "本棚から外しました" : "本棚に入れました");
+              }}
+              className={`btn btn-sm mr-1 !min-h-[36px] !px-3.5 ${inShelf ? "btn-solid" : "btn-quiet"}`}
+              aria-pressed={inShelf}
+            >
+              <Icon name={inShelf ? "check" : "plus"} size={15} strokeWidth={2} />
+              {inShelf ? "本棚にあります" : "本棚に入れる"}
+            </button>
+            <ShareButton
+              title={`『${work.title}』${work.author}｜ひとふみ`}
+              text={`${work.author}『${work.title}』\n${work.one_line}\n\n#ひとふみ #文学`}
+            />
+          </>
         }
       />
 

@@ -9,6 +9,7 @@ import SentenceItem from "@/components/SentenceItem";
 import WorkRow from "@/components/WorkRow";
 import AuthorImage from "@/components/AuthorImage";
 import Phrases from "@/components/Phrases";
+import ShareButton from "@/components/ShareButton";
 import Link from "next/link";
 
 interface Props {
@@ -51,7 +52,10 @@ export default function AuthorDetailView({ name, info, works }: Props) {
 
   return (
     <div className="min-h-dvh pb-[calc(64px+env(safe-area-inset-bottom,0px))] lg:pb-24">
-      <DetailHeader backHref="/authors" />
+      <DetailHeader
+        backHref="/authors"
+        right={<ShareButton title={`${name}｜ひとふみ`} text={`${name}の作品と一文\n\n#ひとふみ #文学`} />}
+      />
 
       <div className="wrap pt-2 lg:pt-6">
         <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "作者一覧", href: "/authors" }, { label: name }]} />
