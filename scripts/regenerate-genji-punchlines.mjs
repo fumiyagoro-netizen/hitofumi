@@ -8,13 +8,13 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText, MODEL } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
-const MODEL = "claude-sonnet-4-20250514";
 const RATE_LIMIT_MS = 800;
 
 const client = new Anthropic();
@@ -51,13 +51,12 @@ function sleep(ms) {
 }
 
 async function callClaude(systemPrompt, userPrompt, maxTokens = 4096) {
-  const response = await client.messages.create({
-    model: MODEL,
-    max_tokens: maxTokens,
+  const responseText = await generateText(client, {
+    maxTokens: maxTokens,
     system: systemPrompt,
     messages: [{ role: "user", content: userPrompt }],
   });
-  return response.content[0].text;
+  return responseText;
 }
 
 async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {

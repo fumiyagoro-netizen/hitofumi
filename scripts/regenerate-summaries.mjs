@@ -18,6 +18,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -46,9 +47,8 @@ async function generateSummary(title, author, genre, year, charCount, readableTe
   const { min, max } = getSummaryRange(charCount);
   const snippet = readableText.slice(0, 6000);
 
-  const response = await client.messages.create({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 1024,
+  const responseText = await generateText(client, {
+    maxTokens: 1024,
     messages: [
       {
         role: "user",
@@ -77,7 +77,7 @@ ${snippet}`,
     ],
   });
 
-  const text = response.content[0].text.trim();
+  const text = responseText.trim();
   return text;
 }
 

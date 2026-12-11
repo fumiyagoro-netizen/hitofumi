@@ -9,13 +9,13 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText, MODEL } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
-const MODEL = "claude-sonnet-4-20250514";
 const RATE_LIMIT_MS = 1000;
 const MAX_TOKENS_PER_CHUNK = 150000; // 文字数ベースで安全マージン付き
 
@@ -41,12 +41,12 @@ const GRADIENT_PALETTE = {
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function callClaude(systemPrompt, userPrompt, maxTokens = 4096) {
-  const response = await client.messages.create({
-    model: MODEL, max_tokens: maxTokens,
+  const responseText = await generateText(client, {
+    maxTokens,
     system: systemPrompt,
     messages: [{ role: "user", content: userPrompt }],
   });
-  return response.content[0].text;
+  return responseText;
 }
 
 async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {
