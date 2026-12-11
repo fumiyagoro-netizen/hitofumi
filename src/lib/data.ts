@@ -176,6 +176,16 @@ import usherData from "@/data/works/usher.json";
 import rinjikyukoData from "@/data/works/rinjikyuko.json";
 import jigokuhenData from "@/data/works/jigokuhen.json";
 import gesakuzanmaiData from "@/data/works/gesakuzanmai.json";
+import sanshodayuData from "@/data/works/sanshodayu.json";
+import abeichizokuData from "@/data/works/abeichizoku.json";
+import sorekaraData from "@/data/works/sorekara.json";
+import kakekomiuttaeData from "@/data/works/kakekomiuttae.json";
+import outouData from "@/data/works/outou.json";
+import kazenomatasaburoData from "@/data/works/kazenomatasaburo.json";
+import nigorieData from "@/data/works/nigorie.json";
+import jusanyaData from "@/data/works/jusanya.json";
+import sakuranokinoshitaData from "@/data/works/sakuranokinoshita.json";
+import riryoData from "@/data/works/riryo.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -353,6 +363,16 @@ const works: Work[] = [
   rinjikyukoData as unknown as Work,
   jigokuhenData as unknown as Work,
   gesakuzanmaiData as unknown as Work,
+  sanshodayuData as unknown as Work,
+  abeichizokuData as unknown as Work,
+  sorekaraData as unknown as Work,
+  kakekomiuttaeData as unknown as Work,
+  outouData as unknown as Work,
+  kazenomatasaburoData as unknown as Work,
+  nigorieData as unknown as Work,
+  jusanyaData as unknown as Work,
+  sakuranokinoshitaData as unknown as Work,
+  riryoData as unknown as Work,
 ];
 
 /** sectionsを除外した軽量Work */
