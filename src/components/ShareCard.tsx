@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import type { Punchline, WorkMeta } from "@/types/content";
+import { splitPhrases } from "@/lib/phrases";
+import { LOGO_HEIGHT, LOGO_PATH, LOGO_WIDTH } from "@/lib/logo";
 
 interface ShareCardProps {
   punchline: Punchline;
@@ -9,109 +11,99 @@ interface ShareCardProps {
   onReady?: (canvas: HTMLCanvasElement) => void;
 }
 
+/** next/font が読み込んだ書体名（CSS 変数から）。読めなければ汎用の書体 */
+function fontFamily(varName: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  return v ? `${v}, ${fallback}` : fallback;
+}
+
+/** 白地に黒の明朝で一文を組む。左揃え、文節で改行（サイトの一文と同じ組み） */
 function drawShareCard(
   canvas: HTMLCanvasElement,
   punchline: Punchline,
-  work: WorkMeta
+  work: WorkMeta,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
   const W = 1080;
   const H = 1080;
+  const PAD = 96;
   canvas.width = W;
   canvas.height = H;
 
-  // Gradient background
-  const grad = ctx.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, punchline.gradient[0]);
-  grad.addColorStop(1, punchline.gradient[1]);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle radial glow overlay
-  const radial = ctx.createRadialGradient(
-    W * 0.3,
-    H * 0.2,
-    0,
-    W * 0.3,
-    H * 0.2,
-    W * 0.6
-  );
-  radial.addColorStop(0, "rgba(255,255,255,0.08)");
-  radial.addColorStop(1, "transparent");
-  ctx.fillStyle = radial;
-  ctx.fillRect(0, 0, W, H);
-
-  // Opening quote mark
-  ctx.fillStyle = "rgba(255,255,255,0.15)";
-  ctx.font = "120px serif";
-  ctx.textAlign = "center";
-  ctx.fillText("\u201C", W / 2, 220);
-
-  // Punchline text - word wrap
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 48px serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  ctx.fillRect(0, 0, W, H);
 
-  const lines = wrapText(ctx, punchline.text, W - 160, 48);
-  const lineHeight = 80;
-  const totalTextHeight = lines.length * lineHeight;
-  const textStartY = (H / 2) - (totalTextHeight / 2) + 20;
+  const mincho = fontFamily("--ff-mincho", "serif");
+  const gothic = fontFamily("--ff-gothic", "sans-serif");
 
+  // 字の大きさは一文の長さで3段階（サイトの一文ページと同じ考え方）
+  const len = Array.from(punchline.text).length;
+  const size = len <= 20 ? 76 : len <= 36 ? 64 : 54;
+  const lineHeight = Math.round(size * 1.55);
+
+  ctx.fillStyle = "#111111";
+  ctx.font = `800 ${size}px ${mincho}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+
+  const lines = wrapByPhrases(ctx, punchline.text, W - PAD * 2);
+  const blockH = lines.length * lineHeight;
+  const footerTop = H - PAD - 64;
+  const top = Math.max(PAD + 40, (footerTop - blockH) / 2 + 10);
   lines.forEach((line, i) => {
-    ctx.fillText(line, W / 2, textStartY + i * lineHeight);
+    ctx.fillText(line, PAD, top + (i + 1) * lineHeight - (lineHeight - size) / 2 - size * 0.12);
   });
 
-  // Author and work info
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.font = "28px sans-serif";
-  ctx.textAlign = "center";
-  const authorText = `${work.author}\u300C${work.title}\u300D`;
-  ctx.fillText(authorText, W / 2, textStartY + totalTextHeight + 40);
+  // 下: 罫・作者『作品』・ロゴ
+  ctx.fillStyle = "#111111";
+  ctx.fillRect(PAD, footerTop, W - PAD * 2, 3);
 
-  // Branding watermark - bottom right
-  ctx.fillStyle = "rgba(255,255,255,0.25)";
-  ctx.font = "24px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText("\u3072\u3068\u3075\u307F", W - 48, H - 48);
+  ctx.font = `500 30px ${gothic}`;
+  ctx.fillStyle = "#6b6b68";
+  ctx.textBaseline = "top";
+  ctx.fillText(`${work.author}『${work.title}』`, PAD, footerTop + 30, W - PAD * 2 - 220);
 
-  // Thin border
-  ctx.strokeStyle = "rgba(255,255,255,0.1)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(32, 32, W - 64, H - 64);
+  // ロゴ（輪郭のパス）を右下に
+  const logoH = 34;
+  const scale = logoH / LOGO_HEIGHT;
+  ctx.save();
+  ctx.translate(W - PAD - LOGO_WIDTH * scale, footerTop + 30);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "#111111";
+  ctx.fill(new Path2D(LOGO_PATH));
+  ctx.restore();
 }
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  _fontSize: number
-): string[] {
-  // First split on explicit newlines
-  const paragraphs = text.split("\n");
+/** 文節のまとまりで行を組む。1行に入らないまとまりだけ字単位で折る */
+function wrapByPhrases(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const result: string[] = [];
-
-  for (const paragraph of paragraphs) {
-    const chars = Array.from(paragraph);
-    let currentLine = "";
-
-    for (const char of chars) {
-      const testLine = currentLine + char;
-      const metrics = ctx.measureText(testLine);
-      if (metrics.width > maxWidth && currentLine.length > 0) {
-        result.push(currentLine);
-        currentLine = char;
-      } else {
-        currentLine = testLine;
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    for (const group of splitPhrases(paragraph)) {
+      if (ctx.measureText(line + group).width <= maxWidth) {
+        line += group;
+        continue;
+      }
+      if (line) result.push(line);
+      line = "";
+      if (ctx.measureText(group).width <= maxWidth) {
+        line = group;
+        continue;
+      }
+      for (const ch of Array.from(group)) {
+        if (ctx.measureText(line + ch).width > maxWidth && line) {
+          result.push(line);
+          line = ch;
+        } else {
+          line += ch;
+        }
       }
     }
-    if (currentLine) {
-      result.push(currentLine);
-    }
+    if (line) result.push(line);
   }
-
   return result;
 }
 
@@ -121,21 +113,21 @@ export default function ShareCard({ punchline, work, onReady }: ShareCardProps) 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    let cancelled = false;
+    // 書体が読み込まれてから描き直す（先に描くと汎用の書体になる）
+    const fontsReady = document.fonts ? document.fonts.ready.then(() => undefined) : Promise.resolve();
     drawShareCard(canvas, punchline, work);
-    if (onReady) onReady(canvas);
+    fontsReady.then(() => {
+      if (cancelled) return;
+      drawShareCard(canvas, punchline, work);
+      onReady?.(canvas);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [punchline, work, onReady]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        width: "100%",
-        height: "auto",
-        borderRadius: 12,
-        display: "block",
-      }}
-    />
-  );
+  return <canvas ref={canvasRef} className="block h-auto w-full" aria-label="シェア用の画像" />;
 }
 
 export async function shareAsImage(

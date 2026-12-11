@@ -3,15 +3,16 @@
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
 import type { Punchline, WorkMeta } from "@/types/content";
-import BackButton from "@/components/BackButton";
-import PunchlineCard from "@/components/PunchlineCard";
+import SiteHeader from "@/components/SiteHeader";
+import SentenceItem from "@/components/SentenceItem";
+import Link from "next/link";
 
 interface Props {
   allPunchlines: (Punchline & { work: WorkMeta })[];
 }
 
 export default function FavoritesView({ allPunchlines }: Props) {
-  const { favorites } = useUserData();
+  const { isLoaded, favorites } = useUserData();
 
   const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
 
@@ -20,42 +21,35 @@ export default function FavoritesView({ allPunchlines }: Props) {
     .filter(Boolean) as (Punchline & { work: WorkMeta })[];
 
   return (
-    <div className="min-h-dvh">
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center justify-between">
-          <BackButton href="/" />
-          <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
-            お気に入り
-          </div>
-          <div className="w-10" />
-        </div>
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pb-6 pt-6 lg:pb-10 lg:pt-14">
+        <h1 className="text-[32px] font-black leading-[1.3] tracking-[0.02em] lg:text-[48px]">お気に入り</h1>
+        {isLoaded && items.length > 0 && (
+          <p className="mt-2 text-[13px] text-mute">
+            <span className="num text-ink">{items.length}</span>の一文
+          </p>
+        )}
       </div>
 
-      <div style={{ padding: "20px 20px 80px" }}>
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center" style={{ padding: "80px 20px" }}>
-            <div className="text-[40px] mb-4" style={{ opacity: 0.15 }}>♡</div>
-            <div className="font-gothic text-[14px] text-white/30 text-center">
-              お気に入りはまだありません
-            </div>
-            <div className="font-gothic text-[12px] text-white/15 text-center" style={{ marginTop: 6 }}>
-              ひとふみ画面のハートを<br />タップして保存できます
-            </div>
+      <div className="wrap">
+        {!isLoaded ? null : items.length === 0 ? (
+          <div className="max-w-[640px] border-t border-line pt-10 lg:pt-14">
+            <p className="text-[20px] font-bold leading-[1.6] lg:text-[24px]">お気に入りの一文はまだありません</p>
+            <p className="mt-2 text-[14px] leading-[1.9] text-mute">
+              一文のページでハートを押すと、ここに集まります。
+            </p>
+            <Link href="/" className="btn btn-solid mt-7">
+              一文を見に行く
+            </Link>
           </div>
         ) : (
-          <>
-            <div className="font-gothic text-[13px] text-white/25" style={{ marginBottom: 16 }}>
-              {items.length}件のお気に入り
-            </div>
-            <div className="grid grid-cols-2" style={{ gap: 12 }}>
-              {items.map((pl) => (
-                <PunchlineCard key={pl.id} punchline={pl} work={pl.work} />
-              ))}
-            </div>
-          </>
+          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+            {items.map((pl) => (
+              <SentenceItem key={pl.id} punchline={pl} work={pl.work} />
+            ))}
+          </div>
         )}
       </div>
     </div>

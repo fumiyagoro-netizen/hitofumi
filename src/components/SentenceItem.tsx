@@ -1,0 +1,54 @@
+import Link from "next/link";
+import type { Punchline, WorkMeta } from "@/types/content";
+import Phrases from "@/components/Phrases";
+
+type Size = "lg" | "md" | "sm";
+
+interface Props {
+  punchline: Pick<Punchline, "id" | "text">;
+  work?: Pick<WorkMeta, "title" | "author">;
+  size?: Size;
+  href?: string;
+  /** 上の罫を引かない（リストの先頭など） */
+  noRule?: boolean;
+  /** 作品名の代わりに出す補足（感情など） */
+  note?: string;
+}
+
+const textSize: Record<Size, string> = {
+  lg: "text-[24px] leading-[1.65] lg:text-[30px]",
+  md: "text-[19px] leading-[1.75] lg:text-[22px]",
+  sm: "text-[16px] leading-[1.8]",
+};
+
+/**
+ * 一文の行。明朝で大きく組み、下に作者『作品』。文節の途中では改行しない。
+ * 触れるとマーカーが引かれる。
+ */
+export default function SentenceItem({ punchline, work, size = "md", href, noRule = false, note }: Props) {
+  return (
+    <Link
+      href={href ?? `/punchline/${punchline.id}`}
+      className={`sentence-link group block no-underline ${noRule ? "" : "border-t border-line"} ${
+        size === "sm" ? "py-5" : "py-6 lg:py-8"
+      }`}
+    >
+      <p className={`sentence sentence-display whitespace-pre-line font-bold ${textSize[size]}`}>
+        <span className="sentence-text">
+          <Phrases text={punchline.text} />
+        </span>
+      </p>
+      {(work || note) && (
+        <p className="mt-3 text-[13px] leading-[1.6] text-mute">
+          {work && (
+            <>
+              {work.author}
+              <span className="font-mincho">『{work.title}』</span>
+            </>
+          )}
+          {note && <span className={work ? "ml-3" : ""}>{note}</span>}
+        </p>
+      )}
+    </Link>
+  );
+}

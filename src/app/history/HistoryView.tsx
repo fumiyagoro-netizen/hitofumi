@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
 import type { Punchline, WorkMeta } from "@/types/content";
-import BackButton from "@/components/BackButton";
+import SiteHeader from "@/components/SiteHeader";
+import Phrases from "@/components/Phrases";
 import Link from "next/link";
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 }
 
 export default function HistoryView({ allPunchlines, allWorks }: Props) {
-  const { history } = useUserData();
+  const { isLoaded, history } = useUserData();
 
   const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
   const workMap = useMemo(() => new Map(allWorks.map((w) => [w.work_id, w])), [allWorks]);
@@ -47,76 +48,47 @@ export default function HistoryView({ allPunchlines, allWorks }: Props) {
   };
 
   return (
-    <div className="min-h-dvh">
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center justify-between">
-          <BackButton href="/" />
-          <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
-            閲覧履歴
-          </div>
-          <div className="w-10" />
-        </div>
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pb-6 pt-6 lg:pb-10 lg:pt-14">
+        <h1 className="text-[32px] font-black leading-[1.3] tracking-[0.02em] lg:text-[48px]">履歴</h1>
+        {isLoaded && entries.length > 0 && <p className="mt-2 text-[13px] text-mute">ひらいた一文を新しい順に</p>}
       </div>
 
-      <div style={{ padding: "20px 20px 80px" }}>
-        {entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center" style={{ padding: "80px 20px" }}>
-            <div className="text-[40px] mb-4" style={{ opacity: 0.15 }}>📖</div>
-            <div className="font-gothic text-[14px] text-white/30 text-center">
-              まだ閲覧履歴がありません
-            </div>
-            <div className="font-gothic text-[12px] text-white/15 text-center" style={{ marginTop: 6 }}>
-              ひとふみをタップすると<br />ここに記録されます
-            </div>
+      <div className="wrap">
+        {!isLoaded ? null : entries.length === 0 ? (
+          <div className="max-w-[640px] border-t border-line pt-10 lg:pt-14">
+            <p className="text-[20px] font-bold leading-[1.6] lg:text-[24px]">まだ一文をひらいていません</p>
+            <p className="mt-2 text-[14px] leading-[1.9] text-mute">ひらいた一文が、新しい順にここに残ります。</p>
+            <Link href="/" className="btn btn-solid mt-7">
+              今日の一文を見る
+            </Link>
           </div>
         ) : (
-          <div className="flex flex-col" style={{ gap: 8 }}>
+          <ul className="grid lg:grid-cols-2 lg:gap-x-16">
             {entries.map((entry) => (
-              <Link
-                key={`${entry.punchlineId}-${entry.timestamp}`}
-                href={`/punchline/${entry.punchlineId}`}
-                className="flex items-start rounded-xl no-underline transition-transform duration-200 active:scale-[0.98]"
-                style={{
-                  padding: "14px 16px",
-                  background: "rgba(255,255,255,0.03)",
-                  border: "1px solid rgba(255,255,255,0.04)",
-                  gap: 12,
-                }}
-              >
-                <div
-                  className="rounded-lg shrink-0"
-                  style={{
-                    width: 6,
-                    height: 40,
-                    marginTop: 2,
-                    background: `linear-gradient(to bottom, ${entry.punchline.gradient[0]}, ${entry.punchline.gradient[1]})`,
-                  }}
-                />
-                <div className="flex-1 min-w-0">
-                  <div
-                    className="font-mincho text-[13px] text-white/70 leading-[1.6]"
-                    style={{
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical" as const,
-                      overflow: "hidden",
-                    }}
-                  >
-                    {entry.punchline.text}
-                  </div>
-                  <div className="font-gothic text-[10px] text-white/25" style={{ marginTop: 4 }}>
-                    {entry.work.author}「{entry.work.title}」
-                  </div>
-                </div>
-                <div className="font-gothic text-[10px] text-white/15 shrink-0 whitespace-nowrap">
-                  {formatTime(entry.timestamp)}
-                </div>
-              </Link>
+              <li key={`${entry.punchlineId}-${entry.timestamp}`}>
+                <Link
+                  href={`/punchline/${entry.punchlineId}`}
+                  className="sentence-link block border-t border-line py-5 no-underline lg:py-6"
+                >
+                  <p className="sentence line-clamp-2 whitespace-pre-line text-[17px] font-bold leading-[1.75] [word-break:keep-all] [overflow-wrap:anywhere] lg:text-[19px]">
+                    <span className="sentence-text">
+                      <Phrases text={entry.punchline.text} />
+                    </span>
+                  </p>
+                  <p className="mt-2.5 flex items-baseline justify-between gap-4 text-[13px] leading-[1.6] text-mute">
+                    <span className="min-w-0 truncate">
+                      {entry.work.author}
+                      <span className="font-mincho">『{entry.work.title}』</span>
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-[12px]">{formatTime(entry.timestamp)}</span>
+                  </p>
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

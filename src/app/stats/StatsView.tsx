@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
+import WorkRow from "@/components/WorkRow";
 import { useUserData } from "@/contexts/UserDataContext";
 import type { Punchline, WorkMeta } from "@/types/content";
 import type { ReadingProgress } from "@/lib/storage";
@@ -60,7 +62,7 @@ interface Props {
 }
 
 export default function StatsView({ allPunchlines, allWorks }: Props) {
-  const { favorites, history, readWorks, readingProgress, bookmarks } =
+  const { isLoaded, favorites, history, readWorks, readingProgress, bookmarks } =
     useUserData();
 
   // ----- Reading Summary -----
@@ -132,254 +134,83 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
       .filter(Boolean) as { work: (typeof allWorks)[number]; ratio: number }[];
   }, [readWorks, readingProgress, allWorks]);
 
-  return (
-    <div className="animate-fade-up" style={{ minHeight: "100dvh" }}>
-      {/* Header */}
-      <header
-        className="sticky top-0 z-50 flex items-center justify-between bg-[rgba(19,19,22,0.88)] backdrop-blur-[20px]"
-        style={{ padding: "16px 24px" }}
-      >
-        <Link
-          href="/"
-          className="flex items-center no-underline"
-          style={{ gap: 8 }}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="rgba(255,255,255,0.5)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          <span className="font-gothic text-sm text-white/50">ホーム</span>
-        </Link>
-        <div className="font-gothic text-sm font-bold text-white/90">
-          読書統計
-        </div>
-        <div style={{ width: 60 }} />
-      </header>
+  const today = days[days.length - 1];
 
-      <div style={{ padding: "8px 24px 60px" }}>
+  return (
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pb-10 pt-6 lg:pb-14 lg:pt-14">
+        <h1 className="text-[32px] font-black leading-[1.3] tracking-[0.02em] lg:text-[48px]">読書の記録</h1>
+        <p className="mt-2 text-[13px] text-mute">この端末に残っている記録から数えています</p>
+      </div>
+
+      <div className="wrap">
         {/* ── 読書サマリー ── */}
-        <section style={{ marginBottom: 32 }}>
-          <h2
-            className="font-mincho text-base font-bold text-white/90"
-            style={{ marginBottom: 16 }}
-          >
-            読書サマリー
-          </h2>
-          <div
-            className="grid"
-            style={{
-              gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
-              gap: 10,
-            }}
-          >
-            <StatCard label="読み始めた作品" value={totalStarted} />
-            <StatCard label="読了した作品" value={totalCompleted} />
-            <StatCard
-              label="読んだひとふみ"
-              value={uniquePunchlinesViewed}
-            />
-            <StatCard label="お気に入り" value={totalFavorites} />
-            <StatCard label="ブックマーク" value={totalBookmarks} />
-          </div>
+        <section className="pb-16 lg:pb-24">
+          <h2 className="sr-only">読書サマリー</h2>
+          <dl className="grid grid-cols-2 border-t border-ink sm:grid-cols-3 lg:grid-cols-5">
+            <StatCell label="読み始めた作品" value={totalStarted} unit="作品" ready={isLoaded} />
+            <StatCell label="読了した作品" value={totalCompleted} unit="作品" ready={isLoaded} />
+            <StatCell label="ひらいた一文" value={uniquePunchlinesViewed} unit="文" ready={isLoaded} />
+            <StatCell label="お気に入り" value={totalFavorites} unit="文" ready={isLoaded} />
+            <StatCell label="貼った付箋" value={totalBookmarks} unit="件" ready={isLoaded} />
+          </dl>
         </section>
 
         {/* ── 読書グラフ (7日間) ── */}
-        <section style={{ marginBottom: 32 }}>
-          <h2
-            className="font-mincho text-base font-bold text-white/90"
-            style={{ marginBottom: 16 }}
-          >
-            読書グラフ
-          </h2>
-          <div
-            className="rounded-2xl"
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.07)",
-              padding: "20px 16px 12px",
-            }}
-          >
-            <div className="font-gothic text-xs text-white/40" style={{ marginBottom: 12 }}>
-              直近7日間の閲覧数
-            </div>
-            <div
-              className="flex items-end justify-between"
-              style={{ height: 120, gap: 6 }}
-            >
-              {dayData.map((d) => (
-                <div
-                  key={d.date}
-                  className="flex flex-col items-center flex-1"
-                  style={{ gap: 6 }}
-                >
+        <section className="pb-16 lg:pb-24">
+          <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">読書グラフ</h2>
+          <p className="mt-1.5 text-[13px] text-mute">直近7日間にひらいた一文の数</p>
+          <div className="mt-6 flex h-[180px] max-w-[720px] items-end gap-2 border-b border-ink pb-0 sm:gap-4 lg:mt-8 lg:h-[220px]">
+            {dayData.map((d) => {
+              const pct = (d.count / maxCount) * 100;
+              return (
+                <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                  <span className={`num text-[13px] ${d.count > 0 ? "text-ink" : "text-mute"}`}>
+                    {isLoaded && d.count > 0 ? d.count : ""}
+                  </span>
                   <div
-                    className="font-gothic text-[10px] text-white/50"
-                    style={{ minHeight: 16 }}
-                  >
-                    {d.count > 0 ? d.count : ""}
-                  </div>
-                  <div
-                    className="w-full rounded-t-md"
-                    style={{
-                      height: `${Math.max(4, (d.count / maxCount) * 80)}px`,
-                      background:
-                        d.count > 0
-                          ? "var(--color-accent)"
-                          : "rgba(255,255,255,0.08)",
-                      transition: "height 0.3s ease",
-                    }}
+                    className={`w-full max-w-[48px] rounded-t-[4px] transition-[height] duration-300 ${
+                      d.count > 0 ? "bg-ink" : "bg-line"
+                    }`}
+                    style={{ height: d.count > 0 ? `${Math.max(4, pct * 0.8)}%` : "3px" }}
                   />
-                  <div className="font-gothic text-[10px] text-white/30">
-                    {dayLabel(d.date)}
-                  </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
+          </div>
+          <div className="flex max-w-[720px] gap-2 pt-2 sm:gap-4">
+            {dayData.map((d) => (
+              <span
+                key={d.date}
+                className={`flex-1 text-center text-[12px] ${d.date === today ? "font-bold text-ink" : "text-mute"}`}
+              >
+                {/* 曜日はサーバーと端末で時差がずれるので、端末の記録を読んでから出す */}
+                {isLoaded ? (d.date === today ? "今日" : dayLabel(d.date)) : "\u00a0"}
+              </span>
+            ))}
           </div>
         </section>
 
         {/* ── お気に入りの傾向 ── */}
-        <section style={{ marginBottom: 32 }}>
-          <h2
-            className="font-mincho text-base font-bold text-white/90"
-            style={{ marginBottom: 16 }}
-          >
-            お気に入りの傾向
-          </h2>
+        <section className="pb-16 lg:pb-24">
+          <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">お気に入りの傾向</h2>
 
-          {topEmotions.length === 0 && topAuthors.length === 0 ? (
-            <div
-              className="rounded-2xl font-gothic text-sm text-white/30 text-center"
-              style={{
-                padding: "32px 16px",
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.07)",
-              }}
-            >
-              お気に入りを追加すると傾向が表示されます
+          {!isLoaded ? null : topEmotions.length === 0 && topAuthors.length === 0 ? (
+            <div className="mt-6 max-w-[640px] border-t border-line pt-8">
+              <p className="text-[15px] leading-[1.9] text-mute">お気に入りを追加すると傾向が表示されます。</p>
+              <Link href="/" className="btn btn-line btn-sm mt-5">
+                一文を見に行く
+              </Link>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {/* Emotions */}
+            <div className="mt-6 grid gap-12 lg:mt-8 lg:grid-cols-2 lg:gap-16">
               {topEmotions.length > 0 && (
-                <div
-                  className="rounded-2xl"
-                  style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.07)",
-                    padding: 16,
-                  }}
-                >
-                  <div
-                    className="font-gothic text-xs text-white/40"
-                    style={{ marginBottom: 12 }}
-                  >
-                    好きな感情タグ
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    {topEmotions.map(([emotion, count]) => {
-                      const maxE = topEmotions[0][1];
-                      return (
-                        <div key={emotion}>
-                          <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-                            <span className="font-gothic text-xs text-white/70">
-                              {emotion}
-                            </span>
-                            <span className="font-gothic text-[10px] text-white/40">
-                              {count}
-                            </span>
-                          </div>
-                          <div
-                            className="rounded-full overflow-hidden"
-                            style={{
-                              height: 4,
-                              background: "rgba(255,255,255,0.08)",
-                            }}
-                          >
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${(count / maxE) * 100}%`,
-                                background: "var(--color-accent)",
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <RankList title="好きな感情タグ" rows={topEmotions} hrefFor={(e) => `/search?q=${encodeURIComponent(e)}`} />
               )}
-
-              {/* Authors */}
               {topAuthors.length > 0 && (
-                <div
-                  className="rounded-2xl"
-                  style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.07)",
-                    padding: 16,
-                  }}
-                >
-                  <div
-                    className="font-gothic text-xs text-white/40"
-                    style={{ marginBottom: 12 }}
-                  >
-                    好きな作者
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    {topAuthors.map(([author, count]) => {
-                      const maxA = topAuthors[0][1];
-                      return (
-                        <div key={author}>
-                          <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
-                            <span className="font-gothic text-xs text-white/70">
-                              {author}
-                            </span>
-                            <span className="font-gothic text-[10px] text-white/40">
-                              {count}
-                            </span>
-                          </div>
-                          <div
-                            className="rounded-full overflow-hidden"
-                            style={{
-                              height: 4,
-                              background: "rgba(255,255,255,0.08)",
-                            }}
-                          >
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${(count / maxA) * 100}%`,
-                                background: "var(--color-accent-green)",
-                              }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                <RankList title="好きな作者" rows={topAuthors} hrefFor={(a) => `/author/${encodeURIComponent(a)}`} />
               )}
             </div>
           )}
@@ -387,85 +218,27 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
 
         {/* ── 作品の進捗 ── */}
         <section>
-          <h2
-            className="font-mincho text-base font-bold text-white/90"
-            style={{ marginBottom: 16 }}
-          >
-            作品の進捗
-          </h2>
+          <h2 className="mb-4 text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:mb-6 lg:text-[26px]">作品の進捗</h2>
 
-          {workProgressList.length === 0 ? (
-            <div
-              className="rounded-2xl font-gothic text-sm text-white/30 text-center"
-              style={{
-                padding: "32px 16px",
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.07)",
-              }}
-            >
-              作品を読み始めると進捗が表示されます
+          {!isLoaded ? null : workProgressList.length === 0 ? (
+            <div className="max-w-[640px] border-t border-line pt-8">
+              <p className="text-[15px] leading-[1.9] text-mute">作品を読み始めると進捗が表示されます。</p>
+              <Link href="/works" className="btn btn-line btn-sm mt-5">
+                作品をさがす
+              </Link>
             </div>
           ) : (
-            <div
-              style={{ display: "flex", flexDirection: "column", gap: 10 }}
-            >
+            <div className="grid lg:grid-cols-2 lg:gap-x-16">
               {workProgressList.map(({ work, ratio }) => {
-                const pct = Math.round(ratio * 100);
-                const isComplete = pct >= 95;
+                const isComplete = Math.round(ratio * 100) >= 95;
                 return (
-                  <Link
+                  <WorkRow
                     key={work.work_id}
+                    work={work}
                     href={`/work/${work.work_id}/read`}
-                    className="rounded-2xl no-underline transition-transform duration-200 hover:scale-[1.01] active:scale-[0.99]"
-                    style={{
-                      display: "block",
-                      background: "rgba(255,255,255,0.04)",
-                      border: "1px solid rgba(255,255,255,0.07)",
-                      padding: 16,
-                    }}
-                  >
-                    <div
-                      className="flex items-center justify-between"
-                      style={{ marginBottom: 4 }}
-                    >
-                      <div>
-                        <div className="font-mincho text-sm font-bold text-white/85">
-                          {work.title}
-                        </div>
-                        <div className="font-gothic text-[11px] text-white/40">
-                          {work.author}
-                        </div>
-                      </div>
-                      <div
-                        className="font-gothic text-xs font-semibold"
-                        style={{
-                          color: isComplete
-                            ? "var(--color-accent-green)"
-                            : "var(--color-accent)",
-                        }}
-                      >
-                        {isComplete ? "読了" : `${pct}%`}
-                      </div>
-                    </div>
-                    <div
-                      className="rounded-full overflow-hidden"
-                      style={{
-                        height: 4,
-                        background: "rgba(255,255,255,0.08)",
-                      }}
-                    >
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.min(pct, 100)}%`,
-                          background: isComplete
-                            ? "var(--color-accent-green)"
-                            : "var(--color-accent)",
-                          transition: "width 0.3s ease",
-                        }}
-                      />
-                    </div>
-                  </Link>
+                    progress={ratio}
+                    note={isComplete ? "読了" : undefined}
+                  />
                 );
               })}
             </div>
@@ -480,23 +253,46 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function StatCard({ label, value }: { label: string; value: number }) {
+function StatCell({ label, value, unit, ready }: { label: string; value: number; unit: string; ready: boolean }) {
   return (
-    <div
-      className="rounded-2xl"
-      style={{
-        background: "rgba(255,255,255,0.04)",
-        border: "1px solid rgba(255,255,255,0.07)",
-        padding: "16px 14px",
-      }}
-    >
-      <div
-        className="font-gothic text-2xl font-bold"
-        style={{ color: "var(--color-accent)", marginBottom: 4 }}
-      >
-        {value}
-      </div>
-      <div className="font-gothic text-[11px] text-white/40">{label}</div>
+    <div className="border-b border-line pb-5 pt-3">
+      <dt className="text-[12px] text-mute">{label}</dt>
+      <dd className="mt-1.5 text-[12px]">
+        <span className="num mr-0.5 text-[32px] font-medium leading-none lg:text-[40px]">{ready ? value : "–"}</span>
+        {unit}
+      </dd>
+    </div>
+  );
+}
+
+function RankList({
+  title,
+  rows,
+  hrefFor,
+}: {
+  title: string;
+  rows: [string, number][];
+  hrefFor: (key: string) => string;
+}) {
+  const max = rows[0]?.[1] ?? 1;
+  return (
+    <div>
+      <h3 className="mb-2 text-[15px] font-black">{title}</h3>
+      <ol>
+        {rows.map(([key, count]) => (
+          <li key={key} className="border-t border-line">
+            <Link href={hrefFor(key)} className="press group block py-3.5 no-underline">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="truncate text-[15px] font-bold underline-offset-4 group-hover:underline">{key}</span>
+                <span className="num shrink-0 text-[15px]">{count}</span>
+              </div>
+              <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-line">
+                <div className="h-full rounded-full bg-ink" style={{ width: `${(count / max) * 100}%` }} />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

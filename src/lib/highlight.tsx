@@ -1,123 +1,307 @@
-import React from "react";
+import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
 
 /**
- * テキスト行を付箋のハイライト付きでレンダリング。
- * ブックマークの excerpt にマッチする部分を黄色いハイライトで囲む。
+ * 本文に印をつける: 作品の一文（蛍光ペンの線）と、読者が貼った付箋（黄色い下地）。
+ * 一文は「読みやすく」の文から選ばれているので、空白・記号・ルビの違いを無視して探す。
+ * 原文で読んでいてそのままでは見つからない一文は、「読みやすく」の同じ行に当たる原文の行から、
+ * 句読点で区切ったまとまりのうち一文にいちばん似ている部分に印をつける（似ていなければつけない）。
  */
-export function renderLineWithHighlights(
-  line: string,
+
+export type MarkKind = "pl" | "bm";
+
+export interface MarkRange {
+  start: number;
+  end: number;
+  kind: MarkKind;
+  id: string;
+}
+
+/** 行ごとの印（行の番号 → 印） */
+export type LineMarks = Map<number, MarkRange[]>;
+
+const RUBY = /（[ぁ-んァ-ヶー、・]+）/y;
+/** 一文を探すときに無視する字（空白・かぎかっこ・句読点など） */
+const LOOSE_SKIP = /[\s　「」『』（）()、。，．,.！？!?…―ー—・]/;
+/** 一文の前後に付けてよい字 */
+const OPEN = /[「『（(]/;
+const CLOSE = /[、。！？!?」』）)…―]/;
+
+/** ルビ（と、loose なら記号）を除いた字と、元の文での位置 */
+function normalizeWithMap(line: string, loose: boolean): { text: string; map: number[] } {
+  let text = "";
+  const map: number[] = [];
+  for (let i = 0; i < line.length; i++) {
+    RUBY.lastIndex = i;
+    const m = RUBY.exec(line);
+    if (m) {
+      i += m[0].length - 1;
+      continue;
+    }
+    const c = line[i];
+    if (loose && LOOSE_SKIP.test(c)) continue;
+    text += c;
+    map.push(i);
+  }
+  return { text, map };
+}
+
+function normalize(text: string, loose: boolean): string {
+  return normalizeWithMap(text, loose).text;
+}
+
+/** 行の中で needle が見つかった範囲（元の文の位置）。見つからなければ null */
+function locate(line: string, norm: { text: string; map: number[] }, needle: string, loose: boolean): { start: number; end: number } | null {
+  if (needle.length < 2) return null;
+  const idx = norm.text.indexOf(needle);
+  if (idx < 0) return null;
+  let start = norm.map[idx];
+  let end = norm.map[idx + needle.length - 1] + 1;
+  // 直後のルビは一緒に
+  RUBY.lastIndex = end;
+  const ruby = RUBY.exec(line);
+  if (ruby) end += ruby[0].length;
+  if (loose) {
+    // 句読点・閉じかっこまで、開きかっこから
+    while (end < line.length && CLOSE.test(line[end])) end++;
+    if (start > 0 && OPEN.test(line[start - 1])) start--;
+  }
+  return { start, end };
+}
+
+/** 2 文字ずつの組（数つき） */
+function bigrams(text: string): Map<string, number> {
+  const m = new Map<string, number>();
+  for (let i = 0; i < text.length - 1; i++) {
+    const b = text.slice(i, i + 2);
+    m.set(b, (m.get(b) ?? 0) + 1);
+  }
+  return m;
+}
+
+/** 似ている度合い（0〜1）。2 文字ずつの組がどれだけ重なるか */
+function similarity(a: Map<string, number>, aCount: number, text: string): number {
+  const b = bigrams(text);
+  let bCount = 0;
+  let inter = 0;
+  for (const [k, v] of b) {
+    bCount += v;
+    inter += Math.min(v, a.get(k) ?? 0);
+  }
+  return aCount + bCount > 0 ? (2 * inter) / (aCount + bCount) : 0;
+}
+
+/** これ以上似ていれば同じ文とみなす（全作品の例を目で確かめて決めた値） */
+const ALIGN_MIN = 0.55;
+/** 行の位置の比率から見当をつけた行のまわりを、全体の行数のこの割合だけ探す */
+const ALIGN_REACH = 0.03;
+/** 見当をつけた行のまわり（同じ行番号の前後 2 行より遠い）で採る似ている度合いの下限 */
+const ALIGN_MIN_FAR = 0.65;
+/** まとまりの区切り（この字のあとで始まり・終わる） */
+const CLAUSE_END = "、。！？!?」』　 ―…";
+const CLAUSE_OPEN = "「『";
+
+interface ClauseRange {
+  start: number;
+  end: number;
+  score: number;
+}
+
+/** 原文の行の中で、一文（needle）にいちばん似ている句読点区切りの範囲 */
+function bestClauseRange(line: string, needle: string): ClauseRange | null {
+  // ルビの中は区切りにしない
+  const inRuby = new Uint8Array(line.length + 1);
+  for (const m of line.matchAll(/（[ぁ-んァ-ヶー、・]+）/g)) {
+    for (let i = m.index + 1; i < m.index + m[0].length; i++) inRuby[i] = 1;
+  }
+  const starts = [0];
+  const ends: number[] = [];
+  for (let i = 0; i < line.length; i++) {
+    if (inRuby[i]) continue;
+    const c = line[i];
+    if (CLAUSE_END.includes(c)) {
+      starts.push(i + 1);
+      ends.push(i + 1);
+    } else if (CLAUSE_OPEN.includes(c)) {
+      starts.push(i + 1);
+    }
+  }
+  ends.push(line.length);
+
+  // 行を一度だけ整えて、区切りの位置を整えたあとの位置に直す
+  const norm = normalizeWithMap(line, true);
+  const before = new Int32Array(line.length + 1);
+  for (let i = 0, k = 0; i <= line.length; i++) {
+    while (k < norm.map.length && norm.map[k] < i) k++;
+    before[i] = k;
+  }
+  const minLen = needle.length * 0.6;
+  const maxLen = needle.length * 1.6;
+
+  const a = bigrams(needle);
+  let aCount = 0;
+  for (const v of a.values()) aCount += v;
+  let best: ClauseRange | null = null;
+  for (const st of starts) {
+    const ns = before[st];
+    // ends は前から順に並んでいる: 短すぎるものは飛ばし、長すぎたら止める
+    for (const en of ends) {
+      if (en <= st) continue;
+      const len = before[en] - ns;
+      if (len < minLen) continue;
+      if (len > maxLen) break;
+      const score = similarity(a, aCount, norm.text.slice(ns, before[en]));
+      if (!best || score > best.score) best = { start: st, end: en, score };
+    }
+  }
+  if (!best) return null;
+  // 前の空白・ダッシュは含めない
+  while (best.start < best.end && /[\s　―]/.test(line[best.start])) best.start++;
+  return best;
+}
+
+function pushMark(marks: LineMarks, li: number, mark: MarkRange) {
+  const list = marks.get(li);
+  if (list) list.push(mark);
+  else marks.set(li, [mark]);
+}
+
+/**
+ * 作品の全部の章について、一文と付箋の位置を探す。
+ * 一文は作品の中で最初に見つかった1か所だけ（章の割り当ては当てにならないので全章を探す）。
+ */
+export function computeWorkMarks(
+  texts: string[],
+  punchlines: { id: string; text: string }[],
   bookmarks: Bookmark[],
-  sectionIndex: number,
-): React.ReactNode[] {
-  if (bookmarks.length === 0) {
-    return renderWithRuby(line);
-  }
+  /** 原文で読んでいるときの「読みやすく」の本文（章ごと）。一文を原文に当てるのに使う */
+  alignTexts?: (string | undefined)[],
+): { marks: LineMarks[]; punchlineSection: Map<string, number> } {
+  const needles = punchlines
+    .map((p) => ({ id: p.id, needle: normalize(p.text, true) }))
+    .filter((p) => p.needle.length >= 4);
+  const found = new Set<string>();
+  const punchlineSection = new Map<string, number>();
 
-  // Collect all bookmark matches in this line
-  const matches: { start: number; end: number; bookmarkId: string }[] = [];
+  const marks = texts.map((text, si) => {
+    const lineMarks: LineMarks = new Map();
+    const lines = text.split("\n");
+    const sectionBookmarks = bookmarks.filter((b) => b.sectionIndex === si);
 
-  for (const bm of bookmarks) {
-    if (bm.sectionIndex !== sectionIndex) continue;
-    // Remove ruby reading annotations for matching
-    const cleanExcerpt = bm.excerpt.replace(/（[ぁ-んァ-ヶー、・]+）/g, "");
-    const cleanLine = line.replace(/（[ぁ-んァ-ヶー、・]+）/g, "");
-
-    const idx = cleanLine.indexOf(cleanExcerpt);
-    if (idx === -1) continue;
-
-    // Map back to original string positions
-    let origStart = 0;
-    let cleanPos = 0;
-    for (let i = 0; i < line.length && cleanPos < idx; i++) {
-      const rubyMatch = line.slice(i).match(/^（[ぁ-んァ-ヶー、・]+）/);
-      if (rubyMatch) {
-        i += rubyMatch[0].length - 1;
-        continue;
+    lines.forEach((line, li) => {
+      if (!line) return;
+      if (needles.length > found.size) {
+        const loose = normalizeWithMap(line, true);
+        for (const p of needles) {
+          if (found.has(p.id)) continue;
+          const r = locate(line, loose, p.needle, true);
+          if (r) {
+            found.add(p.id);
+            punchlineSection.set(p.id, si);
+            pushMark(lineMarks, li, { ...r, kind: "pl", id: p.id });
+          }
+        }
       }
-      cleanPos++;
-      origStart = i + 1;
-    }
-
-    let origEnd = origStart;
-    let cleanEndPos = 0;
-    for (let i = origStart; i < line.length && cleanEndPos < cleanExcerpt.length; i++) {
-      const rubyMatch = line.slice(i).match(/^（[ぁ-んァ-ヶー、・]+）/);
-      if (rubyMatch) {
-        i += rubyMatch[0].length - 1;
-        origEnd = i + 1;
-        continue;
+      if (sectionBookmarks.length > 0) {
+        const strict = normalizeWithMap(line, false);
+        for (const b of sectionBookmarks) {
+          const r = locate(line, strict, normalize(b.excerpt, false), false);
+          if (r) pushMark(lineMarks, li, { ...r, kind: "bm", id: b.id });
+        }
       }
-      cleanEndPos++;
-      origEnd = i + 1;
+    });
+    return lineMarks;
+  });
+
+  // 原文でそのままは見つからない一文: 「読みやすく」の同じ行 → 原文の行の似ている部分
+  if (alignTexts && found.size < needles.length) {
+    const readableLines = alignTexts.map((t) => (t ? t.split("\n").map((l) => normalize(l, true)) : null));
+    for (const p of needles) {
+      if (found.has(p.id)) continue;
+      let best: (ClauseRange & { si: number; li: number }) | null = null;
+      for (let si = 0; si < readableLines.length; si++) {
+        const rLines = readableLines[si];
+        if (!rLines) continue;
+        const li = rLines.findIndex((l) => l.includes(p.needle));
+        if (li < 0) continue;
+        const oLines = texts[si].split("\n");
+        // 行の数が同じなら同じ行。違うときは前後 2 行と、行の位置の比率から見当をつけた行の前後も見る
+        const candidates = new Map<number, number>();
+        if (rLines.length === oLines.length) {
+          candidates.set(li, ALIGN_MIN);
+        } else {
+          const center = Math.round((li * (oLines.length - 1)) / Math.max(1, rLines.length - 1));
+          const reach = Math.max(2, Math.ceil(oLines.length * ALIGN_REACH));
+          for (let oi = center - reach; oi <= center + reach; oi++) candidates.set(oi, ALIGN_MIN_FAR);
+          for (let oi = li - 2; oi <= li + 2; oi++) candidates.set(oi, ALIGN_MIN);
+        }
+        for (const [oi, min] of candidates) {
+          if (oi < 0 || oi >= oLines.length || !oLines[oi]) continue;
+          const r = bestClauseRange(oLines[oi], p.needle);
+          if (r && r.score >= min && (!best || r.score > best.score)) best = { ...r, si, li: oi };
+        }
+      }
+      if (best) {
+        found.add(p.id);
+        punchlineSection.set(p.id, best.si);
+        pushMark(marks[best.si], best.li, { start: best.start, end: best.end, kind: "pl", id: p.id });
+      }
     }
-
-    matches.push({ start: origStart, end: origEnd, bookmarkId: bm.id });
   }
 
-  if (matches.length === 0) {
-    return renderWithRuby(line);
+  return { marks, punchlineSection };
+}
+
+/** 2 組の印を章・行ごとに重ねる */
+export function mergeMarks(a: LineMarks[], b: LineMarks[]): LineMarks[] {
+  return a.map((lineMarks, si) => {
+    const other = b[si];
+    if (!other || other.size === 0) return lineMarks;
+    if (lineMarks.size === 0) return other;
+    const merged: LineMarks = new Map(lineMarks);
+    for (const [li, ranges] of other) merged.set(li, [...(merged.get(li) ?? []), ...ranges]);
+    return merged;
+  });
+}
+
+/** 行を印つきで描く（重なった印は、区切った部分ごとに両方の印をつける） */
+export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined): React.ReactNode[] {
+  if (!ranges || ranges.length === 0) return renderWithRuby(line);
+
+  const cuts = new Set<number>([0, line.length]);
+  for (const r of ranges) {
+    cuts.add(r.start);
+    cuts.add(r.end);
   }
+  const points = Array.from(cuts).sort((a, b) => a - b);
+  const seenBookmarks = new Set<string>();
+  const seenPunchlines = new Set<string>();
+  const out: React.ReactNode[] = [];
 
-  // Sort by position and remove overlaps
-  matches.sort((a, b) => a.start - b.start);
-  const merged: typeof matches = [];
-  for (const m of matches) {
-    const last = merged[merged.length - 1];
-    if (last && m.start < last.end) continue; // skip overlapping
-    merged.push(m);
-  }
-
-  // Build result with highlights
-  const result: React.ReactNode[] = [];
-  let pos = 0;
-
-  for (const m of merged) {
-    // Text before highlight
-    if (m.start > pos) {
-      result.push(...renderWithRuby(line.slice(pos, m.start)));
+  for (let k = 0; k < points.length - 1; k++) {
+    const a = points[k];
+    const b = points[k + 1];
+    if (a >= b) continue;
+    const seg = line.slice(a, b);
+    const covering = ranges.filter((r) => r.start <= a && r.end >= b);
+    if (covering.length === 0) {
+      out.push(<Fragment key={`t${a}`}>{renderWithRuby(seg)}</Fragment>);
+      continue;
     }
-
-    // Highlighted span
-    const highlightedText = line.slice(m.start, m.end);
-    result.push(
-      <span
-        key={`hl-${m.bookmarkId}`}
-        id={`bookmark-${m.bookmarkId}`}
-        style={{
-          background: "rgba(253,203,110,0.18)",
-          borderBottom: "2px solid rgba(253,203,110,0.5)",
-          borderRadius: 2,
-          padding: "1px 0",
-          position: "relative",
-        }}
-      >
-        {renderWithRuby(highlightedText)}
-        <span
-          style={{
-            position: "absolute",
-            top: -2,
-            left: -2,
-            width: 8,
-            height: 8,
-            pointerEvents: "none",
-          }}
-        >
-          <svg width="8" height="8" viewBox="0 0 24 24" fill="#FDCB6E" stroke="none">
-            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-        </span>
-      </span>
+    const pl = covering.find((r) => r.kind === "pl");
+    const bm = covering.find((r) => r.kind === "bm");
+    // 付箋・一文へ飛ぶときの目印は、その印の最初の部分に
+    const bmId = bm && !seenBookmarks.has(bm.id) ? `bookmark-${bm.id}` : undefined;
+    if (bm) seenBookmarks.add(bm.id);
+    const plFirst = pl && !seenPunchlines.has(pl.id) ? pl.id : undefined;
+    if (pl) seenPunchlines.add(pl.id);
+    const cls = [pl ? "pl-mark" : "", bm ? "bm-highlight" : ""].filter(Boolean).join(" ");
+    out.push(
+      <span key={`m${a}`} id={bmId} data-pl={plFirst} className={cls}>
+        {renderWithRuby(seg)}
+      </span>,
     );
-
-    pos = m.end;
   }
-
-  // Remaining text
-  if (pos < line.length) {
-    result.push(...renderWithRuby(line.slice(pos)));
-  }
-
-  return result;
+  return out;
 }

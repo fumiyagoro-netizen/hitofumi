@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import type { Punchline, WorkMeta } from "@/types/content";
 import ShareCard, { shareAsImage } from "./ShareCard";
+import Icon from "@/components/Icon";
 
 interface ShareModalProps {
   punchline: Punchline;
@@ -60,118 +62,65 @@ export default function ShareModal({ punchline, work, onClose }: ShareModalProps
     }
   }, [punchline, work, showToast]);
 
-  return (
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // 一文ページの縦スクロールの中に置くと重なりがずれるので、body の直下に出す
+  return createPortal(
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 100,
-        display: "flex",
-        alignItems: "flex-end",
-        justifyContent: "center",
-        background: "rgba(0,0,0,0.6)",
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
-        animation: "fadeIn 0.2s ease",
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="シェア"
+      className="animate-fade-in fixed inset-0 z-[300] flex items-end justify-center bg-black/50 lg:items-center"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        style={{
-          width: "100%",
-          maxWidth: 420,
-          background: "#1a1a1f",
-          borderRadius: "20px 20px 0 0",
-          padding: "24px 20px 40px",
-          animation: "slideUp 0.3s ease",
-        }}
+        className="animate-sheet-up relative w-full max-w-[440px] rounded-t-[28px] bg-ground px-5 pt-3 text-ink lg:rounded-[28px] lg:pb-6"
+        style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}
       >
-        {/* Handle bar */}
-        <div
-          style={{
-            width: 36,
-            height: 4,
-            borderRadius: 2,
-            background: "rgba(255,255,255,0.2)",
-            margin: "0 auto 20px",
-          }}
-        />
-
-        {/* Card preview */}
-        <div style={{ marginBottom: 20, borderRadius: 12, overflow: "hidden" }}>
-          <ShareCard
-            punchline={punchline}
-            work={work}
-            onReady={handleCanvasReady}
-          />
+        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line lg:hidden" aria-hidden />
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-[15px] font-bold">シェア</h2>
+          <button type="button" onClick={onClose} className="icon-btn -mr-2" aria-label="閉じる">
+            <Icon name="close" size={20} />
+          </button>
         </div>
 
-        {/* Action buttons */}
-        <div style={{ display: "flex", gap: 12 }}>
-          <button
-            onClick={handleShareText}
-            style={{
-              flex: 1,
-              padding: "14px 16px",
-              borderRadius: 12,
-              border: "1px solid rgba(255,255,255,0.1)",
-              background: "rgba(255,255,255,0.06)",
-              color: "#fff",
-              fontSize: 14,
-              fontFamily: "var(--font-gothic), sans-serif",
-              fontWeight: 600,
-              cursor: "pointer",
-              transition: "background 0.15s",
-            }}
-          >
-            {"\u30C6\u30AD\u30B9\u30C8\u3092\u30B7\u30A7\u30A2"}
+        <div className="overflow-hidden rounded-2xl shadow-[0_0_0_1px_var(--line)]">
+          <ShareCard punchline={punchline} work={work} onReady={handleCanvasReady} />
+        </div>
+
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={handleShareText} className="btn btn-line flex-1 px-4">
+            テキストをシェア
           </button>
           <button
+            type="button"
             onClick={handleSaveImage}
             disabled={saving}
-            style={{
-              flex: 1,
-              padding: "14px 16px",
-              borderRadius: 12,
-              border: "none",
-              background: "linear-gradient(135deg, #6C5CE7, #A29BFE)",
-              color: "#fff",
-              fontSize: 14,
-              fontFamily: "var(--font-gothic), sans-serif",
-              fontWeight: 600,
-              cursor: saving ? "wait" : "pointer",
-              opacity: saving ? 0.6 : 1,
-              transition: "opacity 0.15s",
-            }}
+            className="btn btn-solid flex-1 px-4 disabled:cursor-wait disabled:opacity-60"
           >
-            {saving ? "\u4FDD\u5B58\u4E2D..." : "\u753B\u50CF\u3092\u4FDD\u5B58"}
+            {saving ? "保存中…" : "画像を保存"}
           </button>
         </div>
 
-        {/* Toast */}
         {toast && (
           <div
-            style={{
-              position: "absolute",
-              bottom: 120,
-              left: "50%",
-              transform: "translateX(-50%)",
-              background: "rgba(0,0,0,0.85)",
-              color: "#fff",
-              padding: "10px 20px",
-              borderRadius: 20,
-              fontSize: 13,
-              fontFamily: "var(--font-gothic), sans-serif",
-              animation: "fadeIn 0.2s ease",
-              whiteSpace: "nowrap",
-            }}
+            role="status"
+            className="animate-fade-in pointer-events-none absolute inset-x-0 bottom-[100px] flex justify-center"
           >
-            {toast}
+            <span className="rounded-full bg-ink px-5 py-2.5 text-[13px] font-medium text-on-ink">{toast}</span>
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

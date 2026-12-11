@@ -7,7 +7,7 @@ interface Props {
   className?: string;
 }
 
-/** 作家画像。画像がない場合は人物アイコンを表示 */
+/** 作家画像。画像がない場合は名前の一文字目を置く */
 export default function AuthorImage({ src, name, size = 64, className }: Props) {
   if (src) {
     return (
@@ -22,30 +22,14 @@ export default function AuthorImage({ src, name, size = 64, className }: Props) 
     );
   }
 
-  // Fallback: person icon
   return (
     <div
-      className={`rounded-full flex items-center justify-center ${className ?? ""}`}
-      style={{
-        width: size,
-        height: size,
-        background: "rgba(255,255,255,0.06)",
-        border: "1px solid rgba(255,255,255,0.08)",
-      }}
+      role="img"
+      aria-label={name}
+      className={`flex items-center justify-center rounded-full bg-surface font-mincho font-bold text-mute ${className ?? ""}`}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
     >
-      <svg
-        width={size * 0.5}
-        height={size * 0.5}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="rgba(255,255,255,0.25)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
+      {Array.from(name)[0]}
     </div>
   );
 }

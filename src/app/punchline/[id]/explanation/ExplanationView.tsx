@@ -1,10 +1,12 @@
 "use client";
 
-import type { Punchline, WorkMeta } from "@/types/content";
-import BackButton from "@/components/BackButton";
-import Breadcrumbs from "@/components/Breadcrumbs";
-import PunchlineCard from "@/components/PunchlineCard";
 import Link from "next/link";
+import type { Punchline, WorkMeta } from "@/types/content";
+import DetailHeader from "@/components/DetailHeader";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import SentenceItem from "@/components/SentenceItem";
+import Phrases from "@/components/Phrases";
+import { readingTimeText, sentenceSizeClass } from "@/lib/format";
 
 interface Props {
   punchline: Punchline;
@@ -13,140 +15,103 @@ interface Props {
   relatedByEmotion: (Punchline & { work: WorkMeta })[];
 }
 
+/** 一文の背景: 左に一文（大きく）、右に背景の文章。読み物として読みやすさを優先する */
 export default function ExplanationView({ punchline: pl, work, siblings, relatedByEmotion }: Props) {
+  const quoteSize = sentenceSizeClass(pl.text, "quote");
+
   return (
-    <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 48 }}>
-      <div style={{ padding: "12px 24px 0" }}>
-        <Breadcrumbs items={[
-          { label: "ホーム", href: "/" },
-          { label: work.title, href: `/work/${work.work_id}` },
-          { label: pl.text.slice(0, 12) + "...", href: `/punchline/${pl.id}` },
-          { label: "背景解説" },
-        ]} />
-      </div>
-      <div style={{ padding: "8px 24px" }}>
-        <BackButton href={`/punchline/${pl.id}`} />
+    <div className="min-h-dvh pb-[calc(56px+env(safe-area-inset-bottom,0px))] lg:pb-24">
+      <DetailHeader backHref={`/punchline/${pl.id}`} />
+
+      <div className="wrap pt-2 lg:pt-6">
+        <Breadcrumbs
+          items={[
+            { label: "ホーム", href: "/" },
+            { label: work.title, href: `/work/${work.work_id}` },
+            { label: pl.text.slice(0, 12) + "…", href: `/punchline/${pl.id}` },
+            { label: "一文の背景" },
+          ]}
+        />
       </div>
 
-      {/* Punchline quote card */}
-      <div
-        className="rounded-[14px] animate-fade-up"
-        style={{
-          margin: "8px 24px 28px",
-          padding: "20px 24px",
-          animationDelay: "0.05s",
-          background: `linear-gradient(135deg, ${pl.gradient[0]}18, ${pl.gradient[1]}18)`,
-          border: `1px solid ${pl.gradient[0]}30`,
-        }}
-      >
-        <div className="font-murecho text-[17px] font-semibold leading-[1.7] text-white whitespace-pre-line" style={{ marginBottom: 8 }}>
-          {pl.text}
+      <div className="wrap grid gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
+        {/* 左: 一文 */}
+        <div className="lg:sticky lg:top-[104px] lg:self-start">
+          <Link href={`/punchline/${pl.id}`} className="sentence-link block no-underline">
+            <p className={`sentence sentence-display whitespace-pre-line font-extrabold ${quoteSize}`}>
+              <span className="sentence-text">
+                <Phrases text={pl.text} />
+              </span>
+            </p>
+          </Link>
+          <p className="mt-5 text-[14px] text-mute lg:text-[15px]">
+            <Link
+              href={`/author/${encodeURIComponent(work.author)}`}
+              className="no-underline underline-offset-4 hover:text-ink hover:underline"
+            >
+              {work.author}
+            </Link>
+            <Link href={`/work/${work.work_id}`} className="font-mincho font-bold text-ink no-underline underline-offset-4 hover:underline">
+              『{work.title}』
+            </Link>
+            {work.year ? <span className="num ml-2">{work.year}</span> : null}
+          </p>
         </div>
-        <div className="text-[11px] text-white/35 font-gothic">
-          {work.author}「{work.title}」
-        </div>
-      </div>
 
-      {/* Explanation label */}
-      <div className="animate-fade-up" style={{ padding: "0 28px", marginBottom: 10, animationDelay: "0.1s" }}>
-        <div className="text-[11px] font-gothic font-semibold tracking-[0.12em]" style={{ color: "var(--color-accent)" }}>
-          背景解説
-        </div>
-      </div>
+        {/* 右: 背景の文章 */}
+        <div>
+          <article>
+            <h1 className="text-[15px] font-black">一文の背景</h1>
+            <p className="mt-4 max-w-[38em] text-[16px] leading-[2.05] lg:text-[17px]">{pl.explanation}</p>
 
-      {/* Explanation text */}
-      <div className="animate-fade-up" style={{ padding: "0 28px", marginBottom: 36, animationDelay: "0.15s" }}>
-        <div className="font-gothic text-[15px] leading-[2.1] text-white/80">
-          {pl.explanation}
-        </div>
-      </div>
+            {pl.hook && (
+              <p className="sentence mt-10 max-w-[30em] border-t border-ink pt-5 text-[19px] font-bold leading-[1.75] lg:text-[22px]">
+                {pl.hook}
+              </p>
+            )}
+          </article>
 
-      {/* Hook */}
-      <div
-        className="rounded-[14px] animate-fade-up"
-        style={{
-          margin: "0 28px 36px",
-          padding: "20px 24px",
-          animationDelay: "0.2s",
-          background: "rgba(108,92,231,0.06)",
-          borderLeft: "3px solid #6C5CE7",
-        }}
-      >
-        <div className="font-mincho text-base font-semibold leading-[1.7]" style={{ color: "var(--color-accent)" }}>
-          {pl.hook}
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex flex-col animate-fade-up" style={{ padding: "0 28px", gap: 12, animationDelay: "0.25s" }}>
-        <Link
-          href={`/work/${work.work_id}`}
-          className="block text-center rounded-[14px] text-[15px] font-gothic font-bold text-white cursor-pointer transition-transform hover:scale-[1.02] active:scale-[0.98] no-underline"
-          style={{
-            padding: "16px 20px",
-            background: "linear-gradient(135deg, #6C5CE7, #A29BFE)",
-            boxShadow: "0 6px 24px rgba(108,92,231,0.3)",
-          }}
-        >
-          あらすじを見てみる →
-        </Link>
-        <Link
-          href={`/work/${work.work_id}/read`}
-          className="block text-center rounded-[14px] text-[13px] font-gothic cursor-pointer no-underline"
-          style={{
-            padding: "14px 20px",
-            color: "var(--color-accent-green)",
-            background: "rgba(0,206,201,0.06)",
-            border: "1px solid rgba(0,206,201,0.15)",
-          }}
-        >
-          本文を読む →
-        </Link>
-      </div>
-
-      {/* Sibling punchlines from same work */}
-      {siblings.length > 0 && (
-        <div className="animate-fade-up" style={{ marginTop: 48, animationDelay: "0.3s" }}>
-          <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 16 }}>
-            『{work.title}』の他のひとふみ
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <Link href={`/work/${work.work_id}`} className="btn btn-solid sm:min-w-[200px]">
+              あらすじを見る
+            </Link>
+            <Link href={`/work/${work.work_id}/read`} className="btn btn-line sm:min-w-[200px]">
+              本文を読む
+              <span className="num font-medium text-mute">{readingTimeText(work.reading_time_min)}</span>
+            </Link>
           </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ padding: "0 24px", gap: 12 }}
-          >
-            {siblings.map((sib) => (
-              <PunchlineCard key={sib.id} punchline={sib} work={sib.work} />
-            ))}
+
+          {siblings.length > 0 && (
+            <section className="mt-16 lg:mt-20">
+              <h2 className="mb-2 text-[15px] font-black">
+                『{work.title}』のほかの一文
+                <span className="num ml-2 font-medium text-mute">{siblings.length}</span>
+              </h2>
+              <div>
+                {siblings.map((sib) => (
+                  <SentenceItem key={sib.id} punchline={sib} size="sm" />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {relatedByEmotion.length > 0 && (
+            <section className="mt-14 lg:mt-16">
+              <h2 className="mb-2 text-[15px] font-black">「{pl.emotion}」が響く一文</h2>
+              <div>
+                {relatedByEmotion.map((rel) => (
+                  <SentenceItem key={rel.id} punchline={rel} work={rel.work} size="sm" />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="mt-14 border-t border-line pt-8">
+            <Link href="/" className="btn btn-quiet btn-sm">
+              ホームへ
+            </Link>
           </div>
         </div>
-      )}
-
-      {/* Related punchlines by emotion from other works */}
-      {relatedByEmotion.length > 0 && (
-        <div className="animate-fade-up" style={{ marginTop: siblings.length > 0 ? 28 : 48, animationDelay: "0.35s" }}>
-          <div className="font-gothic text-[13px] font-semibold text-white/40" style={{ padding: "0 28px", marginBottom: 16 }}>
-            「{pl.emotion}」が響くひとふみ
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ padding: "0 24px", gap: 12 }}
-          >
-            {relatedByEmotion.map((rel) => (
-              <PunchlineCard key={rel.id} punchline={rel} work={rel.work} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Home link */}
-      <div className="text-center" style={{ marginTop: 36, padding: "0 28px" }}>
-        <Link
-          href="/"
-          className="text-[12px] font-gothic no-underline"
-          style={{ color: "rgba(255,255,255,0.25)" }}
-        >
-          ← ホームに戻る
-        </Link>
       </div>
     </div>
   );

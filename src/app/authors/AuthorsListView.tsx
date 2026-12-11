@@ -3,10 +3,9 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import type { WorkMeta, AuthorInfo } from "@/types/content";
 import Link from "next/link";
-import BackButton from "@/components/BackButton";
-import BookCover from "@/components/BookCover";
-import GenreTag from "@/components/GenreTag";
+import SiteHeader from "@/components/SiteHeader";
 import AuthorImage from "@/components/AuthorImage";
+import Icon from "@/components/Icon";
 
 type SortKey = "kana" | "count";
 
@@ -124,217 +123,174 @@ export default function AuthorsListView({ authors }: Props) {
     return () => observer.disconnect();
   }, [groupedByKana]);
 
-  return (
-    <div className="min-h-dvh" ref={scrollRef}>
-      {/* Sticky header */}
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.92)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px 0" }}
-      >
-        <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-          <BackButton href="/" />
-          <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
-            作者一覧
-          </div>
-          <div className="w-10" />
-        </div>
+  const showIndex = sort === "kana" && availableGroups.length > 1;
 
-        {/* Search bar */}
-        <div
-          className="rounded-xl"
-          style={{
-            marginBottom: 10,
-            background: "rgba(255,255,255,0.05)",
-            border: "1px solid rgba(255,255,255,0.06)",
-          }}
-        >
-          <div className="flex items-center" style={{ padding: "0 14px", gap: 8 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+  return (
+    <div className="min-h-dvh pb-nav" ref={scrollRef}>
+      <SiteHeader />
+
+      <div className="wrap pt-6 lg:pt-12">
+        <h1 className="text-[28px] font-black leading-[1.3] tracking-[0.02em] lg:text-[40px]">作者一覧</h1>
+        <p className="mt-2 text-[13px] text-mute">
+          <span className="num text-ink">{authors.length}</span>人の作家の作品が読めます
+        </p>
+
+        <div className="mt-6 max-w-[560px] lg:mt-8">
+          <label className="flex h-12 items-center gap-2.5 rounded-full bg-surface pl-5 pr-2 focus-within:shadow-[inset_0_0_0_1.5px_var(--ink)]">
+            <Icon name="search" size={18} className="shrink-0 text-mute" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="作者名で検索"
-              className="font-gothic text-[13px] text-white/80 bg-transparent border-none outline-none w-full placeholder:text-white/20"
-              style={{ padding: "10px 0" }}
+              aria-label="作者名で検索"
+              className="h-full w-full min-w-0 border-none bg-transparent text-[16px] text-ink outline-none placeholder:text-mute"
             />
             {query && (
-              <button
-                onClick={() => setQuery("")}
-                className="text-white/30 bg-transparent border-none cursor-pointer text-[16px] p-0"
-              >
-                ×
+              <button type="button" onClick={() => setQuery("")} className="icon-btn !h-9 !w-9 shrink-0" aria-label="入力を消す">
+                <Icon name="close" size={16} />
               </button>
             )}
+          </label>
+        </div>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 lg:mt-12">
+          <p className="text-[15px] font-bold">
+            全<span className="num mx-0.5 text-[22px] font-medium">{sorted.length}</span>人の作者
+          </p>
+          <div className="flex items-center gap-1.5" role="group" aria-label="並び順">
+            <span className="mr-1 text-[12px] text-mute">並び順</span>
+            <button
+              type="button"
+              className="chip !h-8 !px-3 !text-[12px]"
+              aria-pressed={sort === "kana"}
+              onClick={() => setSort("kana")}
+            >
+              五十音順
+            </button>
+            <button
+              type="button"
+              className="chip !h-8 !px-3 !text-[12px]"
+              aria-pressed={sort === "count"}
+              onClick={() => setSort("count")}
+            >
+              作品数順
+            </button>
           </div>
         </div>
-
-        {/* Sort toggle */}
-        <div className="flex" style={{ gap: 4, paddingBottom: 10 }}>
-          <button
-            onClick={() => setSort("kana")}
-            className="font-gothic text-[11px] border-none cursor-pointer rounded-full transition-colors"
-            style={{
-              padding: "5px 14px",
-              background: sort === "kana" ? "var(--color-accent)" : "rgba(255,255,255,0.06)",
-              color: sort === "kana" ? "#fff" : "rgba(255,255,255,0.4)",
-            }}
-          >
-            五十音順
-          </button>
-          <button
-            onClick={() => setSort("count")}
-            className="font-gothic text-[11px] border-none cursor-pointer rounded-full transition-colors"
-            style={{
-              padding: "5px 14px",
-              background: sort === "count" ? "var(--color-accent)" : "rgba(255,255,255,0.06)",
-              color: sort === "count" ? "#fff" : "rgba(255,255,255,0.4)",
-            }}
-          >
-            作品数順
-          </button>
-        </div>
       </div>
 
-      {/* Count */}
-      <div style={{ padding: "14px 20px 8px" }}>
-        <div className="text-[14px] font-bold font-gothic text-white/70">
-          全{sorted.length}人の作者
-        </div>
-      </div>
+      {/* 五十音の見出しへ跳ぶ（ヘッダーの下に貼りつく） */}
+      {showIndex && (
+        <nav
+          aria-label="五十音"
+          className="sticky top-14 z-30 mt-4 border-b border-line bg-ground lg:top-[72px]"
+        >
+          <div className="hide-scrollbar overflow-x-auto">
+            <div className="wrap flex w-max gap-1 py-2.5 lg:w-full">
+              {availableGroups.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => scrollToGroup(g)}
+                  aria-current={activeGroup === g ? "true" : undefined}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-mincho text-[15px] font-bold transition-colors ${
+                    activeGroup === g ? "bg-ink text-on-ink" : "text-ink hover:bg-surface"
+                  }`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+        </nav>
+      )}
 
-      {/* Content area with side index */}
-      <div className="relative" style={{ padding: "0 20px 80px" }}>
-        {/* Kana side index */}
-        {sort === "kana" && availableGroups.length > 1 && (
-          <div
-            className="fixed z-20 flex flex-col items-center"
-            style={{ right: 4, top: "50%", transform: "translateY(-50%)", gap: 2 }}
-          >
-            {availableGroups.map((g) => (
-              <button
-                key={g}
-                onClick={() => scrollToGroup(g)}
-                className="font-gothic border-none cursor-pointer rounded-full transition-colors"
-                style={{
-                  width: 24,
-                  height: 24,
-                  padding: 0,
-                  fontSize: 10,
-                  lineHeight: "24px",
-                  textAlign: "center",
-                  background: activeGroup === g ? "var(--color-accent)" : "transparent",
-                  color: activeGroup === g ? "#fff" : "rgba(255,255,255,0.3)",
-                }}
-              >
-                {g}
-              </button>
+      <div className="wrap mt-4 pb-8">
+        {sorted.length === 0 ? (
+          <div className="border-t border-line py-16">
+            <p className="text-[15px] font-bold">該当する作者がいません</p>
+            <p className="mt-2 text-[13px] text-mute">名前の一部や、ひらがなの読みでも探せます。</p>
+            <button type="button" className="btn btn-line btn-sm mt-6" onClick={() => setQuery("")}>
+              入力を消す
+            </button>
+          </div>
+        ) : sort === "kana" && groupedByKana ? (
+          groupedByKana.map((group) => (
+            <div
+              key={group.label}
+              ref={(el) => {
+                groupRefs.current[group.label] = el;
+              }}
+              data-group={group.label}
+              className="scroll-mt-[128px] pt-8 first:pt-4 lg:scroll-mt-[152px] lg:pt-12"
+            >
+              <h2 className="mb-1 flex items-baseline gap-2">
+                <span className="font-mincho text-[28px] font-extrabold leading-none lg:text-[34px]">{group.label}</span>
+                <span className="text-[12px] text-mute">行</span>
+              </h2>
+              <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+                {group.authors.map((a) => (
+                  <AuthorRow key={a.name} author={a} />
+                ))}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+            {sorted.map((a) => (
+              <AuthorRow key={a.name} author={a} />
             ))}
           </div>
         )}
-
-        {/* Author list */}
-        <div className="flex flex-col" style={{ gap: 8, paddingRight: sort === "kana" ? 28 : 0 }}>
-          {sort === "kana" && groupedByKana
-            ? groupedByKana.map((group) => (
-                <div
-                  key={group.label}
-                  ref={(el) => { groupRefs.current[group.label] = el; }}
-                  data-group={group.label}
-                >
-                  {/* Group header */}
-                  <div
-                    className="font-gothic text-[12px] font-bold sticky top-[110px] z-[5] bg-[rgba(19,19,22,0.85)] backdrop-blur-[10px]"
-                    style={{
-                      color: "var(--color-accent)",
-                      padding: "8px 0 6px",
-                      marginBottom: 6,
-                    }}
-                  >
-                    {group.label}行
-                  </div>
-                  <div className="flex flex-col" style={{ gap: 8 }}>
-                    {group.authors.map((a) => (
-                      <AuthorCard key={a.name} author={a} />
-                    ))}
-                  </div>
-                </div>
-              ))
-            : sorted.map((a) => (
-                <AuthorCard key={a.name} author={a} />
-              ))}
-        </div>
       </div>
     </div>
   );
 }
 
-function AuthorCard({ author }: { author: AuthorEntry }) {
+/** 作者の行: 肖像・名前（明朝）・生没年・作品数・紹介文の冒頭・代表作 */
+function AuthorRow({ author }: { author: AuthorEntry }) {
+  const shown = author.works.slice(0, 2);
+  const rest = author.works.length - shown.length;
   return (
     <Link
       href={`/author/${encodeURIComponent(author.name)}`}
-      className="rounded-xl no-underline transition-transform duration-200 active:scale-[0.98] block"
-      style={{
-        padding: "14px 16px",
-        background: "rgba(255,255,255,0.03)",
-        border: "1px solid rgba(255,255,255,0.04)",
-      }}
+      className="press group flex gap-4 border-t border-line py-5 no-underline lg:py-6"
     >
-      <div className="flex items-center" style={{ gap: 12, marginBottom: 8 }}>
-        <AuthorImage src={author.info?.image} name={author.name} size={48} />
-        <div className="flex-1 min-w-0">
-          <div className="font-gothic text-[15px] font-bold text-white/80">
-            {author.name}
-          </div>
-          {author.info && (
-            <div className="font-gothic text-[10px] text-white/25" style={{ marginTop: 2 }}>
-              {author.info.birth_year}–{author.info.death_year}
-            </div>
-          )}
+      <span className="block shrink-0 overflow-hidden rounded-full grayscale transition-[filter] duration-300 group-hover:grayscale-0">
+        <AuthorImage src={author.info?.image} name={author.name} size={56} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="truncate font-mincho text-[18px] font-bold leading-[1.5] lg:text-[20px]">
+            <span className="decoration-1 underline-offset-[5px] group-hover:underline">{author.name}</span>
+          </p>
+          <p className="shrink-0 text-[12px] text-mute">
+            <span className="num mr-0.5 text-[15px] text-ink">{author.works.length}</span>作品
+          </p>
         </div>
-        <div className="font-gothic text-[11px] text-white/25 shrink-0">
-          {author.works.length}作品
-        </div>
-      </div>
-
-      {/* Description excerpt */}
-      {author.info && (
-        <div
-          className="font-gothic text-[11px] text-white/30 line-clamp-2"
-          style={{ marginBottom: 10, lineHeight: 1.7 }}
-        >
-          {author.info.description}
-        </div>
-      )}
-
-      {/* Works preview */}
-      <div className="flex items-center" style={{ gap: 6 }}>
-        {author.works.slice(0, 4).map((w) => (
-          <BookCover
-            key={w.work_id}
-            gradient={w.gradient as [string, string]}
-            size="sm"
-            style={{ width: 32, height: 44 }}
-          />
-        ))}
-        <div className="flex flex-col" style={{ gap: 2, marginLeft: 4 }}>
-          {author.works.slice(0, 2).map((w) => (
-            <div key={w.work_id} className="flex items-center" style={{ gap: 4 }}>
-              <span className="font-mincho text-[11px] text-white/50 truncate" style={{ maxWidth: 120 }}>
-                {w.title}
+        {author.info && (
+          <p className="num text-[12px] text-mute">
+            {author.info.birth_year}–{author.info.death_year}
+          </p>
+        )}
+        {author.info && (
+          <p className="mt-2 line-clamp-2 text-[13px] leading-[1.75] text-mute">{author.info.description}</p>
+        )}
+        {shown.length > 0 && (
+          <p className="mt-2 truncate text-[13px]">
+            {shown.map((w) => (
+              <span key={w.work_id} className="font-mincho">
+                『{w.title}』
               </span>
-              <GenreTag genre={w.genre} size="sm" />
-            </div>
-          ))}
-          {author.works.length > 2 && (
-            <span className="font-gothic text-[10px] text-white/20">
-              ほか{author.works.length - 2}作品
-            </span>
-          )}
-        </div>
+            ))}
+            {rest > 0 && (
+              <span className="ml-1.5 text-mute">
+                ほか<span className="num">{rest}</span>作品
+              </span>
+            )}
+          </p>
+        )}
       </div>
     </Link>
   );

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Shippori_Mincho, Zen_Kaku_Gothic_New, Klee_One, Zen_Maru_Gothic, M_PLUS_Rounded_1c, Murecho } from "next/font/google";
+import { Shippori_Mincho, Zen_Kaku_Gothic_New, Geist } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { UserDataProvider } from "@/contexts/UserDataContext";
@@ -7,46 +7,28 @@ import InstallPrompt from "@/components/InstallPrompt";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 import { ToastProvider } from "@/components/Toast";
 import BottomNav from "@/components/BottomNav";
+import ThemeSync from "@/components/ThemeSync";
 
+/** 一文・題名・本文 */
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700", "800"],
   subsets: ["latin"],
-  variable: "--font-mincho",
+  variable: "--ff-mincho",
   display: "swap",
 });
 
+/** UI・見出し（和文） */
 const gothic = Zen_Kaku_Gothic_New({
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "700", "900"],
   subsets: ["latin"],
-  variable: "--font-gothic",
+  variable: "--ff-gothic",
   display: "swap",
 });
 
-const klee = Klee_One({
-  weight: ["400", "600"],
+/** 欧文・数字 */
+const latin = Geist({
   subsets: ["latin"],
-  variable: "--font-klee",
-  display: "swap",
-});
-
-const zenMaru = Zen_Maru_Gothic({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
-  variable: "--font-zen-maru",
-  display: "swap",
-});
-
-const mplusRounded = M_PLUS_Rounded_1c({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
-  variable: "--font-mplus-rounded",
-  display: "swap",
-});
-
-const murecho = Murecho({
-  weight: ["400", "500", "700"],
-  subsets: ["latin"],
-  variable: "--font-murecho",
+  variable: "--ff-latin",
   display: "swap",
 });
 
@@ -61,14 +43,15 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/brand/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png",
+    apple: "/brand/apple-touch-icon.png",
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "ひとふみ",
   },
   verification: {
@@ -91,7 +74,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#0B0B0D",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f0e" },
+  ],
 };
 
 export default function RootLayout({
@@ -100,8 +86,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${klee.variable} ${zenMaru.variable} ${mplusRounded.variable} ${murecho.variable}`}>
+    <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${latin.variable}`} suppressHydrationWarning>
       <head>
+        {/* テーマ（白/黒）: 保存された選択を描画前に反映。未選択なら OS に従う */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=document.documentElement;var t=localStorage.getItem('hitofumi-theme');if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);}var h=localStorage.getItem('hitofumi:history'),f=localStorage.getItem('hitofumi:favorites');if((h&&h.length>2)||(f&&f.length>2)){d.setAttribute('data-returning','');}}catch(e){}})();`,
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -152,6 +144,7 @@ export default function RootLayout({
         </Script>
       </head>
       <body>
+        <ThemeSync />
         <UserDataProvider>
           <ToastProvider>
             {children}

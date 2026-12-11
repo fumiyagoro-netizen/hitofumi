@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>キャッシュクリア - ひとふみ</title>
 <style>
-body { background: #131316; color: #fff; font-family: sans-serif; padding: 24px; }
-h1 { font-size: 18px; margin-bottom: 16px; }
-#log { font-size: 13px; line-height: 1.8; color: #aaa; }
-.ok { color: #55EFC4; }
-.err { color: #ff6b6b; }
-a { color: #74b9ff; }
+:root { --ground: #ffffff; --ink: #111111; --mute: #6b6b68; --line: #e4e4e0; }
+@media (prefers-color-scheme: dark) { :root { --ground: #0f0f0e; --ink: #f2f2ee; --mute: #9a9a95; --line: #2a2a28; } }
+body { background: var(--ground); color: var(--ink); font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; padding: 32px 20px; }
+h1 { font-size: 22px; font-weight: 800; margin: 0 0 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#log { font-size: 14px; line-height: 1.9; color: var(--mute); }
+.ok { color: var(--ink); }
+.err { color: #c62828; }
+a { display: inline-block; margin-top: 8px; padding: 12px 22px; border-radius: 999px; background: var(--ink); color: var(--ground); font-weight: 700; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -53,9 +55,9 @@ a { color: #74b9ff; }
     add('');
     add('<strong class="ok">完了！</strong>');
     add('');
-    add('<a href="/">ホームに戻る →</a>');
+    add('<a href="/">ホームに戻る</a>');
     add('');
-    add('<span style="font-size:11px;color:#666">※ お気に入り・履歴・読書進捗はそのまま保持されています</span>');
+    add('<span style="font-size:12px">※ お気に入り・履歴・読書進捗はそのまま保持されています</span>');
   } catch (e) {
     add(`エラー: ${e.message}`, 'err');
     add('<a href="/">ホームに戻る</a>');

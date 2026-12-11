@@ -1,7 +1,7 @@
 "use client";
 
-import BackButton from "@/components/BackButton";
 import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
 
 interface GenreItem {
   genre: string;
@@ -18,63 +18,46 @@ const genreDescriptions: Record<string, string> = {
   "戯曲": "舞台の上で息づく人間ドラマ",
 };
 
-const genreIcons: Record<string, string> = {
-  "小説": "📖",
-  "童話": "🌙",
-  "エッセイ": "🖋",
-  "評論・思想": "💭",
-  "詩・短歌・俳句": "🪶",
-  "戯曲": "🎭",
-};
-
 interface Props {
   genres: GenreItem[];
 }
 
 export default function GenreIndexView({ genres }: Props) {
+  const total = genres.reduce((sum, g) => sum + g.count, 0);
+
   return (
-    <div className="min-h-dvh" style={{ paddingBottom: 80 }}>
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center justify-between">
-          <BackButton href="/" />
-          <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
-            ジャンルで探す
-          </div>
-          <div className="w-10" />
-        </div>
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pt-6 lg:pt-12">
+        <h1 className="text-[28px] font-black leading-[1.3] tracking-[0.02em] lg:text-[40px]">ジャンルで探す</h1>
+        <p className="mt-2 text-[13px] text-mute">
+          <span className="num text-ink">{genres.length}</span>のジャンル、
+          <span className="num text-ink">{total}</span>作品
+        </p>
       </div>
 
-      <div style={{ padding: "24px 20px" }}>
-        <div className="grid grid-cols-2" style={{ gap: 12 }}>
+      <div className="wrap mt-8 lg:mt-12">
+        <ul className="grid border-t border-line sm:grid-cols-2 lg:grid-cols-3">
           {genres.map((g) => (
-            <Link
-              key={g.genre}
-              href={`/genre/${encodeURIComponent(g.genre)}`}
-              className="no-underline rounded-2xl transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97]"
-              style={{
-                background: `linear-gradient(160deg, ${g.color}18, ${g.color}08)`,
-                border: `1px solid ${g.color}25`,
-                padding: "24px 20px",
-              }}
-            >
-              <div style={{ fontSize: 28, marginBottom: 12 }}>
-                {genreIcons[g.genre] || "📚"}
-              </div>
-              <div className="font-gothic text-[16px] font-bold" style={{ color: g.color, marginBottom: 4 }}>
-                {g.genre}
-              </div>
-              <div className="font-gothic text-[11px] text-white/30" style={{ marginBottom: 10, lineHeight: 1.5 }}>
-                {genreDescriptions[g.genre] || ""}
-              </div>
-              <div className="font-gothic text-[12px] text-white/20">
-                {g.count}作品
-              </div>
-            </Link>
+            <li key={g.genre} className="border-b border-line sm:odd:pr-6 lg:pr-8">
+              <Link
+                href={`/genre/${encodeURIComponent(g.genre)}`}
+                className="press group flex h-full items-start justify-between gap-4 py-6 no-underline lg:py-9"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[22px] font-black leading-[1.35] decoration-2 underline-offset-[6px] group-hover:underline lg:text-[28px]">
+                    {g.genre}
+                  </span>
+                  <span className="mt-2 block text-[13px] leading-[1.7] text-mute">{genreDescriptions[g.genre] || ""}</span>
+                </span>
+                <span className="shrink-0 pt-1 text-[12px] text-mute">
+                  <span className="num mr-0.5 text-[22px] font-medium text-ink">{g.count}</span>作品
+                </span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Icon from "@/components/Icon";
 
 interface Props {
   label?: string;
@@ -12,23 +13,13 @@ export default function BackButton({ label = "もどる", href }: Props) {
 
   return (
     <button
+      type="button"
       onClick={() => (href ? router.replace(href) : router.back())}
-      className="flex items-center gap-1.5 bg-transparent border-none cursor-pointer font-gothic text-[13px] font-semibold py-2"
-      style={{ color: "var(--color-accent)" }}
+      className="icon-btn"
+      aria-label={label}
+      title={label}
     >
-      <svg
-        width="15"
-        height="15"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      >
-        <line x1="19" y1="12" x2="5" y2="12" />
-        <polyline points="12 19 5 12 12 5" />
-      </svg>
-      {label}
+      <Icon name="back" size={20} />
     </button>
   );
 }

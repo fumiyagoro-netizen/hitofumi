@@ -3,12 +3,14 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import type { Work, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
-import BookCover from "@/components/BookCover";
+import ThemeToggle from "@/components/ThemeToggle";
+import Icon from "@/components/Icon";
+import WorkRow from "@/components/WorkRow";
 import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
 import { renderWithRuby } from "@/lib/ruby";
-import { renderLineWithHighlights } from "@/lib/highlight";
+import { computeWorkMarks, mergeMarks, renderMarkedLine } from "@/lib/highlight";
 import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
@@ -22,6 +24,13 @@ interface Props {
   sameGenreWorks: WorkMeta[];
 }
 
+/** 本文の字の大きさ（px）。端末に覚えておく */
+const FONT_MIN = 14;
+const FONT_MAX = 26;
+const FONT_STEP = 2;
+const FONT_DEFAULT = 18;
+const FONT_STORAGE_KEY = "hitofumi:reader-font-size";
+
 export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
 
@@ -29,7 +38,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const [mounted, setMounted] = useState(false);
   const [direction, setDirection] = useState<"horizontal" | "vertical">("horizontal");
   const [readable, setReadable] = useState(false);
-  const [fontSize, setFontSize] = useState(16);
+  const [fontSize, setFontSize] = useState(FONT_DEFAULT);
   const progressRef = useRef<number>(0);
 
   useEffect(() => {
@@ -48,8 +57,22 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         progressRef.current = saved.scrollRatio ?? 0;
       }
     }
+    try {
+      const savedSize = Number(localStorage.getItem(FONT_STORAGE_KEY));
+      if (savedSize >= FONT_MIN && savedSize <= FONT_MAX) setFontSize(savedSize);
+    } catch {}
     setMounted(true);
   }, [work.work_id]);
+
+  const changeFontSize = useCallback((delta: number) => {
+    setFontSize((s) => {
+      const next = Math.min(FONT_MAX, Math.max(FONT_MIN, s + delta));
+      try {
+        localStorage.setItem(FONT_STORAGE_KEY, String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     addReadWork(work.work_id);
@@ -92,19 +115,29 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const confirmedRatioRef = useRef(0);
   const lastScrollTimeRef = useRef(0);
 
+  // 下の帯の「読んだところ」（React を通さずに書き換える）
+  const hProgressRef = useRef<HTMLDivElement>(null);
+  const hPercentRef = useRef<HTMLSpanElement>(null);
+  const paintHorizontalProgress = useCallback((ratio: number) => {
+    const r = Math.max(0, Math.min(1, ratio));
+    if (hProgressRef.current) hProgressRef.current.style.width = `${r * 100}%`;
+    if (hPercentRef.current) hPercentRef.current.textContent = String(Math.round(r * 100));
+  }, []);
+
   const handleHorizontalScroll = useCallback(() => {
     const docEl = document.documentElement;
     const scrollable = docEl.scrollHeight - docEl.clientHeight;
     if (scrollable > 0) {
       progressRef.current = window.scrollY / scrollable;
     }
+    paintHorizontalProgress(progressRef.current);
     // Track confirmed position and timing
     confirmedRatioRef.current = progressRef.current;
     lastScrollTimeRef.current = Date.now();
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(saveHorizontalProgress, 500);
-  }, [saveHorizontalProgress]);
+  }, [saveHorizontalProgress, paintHorizontalProgress]);
 
   // Register window scroll listener for horizontal mode
   useEffect(() => {
@@ -188,13 +221,14 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     if (!mounted || direction !== "horizontal") return;
     // Use a small timeout to ensure DOM is fully rendered with content
     const timer = setTimeout(() => {
+      paintHorizontalProgress(progressRef.current);
       if (progressRef.current <= 0) return;
       const docEl = document.documentElement;
       const scrollable = docEl.scrollHeight - docEl.clientHeight;
       window.scrollTo(0, progressRef.current * scrollable);
     }, 50);
     return () => clearTimeout(timer);
-  }, [mounted, direction, readable]);
+  }, [mounted, direction, readable, paintHorizontalProgress]);
 
   // Direction switch handler
   const handleDirectionSwitch = useCallback((newDir: "horizontal" | "vertical") => {
@@ -335,9 +369,6 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const workBookmarks = useMemo(() => getWorkBookmarks(work.work_id), [getWorkBookmarks, work.work_id]);
   const [jumpToBookmarkId, setJumpToBookmarkId] = useState<string | null>(null);
 
-  const FONT_MIN = 12;
-  const FONT_MAX = 24;
-  const FONT_STEP = 2;
 
   const sections = work.sections;
   const hasReadable = sections.some((s) => !!s.readable);
@@ -353,363 +384,264 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     return map;
   }, [sections]);
 
+  // ── 本文の印（作品の一文・付箋）──
+  const sectionTexts = useMemo(
+    () => sections.map((s) => (readable && s.readable ? s.readable : s.original)),
+    [sections, readable],
+  );
+  // 一文の印（原文では読みやすく版と突き合わせるので重め）と付箋の印は別に求めて重ねる
+  const punchlineMarks = useMemo(
+    () =>
+      computeWorkMarks(
+        sectionTexts,
+        work.punchlines,
+        [],
+        readable ? undefined : sections.map((s) => s.readable),
+      ),
+    [sectionTexts, work.punchlines, readable, sections],
+  );
+  const bookmarkMarks = useMemo(
+    () => computeWorkMarks(sectionTexts, [], workBookmarks).marks,
+    [sectionTexts, workBookmarks],
+  );
+  const workMarks = useMemo(
+    () => ({
+      marks: mergeMarks(punchlineMarks.marks, bookmarkMarks),
+      punchlineSection: punchlineMarks.punchlineSection,
+    }),
+    [punchlineMarks, bookmarkMarks],
+  );
+  // 一文がある章: 本文の中で見つかればその章、見つからなければデータの割り当て
+  const punchlineLocation = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of work.punchlines) {
+      const si = workMarks.punchlineSection.get(p.id) ?? punchlineSectionMap.get(p.id);
+      if (si != null) map.set(p.id, si);
+    }
+    return map;
+  }, [work.punchlines, workMarks, punchlineSectionMap]);
+  const punchlineCountBySection = useMemo(() => {
+    const counts = sections.map(() => 0);
+    for (const si of punchlineLocation.values()) counts[si]++;
+    return counts;
+  }, [sections, punchlineLocation]);
+
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
 
-  // Show skeleton while reading direction/position from localStorage
+  // 読み込み中（向き・位置を localStorage から読むまで）
   if (!mounted) {
     return (
-      <div className="flex flex-col min-h-dvh">
-        <div
-          className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-          style={{ padding: "12px 20px" }}
-        >
-          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-            <BackButton href={`/work/${work.work_id}`} />
-            <div className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center" style={{ padding: "0 12px" }}>
-              {work.title}
-            </div>
-            <div style={{ width: 40 }} />
-          </div>
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-white/15 text-sm font-gothic">読み込み中…</div>
+      <div className="flex min-h-dvh flex-col">
+        <ReaderTopBar title={work.title} workId={work.work_id} />
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-[13px] text-mute">読み込み中…</p>
         </div>
       </div>
     );
   }
 
+  const otherLists: { key: string; title: string; href?: string; works: WorkMeta[] }[] = [
+    ...(sameAuthorWorks.length > 0
+      ? [{ key: "author", title: `${work.author}のほかの作品`, href: `/author/${encodeURIComponent(work.author)}`, works: sameAuthorWorks }]
+      : []),
+    ...(sameGenreWorks.length > 0
+      ? [{ key: "genre", title: `${work.genre}のほかの作品`, href: `/genre/${encodeURIComponent(work.genre)}`, works: sameGenreWorks }]
+      : []),
+    ...(sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0
+      ? [{ key: "other", title: "ほかの作品を読む", works: shuffledOtherWorks }]
+      : []),
+  ];
+
+  // 本文の下の操作: 一文の一覧・貼った付箋の一覧・付箋を貼る
+  const pill = "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold";
+  const readerControls = (
+    <>
+      {work.punchlines.length > 0 && !bookmarkMode && (
+        <button
+          type="button"
+          onClick={() => setShowPunchlines(true)}
+          className={`${pill} bg-ground text-ink shadow-[inset_0_0_0_1px_var(--line)]`}
+          aria-label={`この作品の一文 ${work.punchlines.length}件`}
+        >
+          <MarkSwatch />
+          一文 <span className="num">{work.punchlines.length}</span>
+        </button>
+      )}
+
+      {workBookmarks.length > 0 && !bookmarkMode && (
+        <button
+          type="button"
+          onClick={() => setShowBookmarks(true)}
+          className={`${pill} bg-mark text-on-mark`}
+          aria-label={`貼った付箋 ${workBookmarks.length}件`}
+        >
+          <Icon name="bookmark" size={14} filled strokeWidth={2} />
+          付箋 <span className="num">{workBookmarks.length}</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          setBookmarkMode(!bookmarkMode);
+          setBookmarkPopup(null);
+        }}
+        aria-pressed={bookmarkMode}
+        aria-label={bookmarkMode ? "付箋を貼るのをやめる" : "付箋を貼る"}
+        className={`${pill} ${bookmarkMode ? "bg-ink text-on-ink" : "bg-ground text-ink shadow-[inset_0_0_0_1px_var(--line)]"}`}
+      >
+        <Icon name={bookmarkMode ? "close" : "plus"} size={15} strokeWidth={2} />
+        {bookmarkMode ? "やめる" : workBookmarks.length > 0 ? "貼る" : "付箋を貼る"}
+      </button>
+    </>
+  );
+
   return (
     <div className={`flex flex-col ${direction === "vertical" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
-      {/* Sticky header */}
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <BackButton href={`/work/${work.work_id}`} />
-          <div
-            className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center"
-            style={{ padding: "0 12px" }}
-          >
-            {work.title}
-          </div>
-          <Link
-            href="/"
-            className="flex items-center justify-center no-underline"
-            style={{ width: 40, height: 40, color: "rgba(255,255,255,0.35)" }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <polyline points="9 22 9 12 15 12 15 22" />
-            </svg>
-          </Link>
+      <ReaderTopBar title={work.title} workId={work.work_id}>
+        {/* 読み方の切り替え */}
+        <div className="flex items-center gap-1.5" role="group" aria-label="読む向き">
+          {(["horizontal", "vertical"] as const).map((dir) => (
+            <button
+              key={dir}
+              type="button"
+              onClick={() => handleDirectionSwitch(dir)}
+              aria-pressed={direction === dir}
+              className="chip !h-9 !px-3"
+            >
+              {dir === "horizontal" ? "横読み" : "縦読み"}
+            </button>
+          ))}
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center" style={{ gap: 8 }}>
-          {/* Direction toggle */}
-          <div className="flex bg-white/[0.04] rounded-lg flex-1" style={{ padding: 2 }}>
-            {(["horizontal", "vertical"] as const).map((dir) => (
-              <button
-                key={dir}
-                onClick={() => handleDirectionSwitch(dir)}
-                className="flex-1 rounded-md border-none text-xs font-gothic font-semibold cursor-pointer transition-all duration-200"
-                style={{
-                  padding: "8px 0",
-                  background: direction === dir ? "rgba(108,92,231,0.2)" : "transparent",
-                  color: direction === dir ? "var(--color-accent)" : "rgba(255,255,255,0.3)",
-                }}
-              >
-                {dir === "horizontal" ? "横読み" : "縦読み"}
-              </button>
-            ))}
-          </div>
-
-          {/* Font size controls */}
-          <div
-            className="flex items-center rounded-lg overflow-hidden shrink-0"
-            style={{
-              border: "1px solid rgba(255,255,255,0.06)",
-              background: "rgba(255,255,255,0.04)",
-            }}
-          >
-            <button
-              onClick={() => setFontSize((s) => Math.max(FONT_MIN, s - FONT_STEP))}
-              className="font-gothic cursor-pointer border-none flex items-center justify-center"
-              style={{
-                width: 34,
-                height: 32,
-                background: "transparent",
-                color: fontSize <= FONT_MIN ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.4)",
-              }}
-            >
-              <span style={{ fontSize: 11, fontWeight: 700 }}>A</span>
-            </button>
-            <div style={{ width: 1, height: 16, background: "rgba(255,255,255,0.08)" }} />
-            <button
-              onClick={() => setFontSize((s) => Math.min(FONT_MAX, s + FONT_STEP))}
-              className="font-gothic cursor-pointer border-none flex items-center justify-center"
-              style={{
-                width: 34,
-                height: 32,
-                background: "transparent",
-                color: fontSize >= FONT_MAX ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.4)",
-              }}
-            >
-              <span style={{ fontSize: 16, fontWeight: 700 }}>A</span>
-            </button>
-          </div>
-
-          {/* Readable toggle (only show when readable text exists) */}
-          {hasReadable && (
+        {/* 字の大きさ */}
+        <div className="flex items-center rounded-full shadow-[inset_0_0_0_1px_var(--line)]" role="group" aria-label="字の大きさ">
           <button
-            onClick={() => setReadable(!readable)}
-            className="rounded-lg text-[11px] font-gothic font-semibold cursor-pointer transition-all duration-200 whitespace-nowrap shrink-0"
-            style={{
-              padding: "8px 14px",
-              border: readable
-                ? "1px solid rgba(0,206,201,0.3)"
-                : "1px solid rgba(255,255,255,0.06)",
-              background: readable
-                ? "rgba(0,206,201,0.1)"
-                : "rgba(255,255,255,0.04)",
-              color: readable
-                ? "var(--color-accent-green)"
-                : "rgba(255,255,255,0.3)",
-            }}
+            type="button"
+            onClick={() => changeFontSize(-FONT_STEP)}
+            disabled={fontSize <= FONT_MIN}
+            className="icon-btn !h-9 !w-9 disabled:opacity-30"
+            aria-label="字を小さく"
           >
-            {readable ? "読みやすく ON" : "読みやすく"}
+            <span className="font-mincho text-[13px] font-bold">A</span>
           </button>
-          )}
+          <span className="num w-6 text-center text-[12px] text-mute" aria-live="polite">
+            {fontSize}
+          </span>
+          <button
+            type="button"
+            onClick={() => changeFontSize(FONT_STEP)}
+            disabled={fontSize >= FONT_MAX}
+            className="icon-btn !h-9 !w-9 disabled:opacity-30"
+            aria-label="字を大きく"
+          >
+            <span className="font-mincho text-[18px] font-bold">A</span>
+          </button>
         </div>
-      </div>
 
-      {/* Readable indicator removed — "読みやすく ON" button is sufficient */}
+        {/* 現代の文章に整えた版 */}
+        {hasReadable && (
+          <button
+            type="button"
+            onClick={() => setReadable(!readable)}
+            aria-pressed={readable}
+            className="chip !h-9 !px-3"
+          >
+            読みやすく
+          </button>
+        )}
+      </ReaderTopBar>
 
-      {/* ── Horizontal reading ── */}
+      {/* ── 横読み ── */}
       {direction === "horizontal" && (
-        <div
+        <main
           ref={horizontalRef}
           onClick={bookmarkMode ? handleBookmarkTap : undefined}
-          className="max-w-[640px] mx-auto w-full animate-fade-up"
-          style={{
-            padding: "32px 28px 96px",
-            ...(bookmarkMode ? {
-              WebkitTouchCallout: "none",
-              WebkitUserSelect: "none",
-              userSelect: "none" as const,
-              cursor: "crosshair",
-            } : {}),
-          }}
+          className={`mx-auto w-full max-w-[720px] px-6 pt-10 pb-40 lg:px-10 lg:pt-16 ${bookmarkMode ? "cursor-crosshair select-none" : ""}`}
+          style={bookmarkMode ? { WebkitTouchCallout: "none", WebkitUserSelect: "none" } : undefined}
         >
           {sections.map((sec, si) => (
-            <div
-              key={sec.section_id}
-              data-section-index={si}
-              className="animate-fade-up"
-              style={{ marginBottom: 48, animationDelay: `${Math.min(si * 0.08, 0.5)}s` }}
-            >
-              {/* Section header */}
-              <div className="flex items-center" style={{ gap: 10, marginBottom: 20 }}>
-                <span
-                  className="text-[11px] font-gothic font-bold rounded-md"
-                  style={{
-                    padding: "3px 10px",
-                    color: readable ? "var(--color-accent-green)" : "var(--color-accent)",
-                    background: readable
-                      ? "rgba(0,206,201,0.1)"
-                      : "rgba(108,92,231,0.1)",
-                  }}
-                >
-                  {si + 1}
-                </span>
-                <span className="text-[13px] font-mincho font-semibold text-white/45">
-                  {sec.title}
-                </span>
-                {sec.punchline_ids.length > 0 && (
-                  <span
-                    className="text-[11px] font-gothic shrink-0"
-                    style={{ color: work.gradient[0], opacity: 0.6 }}
-                    title="この章にひとふみがあります"
-                  >
-                    ✦ {sec.punchline_ids.length}
+            <section key={sec.section_id} data-section-index={si} className="mb-16 scroll-mt-[124px]">
+              <div
+                data-section-head
+                className="-mx-2 mb-7 flex items-baseline gap-3 rounded-md border-b border-line px-2 pt-1 pb-3 transition-colors duration-300"
+              >
+                <span className="num shrink-0 text-[13px] text-mute">{si + 1}</span>
+                <h2 className="min-w-0 font-mincho text-[17px] font-bold leading-[1.5]">{sec.title}</h2>
+                {punchlineCountBySection[si] > 0 && (
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[12px] font-bold" title="この章にある一文の数">
+                    <MarkSwatch />
+                    一文 <span className="num">{punchlineCountBySection[si]}</span>
                   </span>
                 )}
-                <div className="flex-1 h-px bg-white/[0.04]" />
               </div>
 
-              {/* Text */}
               <div
-                className="font-mincho leading-[2.2] text-white/[0.78] whitespace-pre-wrap"
+                className="whitespace-pre-wrap font-mincho font-medium leading-[2.1] tracking-[0.03em] text-ink"
                 style={{ fontSize }}
               >
-                {(readable && sec.readable ? sec.readable : sec.original).split("\n").map((line, li) => {
-                  // --- 区切り線（縦書きリーダーと同じく余白として表示）
-                  if (line.trim() === "---") {
-                    return <div key={li} aria-hidden style={{ height: "1.5em" }} />;
-                  }
-                  // ## 見出し行
+                {sectionTexts[si].split("\n").map((line, li) => {
+                  // --- 区切り（余白にする）
+                  if (line.trim() === "---") return <div key={li} aria-hidden className="h-[1.5em]" />;
+                  // ## 見出し
                   if (line.startsWith("## ")) {
                     return (
-                      <p
-                        key={li}
-                        style={{ marginTop: 18, marginBottom: 10, fontSize: "1.1em", fontWeight: 700, color: "rgba(255,255,255,0.92)" }}
-                      >
+                      <p key={li} className="mt-[1.4em] mb-[0.8em] text-[1.1em] font-bold">
                         {renderWithRuby(line.slice(3))}
                       </p>
                     );
                   }
                   return (
-                    <p key={li} style={{ marginBottom: 10 }}>
-                      {workBookmarks.length > 0
-                        ? renderLineWithHighlights(line, workBookmarks, si)
-                        : renderWithRuby(line)}
+                    <p key={li} className="mb-[0.55em]">
+                      {renderMarkedLine(line, workMarks.marks[si]?.get(li))}
                     </p>
                   );
                 })}
               </div>
-            </div>
+            </section>
           ))}
 
-          {/* Completion section */}
-          <div style={{ padding: "48px 4px 32px" }}>
-            <div className="text-center" style={{ marginBottom: 32 }}>
-              <div
-                className="text-[11px] font-gothic tracking-[0.2em] text-white/20"
-                style={{ marginBottom: 8 }}
-              >
-                ― 読了 ―
-              </div>
-              <div className="font-mincho text-lg text-white/60">
-                『{work.title}』
-              </div>
-            </div>
+          {/* 読み終えたら */}
+          <section className="mt-24 border-t border-ink pt-10">
+            <p className="text-[13px] text-mute">読み終えました</p>
+            <p className="sentence mt-2 text-[30px] font-extrabold leading-[1.4] lg:text-[38px]">『{work.title}』</p>
+            <p className="mt-2 text-[14px] text-mute">{work.author}</p>
 
-            <div className="flex flex-col" style={{ gap: 10, marginBottom: 32 }}>
-              <Link
-                href={`/work/${work.work_id}`}
-                className="block text-center rounded-[14px] text-[13px] font-gothic no-underline"
-                style={{
-                  padding: "14px 20px",
-                  color: "var(--color-accent)",
-                  background: "rgba(108,92,231,0.08)",
-                  border: "1px solid rgba(108,92,231,0.15)",
-                }}
-              >
-                この作品のひとふみを見る
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link href={`/work/${work.work_id}`} className="btn btn-solid sm:min-w-[220px]">
+                作品のページへ
               </Link>
-              <Link
-                href="/"
-                className="block text-center rounded-[14px] text-[13px] font-gothic no-underline"
-                style={{
-                  padding: "14px 20px",
-                  color: "rgba(255,255,255,0.4)",
-                  background: "rgba(255,255,255,0.03)",
-                  border: "1px solid rgba(255,255,255,0.06)",
-                }}
-              >
-                ← ホームに戻る
+              <Link href="/" className="btn btn-line sm:min-w-[160px]">
+                ホームへ
               </Link>
             </div>
 
-            {sameAuthorWorks.length > 0 && (
-              <div style={{ marginBottom: 24 }}>
-                <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-                  <div className="font-gothic text-[12px] text-white/30">
-                    {work.author}の他の作品
-                  </div>
-                  <Link
-                    href={`/author/${encodeURIComponent(work.author)}`}
-                    className="font-gothic text-[11px] no-underline"
-                    style={{ color: "var(--color-accent)" }}
-                  >
-                    すべて見る
-                  </Link>
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {sameAuthorWorks.map((w) => (
+            {otherLists.map((list) => (
+              <div key={list.key} className="mt-14">
+                <div className="mb-2 flex items-end justify-between gap-4">
+                  <h2 className="text-[15px] font-black">{list.title}</h2>
+                  {list.href && (
                     <Link
-                      key={w.work_id}
-                      href={`/work/${w.work_id}`}
-                      className="flex items-center rounded-xl no-underline"
-                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
+                      href={list.href}
+                      className="shrink-0 text-[13px] font-bold underline decoration-line decoration-1 underline-offset-[6px] hover:decoration-ink"
                     >
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
-                      </div>
-                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
+                      すべて見る
                     </Link>
+                  )}
+                </div>
+                <div>
+                  {list.works.map((w) => (
+                    <WorkRow key={w.work_id} work={w} />
                   ))}
                 </div>
               </div>
-            )}
-
-            {sameGenreWorks.length > 0 && (
-              <div style={{ marginBottom: 24 }}>
-                <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
-                  <div className="font-gothic text-[12px] text-white/30">
-                    同じジャンル（{work.genre}）の作品
-                  </div>
-                  <Link
-                    href={`/genre/${encodeURIComponent(work.genre)}`}
-                    className="font-gothic text-[11px] no-underline"
-                    style={{ color: "var(--color-accent)" }}
-                  >
-                    すべて見る
-                  </Link>
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {sameGenreWorks.map((w) => (
-                    <Link
-                      key={w.work_id}
-                      href={`/work/${w.work_id}`}
-                      className="flex items-center rounded-xl no-underline"
-                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
-                    >
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
-                      </div>
-                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0 && (
-              <div>
-                <div className="font-gothic text-[12px] text-white/30" style={{ marginBottom: 12 }}>
-                  他の作品を読む
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {shuffledOtherWorks.map((w) => (
-                    <Link
-                      key={w.work_id}
-                      href={`/work/${w.work_id}`}
-                      className="flex items-center rounded-xl no-underline"
-                      style={{ padding: "14px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.04)", gap: 14 }}
-                    >
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 40, height: 54 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[14px] text-white/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[11px] text-white/30">{w.author}</div>
-                      </div>
-                      <div className="font-gothic text-[10px] text-white/20 shrink-0">約{w.reading_time_min}分</div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+            ))}
+          </section>
+        </main>
       )}
 
-      {/* ── Vertical reading — paginated ── */}
+      {/* ── 縦読み（ページ送り） ── */}
       {direction === "vertical" && (
         <VerticalReader
           sections={sections}
@@ -726,7 +658,10 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           jumpToBookmarkId={jumpToBookmarkId}
           onJumpComplete={() => setJumpToBookmarkId(null)}
           bookmarkMode={bookmarkMode}
-          punchlineSectionMap={punchlineSectionMap}
+          punchlineSectionMap={punchlineLocation}
+          punchlineCounts={punchlineCountBySection}
+          sectionMarks={workMarks.marks}
+          controls={readerControls}
           onBookmarkTap={(clientX, clientY) => {
             const info = getTextAtPoint(clientX, clientY);
             if (info) {
@@ -738,242 +673,80 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         />
       )}
 
-      {/* ── Bookmark mode indicator ── */}
+      {/* ── 付箋を貼るときの案内 ── */}
       {bookmarkMode && !bookmarkPopup && (
         <div
+          className="animate-fade-in pointer-events-none fixed inset-x-0 z-40 flex justify-center"
           style={{
-            position: "fixed",
-            bottom: "calc(80px + env(safe-area-inset-bottom, 0px))",
-            left: 0,
-            right: 0,
-            zIndex: 40,
-            display: "flex",
-            justifyContent: "center",
-            pointerEvents: "none",
-            animation: "fadeIn 0.2s ease",
+            bottom: direction === "vertical" ? "calc(132px + env(safe-area-inset-bottom, 0px))" : "calc(76px + env(safe-area-inset-bottom, 0px))",
           }}
         >
-          <div
-            className="flex items-center rounded-full font-gothic text-[12px] font-semibold"
-            style={{
-              padding: "8px 18px",
-              gap: 6,
-              background: "rgba(253,203,110,0.15)",
-              border: "1px solid rgba(253,203,110,0.3)",
-              color: "#FDCB6E",
-              backdropFilter: "blur(12px)",
-              WebkitBackdropFilter: "blur(12px)",
-            }}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="#FDCB6E" stroke="#FDCB6E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
-            テキストをタップして付箋を貼る
+          <p className="rounded-full bg-ink px-4 py-2 text-[13px] font-bold text-on-ink">文字をタップして付箋を貼る</p>
+        </div>
+      )}
+
+      {/* ── 下の帯: 読んだところと操作（縦読みでは本文の下に並べる） ── */}
+      {direction === "horizontal" && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ground"
+          style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        >
+          <div className="absolute inset-x-0 -top-px h-[2px]">
+            <div ref={hProgressRef} className="h-full bg-ink" style={{ width: "0%" }} />
+          </div>
+          <div className="mx-auto flex h-14 max-w-[720px] items-center gap-2 px-4 lg:px-10">
+            <span className="mr-auto text-[12px] text-mute">
+              <span ref={hPercentRef} className="num">0</span>%
+            </span>
+            {readerControls}
           </div>
         </div>
       )}
 
-      {/* ── Bottom action buttons ── */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: "calc(56px + env(safe-area-inset-bottom, 0px))",
-          right: 20,
-          zIndex: 40,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
-          gap: 10,
-        }}
-      >
-        {/* Punchline panel toggle */}
-        {work.punchlines.length > 0 && !bookmarkMode && (
-          <button
-            onClick={() => setShowPunchlines(true)}
-            className="flex items-center justify-center rounded-full border-none cursor-pointer transition-all duration-200"
-            style={{
-              width: 44,
-              height: 44,
-              background: `linear-gradient(135deg, ${work.gradient[0]}20, ${work.gradient[1]}10)`,
-              border: `1px solid ${work.gradient[0]}30`,
-              boxShadow: `0 4px 16px rgba(0,0,0,0.3)`,
-              fontSize: 16,
-              color: work.gradient[0],
-            }}
-            aria-label="ひとふみ一覧"
-          >
-            ✦
-          </button>
-        )}
-
-        {/* Bookmark mode toggle */}
-        <button
-          onClick={() => { setBookmarkMode(!bookmarkMode); setBookmarkPopup(null); }}
-          className="flex items-center justify-center rounded-full border-none cursor-pointer transition-all duration-200"
-          style={{
-            width: 52,
-            height: 52,
-            background: bookmarkMode
-              ? "linear-gradient(135deg, #FDCB6E, #F0932B)"
-              : workBookmarks.length > 0
-                ? "rgba(253,203,110,0.15)"
-                : "rgba(255,255,255,0.1)",
-            border: bookmarkMode
-              ? "2px solid #FDCB6E"
-              : workBookmarks.length > 0
-                ? "1px solid rgba(253,203,110,0.3)"
-                : "1px solid rgba(255,255,255,0.1)",
-            boxShadow: bookmarkMode
-              ? "0 4px 24px rgba(253,203,110,0.5)"
-              : "0 4px 20px rgba(0,0,0,0.4)",
-          }}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill={bookmarkMode ? "#1a1a1f" : workBookmarks.length > 0 ? "#FDCB6E" : "none"}
-            stroke={bookmarkMode ? "#1a1a1f" : workBookmarks.length > 0 ? "#FDCB6E" : "rgba(255,255,255,0.5)"}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-          {bookmarkMode && (
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1a1a1f" strokeWidth="3" strokeLinecap="round" style={{ position: "absolute", top: 10, right: 10 }}>
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          )}
-        </button>
-
-        {/* View bookmarks list */}
-        {workBookmarks.length > 0 && !bookmarkMode && (
-          <button
-            onClick={() => setShowBookmarks(true)}
-            className="flex items-center rounded-full border-none cursor-pointer"
-            style={{
-              padding: "8px 14px",
-              gap: 5,
-              background: "rgba(253,203,110,0.12)",
-              border: "1px solid rgba(253,203,110,0.25)",
-              boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
-            }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="#FDCB6E" stroke="#FDCB6E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
-            <span className="font-gothic text-[11px] font-semibold" style={{ color: "#FDCB6E" }}>
-              {workBookmarks.length}件
-            </span>
-          </button>
-        )}
-      </div>
-
-      {/* ── Bookmark popup (from tap in bookmark mode) ── */}
+      {/* ── 付箋を貼る（タップした位置の文） ── */}
       {bookmarkPopup && (
         <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 50,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-            WebkitBackdropFilter: "blur(4px)",
-            animation: "fadeIn 0.15s ease",
-          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="付箋を貼る"
+          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5"
           onClick={() => setBookmarkPopup(null)}
         >
           <div
-            className="rounded-2xl"
-            style={{
-              width: "min(300px, calc(100vw - 40px))",
-              padding: "20px",
-              background: "#222228",
-              border: "1px solid rgba(253,203,110,0.2)",
-              boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-            }}
+            className="w-full max-w-[360px] rounded-3xl bg-ground p-5 text-ink shadow-[0_0_0_1px_var(--line)]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Excerpt preview */}
-            <div
-              className="font-mincho text-[12px] text-white/50 leading-[1.6]"
-              style={{
-                marginBottom: 10,
-                borderLeft: "2px solid rgba(253,203,110,0.4)",
-                paddingLeft: 8,
-              }}
-            >
-              「{bookmarkPopup.excerpt}」
-            </div>
+            <p className="font-mincho text-[15px] font-medium leading-[1.9]">
+              <span className="bm-highlight">「{bookmarkPopup.excerpt}」</span>
+            </p>
 
-            {/* Note input */}
             <textarea
               autoFocus
               value={bookmarkNote}
               onChange={(e) => setBookmarkNote(e.target.value)}
-              placeholder="メモを入力（任意）"
-              className="w-full rounded-lg font-gothic text-[12px] text-white/70 placeholder:text-white/20 border-none outline-none resize-none"
-              style={{
-                padding: "8px 10px",
-                background: "rgba(255,255,255,0.06)",
-                minHeight: 50,
-                marginBottom: 10,
-              }}
+              placeholder="メモ（なくても貼れます）"
+              aria-label="メモ"
+              className="mt-4 min-h-[76px] w-full resize-none rounded-2xl border-none bg-surface px-3.5 py-3 text-[16px] leading-[1.7] text-ink outline-none placeholder:text-mute focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
             />
 
-            {/* Actions */}
-            <div className="flex justify-end" style={{ gap: 8 }}>
-              <button
-                onClick={() => setBookmarkPopup(null)}
-                className="font-gothic text-[11px] text-white/30 border-none cursor-pointer rounded-lg"
-                style={{ padding: "7px 12px", background: "rgba(255,255,255,0.04)" }}
-              >
-                キャンセル
+            <div className="mt-4 flex items-center gap-2">
+              <button type="button" onClick={() => setBookmarkPopup(null)} className="btn btn-quiet btn-sm">
+                やめる
               </button>
-              <button
-                onClick={handleShareExcerpt}
-                className="font-gothic text-[11px] font-semibold border-none cursor-pointer rounded-lg flex items-center"
-                style={{
-                  padding: "7px 14px",
-                  gap: 4,
-                  background: "linear-gradient(135deg, #6C5CE7, #A29BFE)",
-                  color: "#fff",
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                  <polyline points="16 6 12 2 8 6" />
-                  <line x1="12" y1="2" x2="12" y2="15" />
-                </svg>
+              <button type="button" onClick={handleShareExcerpt} className="btn btn-line btn-sm ml-auto">
+                <Icon name="share" size={15} />
                 シェア
               </button>
-              <button
-                onClick={handleSaveBookmark}
-                className="font-gothic text-[11px] font-semibold border-none cursor-pointer rounded-lg flex items-center"
-                style={{
-                  padding: "7px 14px",
-                  gap: 4,
-                  background: "linear-gradient(135deg, #FDCB6E, #F0932B)",
-                  color: "#1a1a1f",
-                }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                </svg>
-                付箋
+              <button type="button" onClick={handleSaveBookmark} className="btn btn-solid btn-sm">
+                <Icon name="bookmark" size={15} />
+                貼る
               </button>
             </div>
           </div>
         </div>
       )}
 
-
-      {/* ── Bookmark panel ── */}
+      {/* ── 貼った付箋の一覧 ── */}
       {showBookmarks && (
         <BookmarkPanel
           bookmarks={workBookmarks}
@@ -996,13 +769,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 }
                 if (el) {
                   el.scrollIntoView({ behavior: "smooth", block: "center" });
-                  if (el.id?.startsWith("bookmark-")) {
-                    el.style.transition = "background 0.3s ease";
-                    el.style.background = "rgba(253,203,110,0.5)";
-                    setTimeout(() => {
-                      el!.style.background = "rgba(253,203,110,0.18)";
-                    }, 1200);
-                  }
+                  if (el.id?.startsWith("bookmark-")) flashMark(el);
                 }
               });
             }
@@ -1010,37 +777,44 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         />
       )}
 
-      {/* ── Punchline panel ── */}
+      {/* ── この作品の一文 ── */}
       {showPunchlines && (
         <PunchlinePanel
           punchlines={work.punchlines}
           workTitle={work.title}
-          gradient={work.gradient}
           onClose={() => setShowPunchlines(false)}
           onJumpTo={(punchlineId) => {
             setShowPunchlines(false);
-            const sectionIndex = punchlineSectionMap.get(punchlineId);
+            const sectionIndex = punchlineLocation.get(punchlineId);
             if (sectionIndex == null) return;
 
             if (direction === "vertical") {
-              // Jump to the section in vertical reader (section-virtualized)
-              // Pass punchline text for accurate position estimation within the section
-              const punchline = work.punchlines.find(p => p.id === punchlineId);
-              window.dispatchEvent(new CustomEvent("hitofumi-jump-page", {
-                detail: { sectionIndex, punchlineText: punchline?.text }
-              }));
+              // 縦読み: その一文のページへ（本文で見つからなければ章の中の位置を一文の文字から見積もる）
+              const punchline = work.punchlines.find((p) => p.id === punchlineId);
+              window.dispatchEvent(
+                new CustomEvent("hitofumi-jump-page", {
+                  detail: { sectionIndex, punchlineId, punchlineText: punchline?.text },
+                }),
+              );
             } else {
-              // Horizontal: scroll to the section
               requestAnimationFrame(() => {
+                // 横読み: 本文の一文へスクロールして一瞬濃くする
+                const mark = document.querySelector(`[data-pl="${punchlineId}"]`) as HTMLElement | null;
+                if (mark) {
+                  mark.scrollIntoView({ behavior: "smooth", block: "center" });
+                  flashMark(mark);
+                  return;
+                }
+                // 見つからなければ、その章の見出しへ
                 const el = document.querySelector(`[data-section-index="${sectionIndex}"]`) as HTMLElement | null;
                 if (el) {
                   el.scrollIntoView({ behavior: "smooth", block: "start" });
-                  // Brief flash effect
-                  const header = el.querySelector(".flex.items-center") as HTMLElement | null;
-                  if (header) {
-                    header.style.transition = "background 0.3s ease";
-                    header.style.background = `${work.gradient[0]}20`;
-                    setTimeout(() => { header.style.background = "transparent"; }, 1500);
+                  const head = el.querySelector("[data-section-head]") as HTMLElement | null;
+                  if (head) {
+                    head.style.background = "var(--mark-soft)";
+                    setTimeout(() => {
+                      head.style.background = "";
+                    }, 1500);
                   }
                 }
               });
@@ -1049,28 +823,50 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         />
       )}
 
-      {/* Share toast */}
+      {/* シェアの結果 */}
       {shareToast && (
         <div
-          style={{
-            position: "fixed",
-            bottom: 100,
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 60,
-            background: "rgba(0,0,0,0.85)",
-            color: "#fff",
-            padding: "10px 20px",
-            borderRadius: 20,
-            fontSize: 13,
-            fontFamily: "var(--font-gothic), sans-serif",
-            animation: "fadeIn 0.2s ease",
-            whiteSpace: "nowrap",
-          }}
+          role="status"
+          className="animate-fade-in pointer-events-none fixed inset-x-0 z-[60] flex justify-center"
+          style={{ bottom: "calc(120px + env(safe-area-inset-bottom, 0px))" }}
         >
-          {shareToast}
+          <span className="rounded-full bg-ink px-5 py-2.5 text-[13px] font-medium text-on-ink">{shareToast}</span>
         </div>
       )}
     </div>
+  );
+}
+
+/** 一文・付箋へ飛んだとき、その文を一瞬濃くする */
+function flashMark(el: HTMLElement) {
+  el.classList.remove("mark-flash");
+  void el.offsetWidth;
+  el.classList.add("mark-flash");
+  setTimeout(() => el.classList.remove("mark-flash"), 1500);
+}
+
+/** 一文の印の見本（蛍光ペンの線） */
+function MarkSwatch() {
+  return <span aria-hidden className="inline-block h-[11px] w-[13px] bg-[linear-gradient(transparent_45%,var(--mark)_45%)]" />;
+}
+
+/** 読書画面の上の帯: もどる・題名・ホーム・白黒。下の段に読み方の操作 */
+function ReaderTopBar({ title, workId, children }: { title: string; workId: string; children?: React.ReactNode }) {
+  return (
+    <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-ground">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 px-3 lg:px-8">
+        <BackButton href={`/work/${workId}`} label="作品のページへ" />
+        <p className="min-w-0 flex-1 truncate text-center font-mincho text-[14px] font-bold">{title}</p>
+        <Link href="/" className="icon-btn" aria-label="ホームへ" title="ホームへ">
+          <Icon name="home" size={19} />
+        </Link>
+        <ThemeToggle />
+      </div>
+      {children && (
+        <div className="hide-scrollbar mx-auto flex max-w-[1200px] items-center gap-2 overflow-x-auto px-4 pb-3 lg:justify-center lg:px-8">
+          {children}
+        </div>
+      )}
+    </header>
   );
 }
