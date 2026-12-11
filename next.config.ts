@@ -14,6 +14,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // 開発中に、同じWi-Fiのスマホから開発サーバーを開けるようにする（公開サイトには影響しない）
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
+  async redirects() {
+    return [
+      // 「山越え」(chumon) は『注文の多い料理店』(chumonno) と同じ本文の重複だったため削除した。古いリンクは chumonno へ送る
+      { source: "/work/chumon/:path*", destination: "/work/chumonno/:path*", permanent: true },
+      { source: "/punchline/:id(chumon-\\d+)/:path*", destination: "/work/chumonno", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

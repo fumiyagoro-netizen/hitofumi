@@ -3,6 +3,7 @@
  * Use Claude API to generate high-quality readable versions
  * for all 33 Genji Monogatari chapters.
  */
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync } from "fs";
@@ -125,6 +126,8 @@ async function processChapter(num) {
     await new Promise((r) => setTimeout(r, 500));
   }
 
+  // readable が変わると一文の入るセクションも変わりうるので、一覧を本文に合わせる
+  syncPunchlineIds(work);
   writeFileSync(path, JSON.stringify(work, null, 2) + "\n", "utf-8");
   return changed;
 }

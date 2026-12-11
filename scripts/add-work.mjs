@@ -22,6 +22,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
+import { htmlToText, cleanAozoraNotes } from "./lib/aozora-html.mjs";
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -35,6 +37,10 @@ import http from "http";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
 const RATE_LIMIT_MS = 500;
+// readable 生成の max_tokens。Opus 5.5 は思考分も含むため、5000字のチャンクで1万2千トークン前後を使う。途中で切れると作品全体の生成が失われるので余裕を持たせる
+const READABLE_MAX_TOKENS = 32000;
+// readable をセクション単位で並行生成する数（長編の待ち時間短縮用。既定は1＝従来どおり順番に処理）
+const READABLE_CONCURRENCY = Math.max(1, Number(process.env.READABLE_CONCURRENCY) || 1);
 const MAX_RETRIES = 1;
 
 // 感情 → グラデーションのプリセットパレット
@@ -147,60 +153,6 @@ function fetchUrl(url) {
       res.on("error", reject);
     }).on("error", reject);
   });
-}
-
-/** HTML からテキストを抽出（ルビを 漢字（かな） 形式に変換） */
-function htmlToText(html) {
-  let text = html;
-
-  // Shift_JIS / EUC-JP のメタ情報は既にデコード済みの前提
-
-  // <ruby> タグ内のルビを処理: <ruby><rb>漢字</rb><rp>(</rp><rt>かな</rt><rp>)</rp></ruby>
-  // パターン1: <ruby>漢字<rp>(</rp><rt>かな</rt><rp>)</rp></ruby>
-  text = text.replace(/<ruby[^>]*>(.*?)<\/ruby>/gis, (match, inner) => {
-    // rb の中身（またはテキスト直書き）
-    const rbMatch = inner.match(/<rb[^>]*>(.*?)<\/rb>/is);
-    const rtMatch = inner.match(/<rt[^>]*>(.*?)<\/rt>/is);
-    if (rtMatch) {
-      const base = rbMatch ? rbMatch[1] : inner.replace(/<[^>]+>/g, "").replace(rtMatch[1], "").trim();
-      const ruby = rtMatch[1].replace(/<[^>]+>/g, "").trim();
-      if (base && ruby) return `${base}（${ruby}）`;
-      if (base) return base;
-    }
-    return inner.replace(/<[^>]+>/g, "");
-  });
-
-  // 青空文庫独自のルビ記法: ｜漢字《かな》 → 漢字（かな）
-  text = text.replace(/[｜|]([^《]+)《([^》]+)》/g, "$1（$2）");
-  // ルビ記法（先頭パイプなし）: 漢字《かな》
-  text = text.replace(/([一-龥々]+)《([^》]+)》/g, "$1（$2）");
-
-  // <br> → 改行
-  text = text.replace(/<br\s*\/?>/gi, "\n");
-  // <p> → 改行
-  text = text.replace(/<\/p>/gi, "\n");
-  // <div> 閉じ → 改行
-  text = text.replace(/<\/div>/gi, "\n");
-
-  // 残りの HTML タグを除去
-  text = text.replace(/<[^>]+>/g, "");
-
-  // HTML エンティティをデコード
-  text = text.replace(/&lt;/g, "<");
-  text = text.replace(/&gt;/g, ">");
-  text = text.replace(/&amp;/g, "&");
-  text = text.replace(/&quot;/g, '"');
-  text = text.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(parseInt(code)));
-  text = text.replace(/&nbsp;/g, " ");
-
-  // 連続する空行を2つまでに制限
-  text = text.replace(/\n{3,}/g, "\n\n");
-  // 行頭末の空白を整理
-  text = text.split("\n").map((l) => l.trim()).join("\n");
-  // 先頭末尾の空白
-  text = text.trim();
-
-  return text;
 }
 
 /** 空白を無視してテキスト内の位置を検索 */
@@ -418,6 +370,8 @@ async function fetchAozoraText(cardUrl) {
   if (teiMatch > 0) {
     plainText = plainText.slice(0, teiMatch).trim();
   }
+  plainText = cleanAozoraNotes(plainText);
+
   // 冒頭の作品情報行（タイトル、著者名）を除去する可能性はあるが、
   // Claude にメタデータ抽出させるので残す
 
@@ -732,7 +686,8 @@ async function extractPunchlines(sections, workId, metadata) {
       }
     }
     allPunchlines.push({
-      id, text: pl.text, emotion: pl.emotion, situation: pl.situation,
+      // カードにはルビを出さないので、本文の「漢字（かな）」のルビは一文から外す
+      id, text: pl.text.replace(/（[ぁ-ゖァ-ヺー・]+）/g, ""), emotion: pl.emotion, situation: pl.situation,
       impact_type: pl.impact_type, position: pl.position,
       context_hint: pl.context_hint, section_id: sectionId,
       // 2段階方式では explanation/hook が既に含まれる
@@ -1163,8 +1118,10 @@ async function generateReadableVersions(sections, title, metadata) {
     (metadata.author?.includes("訳") ? "classic" :
      metadata.year <= 1926 ? "meiji" : "modern");
   console.log(`  プロンプトタイプ: ${promptLabel}`);
+  if (READABLE_CONCURRENCY > 1) console.log(`  並行数: ${READABLE_CONCURRENCY}`);
 
-  for (const section of sections) {
+  // 各セクションは自分の readable にだけ書き込むので、並行に処理しても順序は崩れない
+  const generateSection = async (section) => {
     const original = section.original;
 
     if (original.length > 6000) {
@@ -1177,7 +1134,7 @@ async function generateReadableVersions(sections, title, metadata) {
         const result = await callClaude(
           systemPrompt,
           `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`,
-          8192
+          READABLE_MAX_TOKENS
         );
         readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
         await sleep(RATE_LIMIT_MS);
@@ -1188,14 +1145,20 @@ async function generateReadableVersions(sections, title, metadata) {
       section.readable = await callClaude(
         systemPrompt,
         `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${original}`,
-        8192
+        READABLE_MAX_TOKENS
       );
       await sleep(RATE_LIMIT_MS);
     }
 
     section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);
-    console.log(`    -> ${section.readable.length}文字`);
-  }
+    console.log(`    ${section.title} -> ${section.readable.length}文字`);
+  };
+
+  let next = 0;
+  const worker = async () => {
+    while (next < sections.length) await generateSection(sections[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(READABLE_CONCURRENCY, sections.length) }, worker));
 
   console.log("  読みやすい版生成完了");
 }
@@ -1483,6 +1446,13 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
     sections,
   };
 
+  // セクションごとの一文の一覧（sections[].punchline_ids）を、最終的に残ったパンチラインと本文の位置から作り直す
+  // （抽出時の仮の割り当ては、ルビ付きの本文で見つからないと先頭セクションに入り、選び直しで外れた番号も残る）
+  // 抽出時の仮の割り当て（見つからないと先頭セクション）は当てにせず、本文だけで決める
+  for (const s of work.sections) s.punchline_ids = [];
+  const sync = syncPunchlineIds(work);
+  if (sync.unlocated.length || sync.kept.length) console.warn(`  ⚠️ 本文で見つからない一文: ${[...sync.unlocated, ...sync.kept].join(", ")}`);
+
   const outputPath = join(WORKS_DIR, `${workId}.json`);
   writeFileSync(outputPath, JSON.stringify(work, null, 2), "utf-8");
   console.log(`  出力: ${outputPath}`);
@@ -1521,7 +1491,7 @@ async function main() {
   if (originalPath) {
     // 手動提供の原文ファイルを使用
     console.log("\n[Step 1] 原文テキストを読み込み中...");
-    fullText = readFileSync(originalPath, "utf-8");
+    fullText = cleanAozoraNotes(readFileSync(originalPath, "utf-8"));
     console.log(`  手動原文: ${fullText.length} 文字`);
     // --original使用時でもURLがあればカードページから年を取得
     if (url) {
@@ -1764,13 +1734,13 @@ async function main() {
             const chunks = splitIntoChunks(section.original, 5000);
             let readable = "";
             for (let c = 0; c < chunks.length; c++) {
-              const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, 8192);
+              const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, READABLE_MAX_TOKENS);
               readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
               await sleep(RATE_LIMIT_MS);
             }
             section.readable = readable;
           } else {
-            section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, 8192);
+            section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, READABLE_MAX_TOKENS);
             await sleep(RATE_LIMIT_MS);
           }
           section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);

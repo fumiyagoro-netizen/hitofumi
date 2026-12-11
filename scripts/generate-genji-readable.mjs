@@ -4,6 +4,7 @@
  * Goes beyond simple replacements — adds inline glosses for court terms,
  * modernizes grammar patterns, and simplifies archaic expressions.
  */
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import { readFileSync, writeFileSync } from "fs";
 
 const WORKS_DIR = "/Users/fumiyamifune/Desktop/hitofumi/src/data/works";
@@ -222,6 +223,8 @@ for (let i = 1; i <= 33; i++) {
       section.readable = readable !== section.original ? readable : "";
     }
 
+    // readable が変わると一文の入るセクションも変わりうるので、一覧を本文に合わせる
+    syncPunchlineIds(work);
     writeFileSync(path, JSON.stringify(work, null, 2) + "\n", "utf-8");
     const diffCount = work.sections.filter(s => s.readable).length;
     totalChanged += diffCount;

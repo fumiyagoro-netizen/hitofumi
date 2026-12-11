@@ -5,6 +5,7 @@
  *
  * 使い方: ANTHROPIC_API_KEY=sk-... node scripts/regenerate-readable.mjs
  */
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync } from "fs";
@@ -211,6 +212,8 @@ async function processWork({ file, prompt }) {
     console.log(`    -> ${section.readable.length}文字`);
 
     // Save after each section (resume-friendly)
+    // readable が変わると一文の入るセクションも変わりうるので、一覧を本文に合わせる
+    syncPunchlineIds(data);
     writeFileSync(filepath, JSON.stringify(data, null, 2), "utf-8");
   }
 

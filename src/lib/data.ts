@@ -16,7 +16,6 @@ import kumonoitoData from "@/data/works/kumonoito.json";
 import hanaData from "@/data/works/hana.json";
 import darakuData from "@/data/works/daraku.json";
 import amenimoData from "@/data/works/amenimo.json";
-import chumonData from "@/data/works/chumon.json";
 import dzakaData from "@/data/works/dzaka.json";
 import viyonnotData from "@/data/works/viyonnot.json";
 import maihimeData from "@/data/works/maihime.json";
@@ -203,7 +202,6 @@ const works: Work[] = [
   hanaData as unknown as Work,
   darakuData as unknown as Work,
   amenimoData as unknown as Work,
-  chumonData as unknown as Work,
   dzakaData as unknown as Work,
   viyonnotData as unknown as Work,
   maihimeData as unknown as Work,

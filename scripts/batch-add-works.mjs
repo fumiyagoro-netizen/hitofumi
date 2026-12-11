@@ -24,7 +24,6 @@ const WORKS = [
   { id: "kumonoito",    url: "https://www.aozora.gr.jp/cards/000879/card92.html" },
   { id: "ningenisu",    url: "https://www.aozora.gr.jp/cards/001779/card56648.html" },
   { id: "amenimo",      url: "https://www.aozora.gr.jp/cards/000081/card45630.html" },
-  { id: "chumon",       url: "https://www.aozora.gr.jp/cards/000081/card43754.html" },
   { id: "kaijin",       url: "https://www.aozora.gr.jp/cards/001779/card57228.html" },
   { id: "yumejuya",     url: "https://www.aozora.gr.jp/cards/000148/card799.html" },
   { id: "kanikosen",    url: "https://www.aozora.gr.jp/cards/000156/card1465.html" },

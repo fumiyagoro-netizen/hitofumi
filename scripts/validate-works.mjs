@@ -11,6 +11,7 @@
 import { readFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { checkPunchlineIds } from "./lib/punchline-sections.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const worksDir = join(__dirname, "../src/data/works");
@@ -69,6 +70,12 @@ for (const fname of readdirSync(worksDir).filter((f) => f.endsWith(".json"))) {
       if (!(f in s)) issues.push(`❌ Section ${s.section_id || "?"} missing: ${f}`);
     }
   }
+
+  // 3b. セクションのパンチライン一覧（リーダーが本文中のセクションへ移動するのに使う）
+  const pids = checkPunchlineIds(w);
+  if (pids.stale.length) issues.push(`❌ セクションの punchline_ids に存在しないID: ${pids.stale.join(", ")}（node scripts/sync-punchline-ids.mjs で直す）`);
+  if (pids.missing.length) issues.push(`❌ どのセクションの punchline_ids にも無いID: ${pids.missing.join(", ")}（node scripts/sync-punchline-ids.mjs で直す）`);
+  if (pids.duplicated.length) issues.push(`❌ punchline_ids に重複: ${pids.duplicated.join(", ")}`);
 
   // 4. 作家情報チェック
   if (!authorsData[w.author]) {
