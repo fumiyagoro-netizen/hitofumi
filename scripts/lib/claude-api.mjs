@@ -52,3 +52,15 @@ export function stripMetaNotes(text) {
   console.log(`    [!] 本文末尾のメタ情報（${m[0].trim().split("\n").pop()}以降）を除去`);
   return text.slice(0, m.index).trimEnd();
 }
+
+/**
+ * モデルが本文に書き足す「## セクション名」の見出しを除去する。
+ * セクション名はサイト側で付けた名前で原文には無く、リーダーが画面上部に別途表示するため重複になる。
+ * 長いセクションはチャンクごとに生成するので、途中にも出ることがある。
+ */
+export function stripSectionHeading(text, sectionTitle) {
+  const title = (sectionTitle || "").trim();
+  if (!title) return text;
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`(^|\\n)##[ \\t]+${escaped}[ \\t]*(?:\\n|$)\\n?`, "g"), "$1");
+}

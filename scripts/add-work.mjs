@@ -21,7 +21,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
-import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
+import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -1179,7 +1179,7 @@ async function generateReadableVersions(sections, title, metadata) {
           `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`,
           8192
         );
-        readable += (readable ? "\n\n" : "") + stripMetaNotes(result);
+        readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
         await sleep(RATE_LIMIT_MS);
       }
       section.readable = readable;
@@ -1193,7 +1193,7 @@ async function generateReadableVersions(sections, title, metadata) {
       await sleep(RATE_LIMIT_MS);
     }
 
-    section.readable = stripMetaNotes(section.readable);
+    section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);
     console.log(`    -> ${section.readable.length}文字`);
   }
 
@@ -1765,7 +1765,7 @@ async function main() {
             let readable = "";
             for (let c = 0; c < chunks.length; c++) {
               const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, 8192);
-              readable += (readable ? "\n\n" : "") + stripMetaNotes(result);
+              readable += (readable ? "\n\n" : "") + stripSectionHeading(stripMetaNotes(result), section.title);
               await sleep(RATE_LIMIT_MS);
             }
             section.readable = readable;
@@ -1773,7 +1773,7 @@ async function main() {
             section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, 8192);
             await sleep(RATE_LIMIT_MS);
           }
-          section.readable = stripMetaNotes(section.readable);
+          section.readable = stripSectionHeading(stripMetaNotes(section.readable), section.title);
           console.log(`    -> ${section.readable.length}文字`);
         }
       }
