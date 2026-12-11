@@ -736,7 +736,8 @@ async function extractPunchlines(sections, workId, metadata) {
       }
     }
     allPunchlines.push({
-      id, text: pl.text, emotion: pl.emotion, situation: pl.situation,
+      // カードにはルビを出さないので、本文の「漢字（かな）」のルビは一文から外す
+      id, text: pl.text.replace(/（[ぁ-ゖァ-ヺー・]+）/g, ""), emotion: pl.emotion, situation: pl.situation,
       impact_type: pl.impact_type, position: pl.position,
       context_hint: pl.context_hint, section_id: sectionId,
       // 2段階方式では explanation/hook が既に含まれる
