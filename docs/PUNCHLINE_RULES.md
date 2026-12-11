@@ -2,7 +2,7 @@
 
 ## 重要: パンチラインは必ず Claude API で生成すること
 
-パンチラインの新規作成・差し替えは **必ず Claude Sonnet API** を使って行う。
+パンチラインの新規作成・差し替えは **必ず Claude API（最新モデル。指定は `scripts/lib/claude-api.mjs`）** を使って行う。
 手動での選定・編集は禁止（品質のばらつきを防ぐため）。
 
 ### 生成スクリプト
@@ -98,7 +98,7 @@ ANTHROPIC_API_KEY=sk-... node scripts/regenerate-long-punchlines.mjs
 
 ## 6. API プロンプト
 
-パンチライン生成時に Claude Sonnet API へ送るプロンプトの仕様。
+パンチライン生成時に Claude API へ送るプロンプトの仕様。
 
 ### システムプロンプト
 

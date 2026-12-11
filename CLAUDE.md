@@ -6,11 +6,18 @@
 - readable生成の詳細: `docs/SPEC.md`
 - パンチライン生成の詳細: `docs/PUNCHLINE_RULES.md`
 
+### 使用するモデル
+
+- 生成スクリプトはすべて **最新の Claude モデル** を使う（現在は `claude-opus-5-5`）
+- モデル指定は `scripts/lib/claude-api.mjs` の `MODEL` 1か所に集約している。モデルを変えるときはここだけを書き換える
+- API 呼び出しは同ファイルの `generateText()` を使う。Opus 5.5 は応答の先頭が思考ブロックになるため、`response.content[0].text` で本文を取らないこと
+- 旧モデルは廃止されると API がエラーを返す（例: `claude-sonnet-4-20250514` は 2026-06-15 に廃止）
+
 ### 作品追加の流れ（必ずこの順序で実行）
 
-1. **readable生成**（Claude Sonnet APIで自動生成、または手動作成のテキストを提供）
+1. **readable生成**（Claude APIで自動生成、または手動作成のテキストを提供）
 2. **readable品質チェック**（下記参照）
-3. **パンチライン生成**（Claude Sonnet APIで生成。手動選定は禁止）
+3. **パンチライン生成**（Claude APIで生成。手動選定は禁止）
 4. `src/lib/data.ts` の imports と works 配列にエントリを追加
 
 ### readable生成
@@ -28,10 +35,11 @@
 - readable が original とほぼ同一（差異5%未満）
 - 旧仮名遣い・文語体が大量に残存
 - readable文字数が original の 80%未満（欠落の疑い）
+- readable に「補足」「変換メモ」など本文以外の書き込みが混入している（`add-work.mjs` は自動除去するが、手動readableや他スクリプト経由の場合は要確認）
 
 ### パンチライン生成
 
-- **必ず Claude Sonnet API で行う**（手動での選定・編集は禁止）
+- **必ず Claude API で行う**（手動での選定・編集は禁止）
 - readableテキスト全文を入力として渡し、readableテキスト内に実在する文を引用させる
 - 生成ルール・プロンプト仕様は `docs/PUNCHLINE_RULES.md` に準拠
 - バリデーション: 60字超・10字未満・テキスト内に存在しない引用は自動スキップ

@@ -21,6 +21,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -33,7 +34,6 @@ import http from "http";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
-const MODEL = "claude-sonnet-4-20250514";
 const RATE_LIMIT_MS = 500;
 const MAX_RETRIES = 1;
 
@@ -254,13 +254,11 @@ const client = new Anthropic();
 async function callClaude(systemPrompt, userPrompt, maxTokens = 4096) {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      const response = await client.messages.create({
-        model: MODEL,
-        max_tokens: maxTokens,
+      return await generateText(client, {
         system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
+        maxTokens,
       });
-      return response.content[0].text;
     } catch (err) {
       if (attempt < MAX_RETRIES) {
         console.log(`    [!] API エラー、リトライ中... (${err.message})`);
@@ -274,7 +272,20 @@ async function callClaude(systemPrompt, userPrompt, maxTokens = 4096) {
 
 /** Claude にJSON を返させてパースする */
 async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {
-  const raw = await callClaude(systemPrompt, userPrompt, maxTokens);
+  // 応答の JSON が壊れていた場合（文字列内の引用符のエスケープ漏れ等）は1回だけ取り直す
+  for (let attempt = 0; ; attempt++) {
+    const raw = await callClaude(systemPrompt, userPrompt, maxTokens);
+    try {
+      return parseJSONResponse(raw);
+    } catch (e) {
+      if (attempt >= 1) throw e;
+      console.log(`    [!] JSON パース失敗、再取得します... (${e.message.split("\n")[0]})`);
+      await sleep(RATE_LIMIT_MS);
+    }
+  }
+}
+
+function parseJSONResponse(raw) {
   // JSON ブロックを抽出（```json ... ``` またはそのまま）
   const jsonMatch = raw.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
   const jsonStr = jsonMatch ? jsonMatch[1] : raw;
@@ -284,8 +295,11 @@ async function callClaudeJSON(systemPrompt, userPrompt, maxTokens = 4096) {
     // もう一度全体をパース試行
     const bracketStart = jsonStr.indexOf("{") !== -1 ? jsonStr.indexOf("{") : jsonStr.indexOf("[");
     if (bracketStart >= 0) {
-      const sub = jsonStr.slice(bracketStart);
-      return JSON.parse(sub);
+      try {
+        return JSON.parse(jsonStr.slice(bracketStart));
+      } catch {
+        // 下でまとめて報告
+      }
     }
     throw new Error(`JSON パースエラー: ${e.message}\n応答: ${raw.slice(0, 500)}`);
   }
@@ -386,8 +400,12 @@ async function fetchAozoraText(cardUrl) {
   // HTML の場合はタグ除去、テキストの場合はそのまま
   let plainText;
   if (textFileUrl.endsWith(".html")) {
-    // 本文部分を抽出（<div class="main_text"> 〜 </div> の間が多い）
-    const mainTextMatch = textContent.match(/<div[^>]*class="main_text"[^>]*>([\s\S]*?)<\/div>\s*<div/i);
+    // 本文部分を抽出（<div class="main_text"> 〜 底本情報の手前まで）
+    // 本文内に字下げ用の <div> が入れ子になっている作品があるため、最初の </div> で切らない
+    // （旧実装は「</div><div」で切っていたため、阿Q正伝などが途中で欠けた）
+    const mainTextMatch =
+      textContent.match(/<div[^>]*class="main_text"[^>]*>([\s\S]*?)<div[^>]*class="bibliographical_information"/i) ||
+      textContent.match(/<div[^>]*class="main_text"[^>]*>([\s\S]*?)<\/div>\s*<div/i);
     const bodyContent = mainTextMatch ? mainTextMatch[1] : textContent;
     plainText = htmlToText(bodyContent);
   } else {
@@ -1030,7 +1048,12 @@ readableは「解説」でも「要約」でもなく**「作品そのもの」*
 - 文学的当て字を無断で置換していないか
 - 中学3年生までに習わない漢字にルビがないものがないか
 - 置換の連鎖バグがないか（「もっともっとも」等）
-- ルビの読みが文脈に対して正確か`;
+- ルビの読みが文脈に対して正確か
+
+### 出力形式（厳守）
+- 出力はリライトした本文だけ。そのまま読者に表示される
+- 前置き・後書き・補足・用語解説の一覧・変換メモ・品質チェックの結果などは一切書かない
+- 品質チェックは出力前に自分で行い、その結果や過程は出力に含めない`;
 
   // --- ジャンル固有の追加プロンプト ---
   const GENRE_ADDITIONS = {
@@ -1156,7 +1179,7 @@ async function generateReadableVersions(sections, title, metadata) {
           `以下は「${title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`,
           8192
         );
-        readable += (readable ? "\n\n" : "") + result;
+        readable += (readable ? "\n\n" : "") + stripMetaNotes(result);
         await sleep(RATE_LIMIT_MS);
       }
       section.readable = readable;
@@ -1170,6 +1193,7 @@ async function generateReadableVersions(sections, title, metadata) {
       await sleep(RATE_LIMIT_MS);
     }
 
+    section.readable = stripMetaNotes(section.readable);
     console.log(`    -> ${section.readable.length}文字`);
   }
 
@@ -1741,7 +1765,7 @@ async function main() {
             let readable = "";
             for (let c = 0; c < chunks.length; c++) {
               const result = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${chunks[c]}`, 8192);
-              readable += (readable ? "\n\n" : "") + result;
+              readable += (readable ? "\n\n" : "") + stripMetaNotes(result);
               await sleep(RATE_LIMIT_MS);
             }
             section.readable = readable;
@@ -1749,6 +1773,7 @@ async function main() {
             section.readable = await callClaude(systemPrompt, `以下は「${metadata.title}」の「${section.title}」セクションの原文です。読みやすい現代語版にリライトしてください。\n\n${section.original}`, 8192);
             await sleep(RATE_LIMIT_MS);
           }
+          section.readable = stripMetaNotes(section.readable);
           console.log(`    -> ${section.readable.length}文字`);
         }
       }

@@ -4,6 +4,7 @@
  * for all 33 Genji Monogatari chapters.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync } from "fs";
 
 const API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -71,9 +72,8 @@ const SYSTEM_PROMPT = `あなたは「ひとふみ」のreadableテキスト生�
 - 「〜のである」「〜であった」は残してよい（格調を保つため）`;
 
 async function modernizeSection(text) {
-  const response = await client.messages.create({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 8192,
+  const responseText = await generateText(client, {
+    maxTokens: 8192,
     system: SYSTEM_PROMPT,
     messages: [
       {
@@ -83,7 +83,7 @@ async function modernizeSection(text) {
     ],
   });
 
-  return response.content[0].text;
+  return stripMetaNotes(responseText);
 }
 
 async function processChapter(num) {
