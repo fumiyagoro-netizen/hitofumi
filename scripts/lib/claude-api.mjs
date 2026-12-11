@@ -57,10 +57,11 @@ export function stripMetaNotes(text) {
  * モデルが本文に書き足す「## セクション名」の見出しを除去する。
  * セクション名はサイト側で付けた名前で原文には無く、リーダーが画面上部に別途表示するため重複になる。
  * 長いセクションはチャンクごとに生成するので、途中にも出ることがある。
+ * 「## 犬牽（いぬひき）」のように読み仮名が付く場合も対象にする。
  */
 export function stripSectionHeading(text, sectionTitle) {
   const title = (sectionTitle || "").trim();
   if (!title) return text;
   const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`(^|\\n)##[ \\t]+${escaped}[ \\t]*(?:\\n|$)\\n?`, "g"), "$1");
+  return text.replace(new RegExp(`(^|\\n)##[ \\t]+${escaped}(?:（[ぁ-ゖー]+）)?[ \\t]*(?:\\n|$)\\n?`, "g"), "$1");
 }
