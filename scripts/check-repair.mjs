@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * repair-works.mjs で直したあとの確認（API は使わない）。
- * git の HEAD の作品データと、いまの作品データ・修正ログ・点検結果を突き合わせる。
+ * git の --base（省略時 HEAD）の作品データと、いまの作品データ・修正ログ・点検結果を突き合わせる。
  *
  * Usage:
- *   node scripts/check-repair.mjs --verdicts <点検結果フォルダ> --logs <修正ログフォルダ> [--skip id1,id2] [--protect kagi]
+ *   node scripts/check-repair.mjs --verdicts <点検結果フォルダ> --logs <修正ログフォルダ> [--skip id1,id2] [--protect kagi] [--base <コミット>]
  *
  * 確かめること:
  *   1. 同じ ID が別の一文を指していない（引用の直しで同じ箇所の一文に替えたものは可）
@@ -28,6 +28,7 @@ const VD = arg("--verdicts");
 const LD = arg("--logs");
 const SKIP = new Set((arg("--skip") || "").split(",").filter(Boolean));
 const PROTECT = new Set((arg("--protect") || "kagi").split(",").filter(Boolean));
+const BASE = arg("--base") || "HEAD";
 
 const norm = (s) => (s || "").replace(/（[ぁ-ゖァ-ヺー・]+）/g, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
 function targetMin(c) {
@@ -44,9 +45,9 @@ for (const f of readdirSync(WORKS_DIR).filter((f) => f.endsWith(".json")).sort()
   const id = f.slice(0, -5);
   let before;
   try {
-    before = JSON.parse(execFileSync("git", ["show", `HEAD:src/data/works/${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    before = JSON.parse(execFileSync("git", ["show", `${BASE}:src/data/works/${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
   } catch {
-    continue; // HEAD にない作品（新規）は対象外
+    continue; // BASE にない作品（新規）は対象外
   }
   const after = JSON.parse(readFileSync(join(WORKS_DIR, f), "utf8"));
   const logPath = join(LD, `${id}.log.json`);

@@ -154,6 +154,8 @@ function locateQuote(readable, idx, quote) {
   const q = toStrict(quote);
   if (q.length < 10) return { ok: false, reason: `短すぎ(${q.length}字)` };
   if (quote.length > 60) return { ok: false, reason: `長すぎ(${quote.length}字)` };
+  // 詩の行末などで改行が続いても、読点で終わる一文はカードで途切れて見えるので採らない
+  if (/[、，,]$/.test(quote.trim())) return { ok: false, reason: "読点で終わる" };
   let firstFound = null;
   for (const [hay, map, needle] of [
     [idx.strict, idx.smap, q],
@@ -255,6 +257,8 @@ async function callJSONOnce({ textBlock, instruction, maxTokens = 32000, label }
   usageTotal.cache_read += u.cache_read_input_tokens || 0;
   usageTotal.output += u.output_tokens || 0;
   usageTotal.calls++;
+  // 拒否で別のモデルに切り替わった呼び出しを記録する（_summary.json の usage.fallbacks）
+  if (msg.model && msg.model !== MODEL) (usageTotal.fallbacks ||= []).push(`${label}: ${msg.model}`);
   if (msg.stop_reason === "refusal") throw new Error(`${label}: refusal (${msg.stop_details?.category ?? "?"})`);
   if (msg.stop_reason === "max_tokens") throw new Error(`${label}: max_tokens に達した`);
   const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
