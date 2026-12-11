@@ -12,6 +12,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // 開発中に、同じWi-Fiのスマホから開発サーバーを開けるようにする（公開サイトには影響しない）
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
   async headers() {
     return [
       {
@@ -27,15 +29,20 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      {
-        source: "/_next/static/(.*)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
+      // 公開サイトでのみ長くキャッシュする（開発中は名前の変わらないファイルが古いまま残るため）
+      ...(process.env.NODE_ENV === "production"
+        ? [
+            {
+              source: "/_next/static/(.*)",
+              headers: [
+                {
+                  key: "Cache-Control",
+                  value: "public, max-age=31536000, immutable",
+                },
+              ],
+            },
+          ]
+        : []),
       {
         source: "/(.*\\.(?:png|jpg|jpeg|gif|webp|avif|ico|svg))",
         headers: [

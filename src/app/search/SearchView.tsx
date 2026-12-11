@@ -3,10 +3,10 @@
 import { useState, useMemo, useRef, useEffect, Suspense } from "react";
 import type { Punchline, WorkMeta } from "@/types/content";
 import { useSearchParams } from "next/navigation";
-import PunchlineCard from "@/components/PunchlineCard";
-import GenreTag from "@/components/GenreTag";
-import BackButton from "@/components/BackButton";
-import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
+import SentenceItem from "@/components/SentenceItem";
+import WorkRow from "@/components/WorkRow";
+import Icon from "@/components/Icon";
 
 interface Props {
   allPunchlines: (Punchline & { work: WorkMeta })[];
@@ -52,119 +52,126 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
     return { punchlines, works };
   }, [debouncedQuery, allPunchlines, allWorks]);
 
+  // 入力のきっかけ: 一文に多い感情キーワード
+  const suggestions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const pl of allPunchlines) {
+      if (pl.emotion) counts.set(pl.emotion, (counts.get(pl.emotion) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([emotion]) => emotion);
+  }, [allPunchlines]);
+
   const hasResults = results.punchlines.length > 0 || results.works.length > 0;
 
+  const pickSuggestion = (word: string) => {
+    setQuery(word);
+    inputRef.current?.focus();
+  };
+
   return (
-    <div className="min-h-dvh">
-      {/* Header with search input */}
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center" style={{ gap: 12 }}>
-          <BackButton href="/" />
-          <div className="flex-1 relative">
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="作品名、作者、感情で検索..."
-              className="w-full rounded-lg font-gothic text-[14px] text-white/80 placeholder:text-white/20 outline-none border-none"
-              style={{
-                padding: "10px 14px 10px 36px",
-                background: "rgba(255,255,255,0.06)",
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pt-6 lg:pt-14">
+        <h1 className="text-[32px] font-black leading-[1.3] tracking-[0.02em] lg:text-[48px]">さがす</h1>
+
+        <div className="relative mt-5 max-w-[720px] lg:mt-8">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute">
+            <Icon name="search" size={18} />
+          </span>
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="作品名、作者、感情でさがす"
+            aria-label="作品名、作者、感情でさがす"
+            enterKeyHint="search"
+            className="h-14 w-full appearance-none rounded-2xl border-none bg-surface pl-11 pr-12 text-[16px] text-ink outline-none placeholder:text-mute focus:shadow-[inset_0_0_0_1.5px_var(--ink)] [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
               }}
-            />
-            <svg
-              className="absolute top-1/2 -translate-y-1/2"
-              style={{ left: 12 }}
-              width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeLinecap="round"
+              className="icon-btn absolute right-2 top-1/2 -translate-y-1/2 text-mute"
+              aria-label="入力を消す"
             >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </div>
+              <Icon name="close" size={18} />
+            </button>
+          )}
         </div>
       </div>
 
-      <div style={{ padding: "16px 20px 80px" }}>
+      <div className="wrap pt-8 lg:pt-12">
         {!debouncedQuery ? (
-          <div className="flex flex-col items-center" style={{ padding: "60px 20px" }}>
-            <div className="text-[40px] mb-4" style={{ opacity: 0.1 }}>🔍</div>
-            <div className="font-gothic text-[13px] text-white/20 text-center">
-              作品名、作者名、感情キーワードで<br />ひとふみや作品を検索できます
-            </div>
-          </div>
+          <Suggestions words={suggestions} onPick={pickSuggestion} label="感情のことばから" />
         ) : !hasResults ? (
-          <div className="flex flex-col items-center" style={{ padding: "60px 20px" }}>
-            <div className="font-gothic text-[14px] text-white/30 text-center">
-              「{debouncedQuery}」の検索結果はありません
+          <div className="max-w-[720px]">
+            <p className="text-[20px] font-bold leading-[1.6]">
+              「{debouncedQuery}」に合う作品・一文はありません
+            </p>
+            <p className="mt-2 text-[14px] leading-[1.9] text-mute">ことばを短くするか、別のことばでさがしてください。</p>
+            <div className="mt-8">
+              <Suggestions words={suggestions} onPick={pickSuggestion} label="感情のことばから" />
             </div>
           </div>
         ) : (
-          <>
+          <div className="grid gap-14 lg:grid-cols-2 lg:gap-x-16">
             {/* Works results */}
             {results.works.length > 0 && (
-              <div style={{ marginBottom: 28 }}>
-                <div className="font-gothic text-[12px] text-white/25 font-bold" style={{ marginBottom: 12 }}>
-                  作品（{results.works.length}件）
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
+              <section className={results.punchlines.length === 0 ? "max-w-[720px] lg:col-span-2" : ""}>
+                <h2 className="mb-2 text-[15px] font-black">
+                  作品
+                  <span className="num ml-2 font-medium text-mute">{results.works.length}</span>
+                </h2>
+                <div>
                   {results.works.map((w) => (
-                    <Link
-                      key={w.work_id}
-                      href={`/work/${w.work_id}`}
-                      className="flex items-center rounded-xl no-underline transition-transform duration-200 active:scale-[0.98]"
-                      style={{
-                        padding: "12px 14px",
-                        background: "rgba(255,255,255,0.03)",
-                        border: "1px solid rgba(255,255,255,0.04)",
-                        gap: 12,
-                      }}
-                    >
-                      <div
-                        className="rounded-lg shrink-0"
-                        style={{
-                          width: 40,
-                          height: 54,
-                          background: `linear-gradient(150deg, ${w.gradient[0]}, ${w.gradient[1]})`,
-                        }}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center" style={{ gap: 6 }}>
-                          <div className="font-mincho text-[14px] text-white/80 truncate">
-                            {w.title}
-                          </div>
-                          <GenreTag genre={w.genre} size="sm" />
-                        </div>
-                        <div className="font-gothic text-[11px] text-white/30" style={{ marginTop: 2 }}>
-                          {w.author}
-                        </div>
-                      </div>
-                    </Link>
+                    <WorkRow key={w.work_id} work={w} note={w.genre} />
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
             {/* Punchline results */}
             {results.punchlines.length > 0 && (
-              <div>
-                <div className="font-gothic text-[12px] text-white/25 font-bold" style={{ marginBottom: 12 }}>
-                  ひとふみ（{results.punchlines.length}件）
-                </div>
-                <div className="grid grid-cols-2" style={{ gap: 12 }}>
+              <section className={results.works.length === 0 ? "lg:col-span-2" : ""}>
+                <h2 className="mb-2 text-[15px] font-black">
+                  一文
+                  <span className="num ml-2 font-medium text-mute">{results.punchlines.length}</span>
+                </h2>
+                <div className={results.works.length === 0 ? "grid lg:grid-cols-2 lg:gap-x-16" : ""}>
                   {results.punchlines.map((pl) => (
-                    <PunchlineCard key={pl.id} punchline={pl} work={pl.work} />
+                    <SentenceItem key={pl.id} punchline={pl} work={pl.work} size="sm" />
                   ))}
                 </div>
-              </div>
+              </section>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+function Suggestions({ words, onPick, label }: { words: string[]; onPick: (w: string) => void; label: string }) {
+  if (words.length === 0) return null;
+  return (
+    <section>
+      <h2 className="text-[13px] font-bold">{label}</h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {words.map((w) => (
+          <button key={w} type="button" className="chip" onClick={() => onPick(w)}>
+            {w}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

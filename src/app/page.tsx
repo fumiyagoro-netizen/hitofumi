@@ -1,4 +1,4 @@
-import { getAutoShelves, getAllWorks, getAllAuthors, getOpeningSentences, getWorksByCharRange, getAllPunchlines } from "@/lib/data";
+import { getAutoShelves, getAllWorks, getAllAuthors, getOpeningSentences, getAllPunchlines } from "@/lib/data";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
 import HomeView from "@/components/HomeView";
 import JsonLd from "@/components/JsonLd";
@@ -8,8 +8,6 @@ export default function Home() {
   const works = getAllWorks();
   const authors = getAllAuthors();
   const openings = getOpeningSentences();
-  const shortWorks = getWorksByCharRange(0, 2500);
-  const mediumWorks = getWorksByCharRange(2501, 8000);
 
   // Pre-compute default "today" punchlines server-side (for no-history users)
   const seed = dateSeed();
@@ -65,8 +63,6 @@ export default function Home() {
         allPunchlines={allPunchlines}
         authors={authors}
         openings={openings}
-        shortWorks={shortWorks}
-        mediumWorks={mediumWorks}
         defaultToday={defaultToday}
         defaultOpenings={defaultOpenings}
       />

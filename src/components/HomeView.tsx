@@ -1,17 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type { WorkMeta, Punchline, AuthorInfo } from "@/types/content";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { WorkMeta, Punchline, AuthorInfo, Genre } from "@/types/content";
 import type { AutoShelf } from "@/types/content";
-import PunchlineCard from "@/components/PunchlineCard";
-import BookCover from "@/components/BookCover";
-import GenreTag from "@/components/GenreTag";
 import FeedbackModal from "@/components/FeedbackModal";
 import WorkRequestModal from "@/components/WorkRequestModal";
 import AuthorImage from "@/components/AuthorImage";
-import LazySection from "@/components/LazySection";
+import SiteHeader from "@/components/SiteHeader";
+import SectionHead from "@/components/SectionHead";
+import SentenceItem from "@/components/SentenceItem";
+import WorkRow from "@/components/WorkRow";
+import ThemeToggle from "@/components/ThemeToggle";
+import Icon from "@/components/Icon";
 import Link from "next/link";
 import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
+import { readingTimeText, sentenceSizeClass } from "@/lib/format";
+import { splitPhraseUnits } from "@/lib/phrases";
+import { useUserData } from "@/contexts/UserDataContext";
+import { getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
+import Onboarding from "@/components/Onboarding";
+import Logo from "@/components/Logo";
 
 /** セクション内で著者が重複しないようにフィルタする */
 function uniqueByAuthor<T extends { work: { author: string } }>(items: T[], limit: number): T[] {
@@ -25,9 +33,6 @@ function uniqueByAuthor<T extends { work: { author: string } }>(items: T[], limi
   }
   return result;
 }
-import { useUserData } from "@/contexts/UserDataContext";
-import { getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
-import Onboarding from "@/components/Onboarding";
 
 interface AuthorGroup {
   name: string;
@@ -41,20 +46,62 @@ interface Props {
   allPunchlines: (Punchline & { work: WorkMeta })[];
   authors: AuthorGroup[];
   openings: (Punchline & { work: WorkMeta })[];
-  shortWorks: WorkMeta[];
-  mediumWorks: WorkMeta[];
   defaultToday: (Punchline & { work: WorkMeta })[];
   defaultOpenings: (Punchline & { work: WorkMeta })[];
 }
 
-export default function HomeView({ shelves, works, allPunchlines, authors, openings, shortWorks, mediumWorks, defaultToday, defaultOpenings }: Props) {
+type PL = Punchline & { work: WorkMeta };
+
+const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
+
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+/** 一文のタブの説明 */
+const SHELF_NOTE: Record<string, string> = {
+  today: "毎日入れ替わります",
+  opening: "作品のいちばん最初の一文",
+  ハッとする: "読んだ瞬間に目が止まる一文",
+  考えたくなる: "読んだあとに考えが残る一文",
+  クライマックス: "物語が大きく動く場面の一文",
+};
+
+/** 読む時間の区切り。作品の行に出る読む時間（分）で分ける。max までが入る */
+const TIME_TABS = [
+  { key: "5", value: "5", unit: "分", max: 6, note: "5分ほどで読み終える短い作品" },
+  { key: "20", value: "20", unit: "分", max: 20, note: "20分までで読める短編" },
+  { key: "40", value: "40", unit: "分", max: 40, note: "20〜40分で読める作品" },
+  { key: "60", value: "60", unit: "分", max: 60, note: "40分〜1時間で読める作品" },
+  { key: "60+", value: "60", unit: "分以上", max: Infinity, note: "1時間以上かけて読む長い作品" },
+] as const;
+type TimeTabKey = (typeof TIME_TABS)[number]["key"];
+
+/** トップに出す新しい作品の数 */
+const NEW_WORKS_COUNT = 6;
+
+function shelfLabel(title: string) {
+  return title.replace(/の?ひとふみ$/, "");
+}
+
+export default function HomeView({ shelves, works, allPunchlines, authors, openings, defaultToday, defaultOpenings }: Props) {
   const { isLoaded, favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
   const [showWorkRequest, setShowWorkRequest] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [sentenceTab, setSentenceTab] = useState<string>("today");
+  const [timeTab, setTimeTab] = useState<TimeTabKey>(TIME_TABS[0].key);
+  // 一覧を切り替えたときだけ、ふっと入れ替える（読み込み時は動かさない）
+  const [switched, setSwitched] = useState(false);
+  const [todayLabel, setTodayLabel] = useState<string | null>(null);
+
   useEffect(() => {
     if (isLoaded) syncReadingProgress();
   }, [isLoaded, syncReadingProgress]);
+
+  // 日付はクライアントで（静的生成時の日付を出さない）
+  useEffect(() => {
+    const d = new Date();
+    setTodayLabel(`${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`);
+  }, []);
 
   // クライアント側の当日seed（mountedがtrueになってから使う）
   const clientSeed = useMemo(() => dateSeed(), []);
@@ -101,6 +148,17 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
 
   // ヒーローパンチライン
   const hero = todayPunchlines[0];
+  // 一字ずつ現れる演出のため、文節のまとまりごとに字を並べておく（まとまりの間だけで改行する）
+  // まとまり → 離さない単位（句読点と直前の字など） → 字（i は一文の頭からの通し番号）
+  const heroPhrases = (() => {
+    if (!hero) return [];
+    let n = 0;
+    return splitPhraseUnits(hero.text).map((units) =>
+      units.map((u) => Array.from(u).map((c) => ({ c, i: n++ }))),
+    );
+  })();
+  // 一文の長さで字の大きさと行の長さを変える（短い一文ほど大きく、長い一文でも最初の画面に収める）
+  const heroSize = hero ? sentenceSizeClass(hero.text, "hero") : "";
 
   // 書きだしのひとふみ（localStorage読込完了後にクライアントseedで再計算）
   const recommendedOpenings = useMemo(() => {
@@ -127,31 +185,25 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
     return result;
   }, [isLoaded, clientSeed, defaultOpenings, openings, allPunchlines, favorites, history, readWorks]);
 
-  // 5分で読める作品集（日替わりシャッフル、著者重複なし）
-  const shuffledShortWorks = useMemo(() => {
-    const shuffled = seededShuffle(shortWorks, clientSeed + 41);
-    const result: typeof shortWorks = [];
-    const usedAuthors = new Set<string>();
-    for (const w of shuffled) {
-      if (usedAuthors.has(w.author)) continue;
-      usedAuthors.add(w.author);
-      result.push(w);
-    }
-    return result;
-  }, [shortWorks, clientSeed]);
-
-  // アニメ20分で読める作品集（日替わりシャッフル、著者重複なし）
-  const shuffledMediumWorks = useMemo(() => {
-    const shuffled = seededShuffle(mediumWorks, clientSeed + 53);
-    const result: typeof mediumWorks = [];
-    const usedAuthors = new Set<string>();
-    for (const w of shuffled) {
-      if (usedAuthors.has(w.author)) continue;
-      usedAuthors.add(w.author);
-      result.push(w);
-    }
-    return result;
-  }, [mediumWorks, clientSeed]);
+  // 読む時間ごとの作品（日替わりシャッフル、著者重複なし）
+  const worksByTime = useMemo(() => {
+    const groups = new Map<TimeTabKey, WorkMeta[]>();
+    TIME_TABS.forEach((tab, i) => {
+      const min = i === 0 ? 0 : TIME_TABS[i - 1].max;
+      const inRange = works.filter((w) => w.reading_time_min > min && w.reading_time_min <= tab.max);
+      const result: WorkMeta[] = [];
+      const usedAuthors = new Set<string>();
+      for (const w of seededShuffle(inRange, clientSeed + 41 + i * 12)) {
+        if (usedAuthors.has(w.author)) continue;
+        usedAuthors.add(w.author);
+        result.push(w);
+      }
+      groups.set(tab.key, result);
+    });
+    return groups;
+  }, [works, clientSeed]);
+  const timeTabs = TIME_TABS.filter((t) => (worksByTime.get(t.key)?.length ?? 0) > 0);
+  const activeTimeTab = timeTabs.find((t) => t.key === timeTab) ?? timeTabs[0];
 
   // ハッとする・考えたくなる・クライマックスの3棚（毎回ランダム）
   const randomizedShelves = useMemo(() => {
@@ -159,23 +211,10 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
       ...shelf,
       punchlines: uniqueByAuthor(randomShuffle(shelf.punchlines), 8),
     }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shelves]);
 
-  // 作品を読む（毎回ランダム、著者重複なし）
-  const randomWorks = useMemo(() => {
-    const shuffled = randomShuffle(works);
-    const result: typeof works = [];
-    const usedAuthors = new Set<string>();
-    for (const w of shuffled) {
-      if (usedAuthors.has(w.author)) continue;
-      usedAuthors.add(w.author);
-      result.push(w);
-      if (result.length >= 12) break;
-    }
-    return result;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [works]);
+  // 新しく入った作品（作品一覧のうしろほど新しい）
+  const newWorks = useMemo(() => works.slice(-NEW_WORKS_COUNT).reverse(), [works]);
 
   // 作者リスト（日替わりシャッフル）
   const shuffledAuthors = useMemo(
@@ -183,101 +222,131 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
     [authors, clientSeed],
   );
 
-  return (
-    <div className="animate-fade-up">
-      {/* Header */}
-      <header
-        className="sticky top-0 z-50 flex items-center justify-between bg-[rgba(19,19,22,0.88)] backdrop-blur-[20px]"
-        style={{ padding: "16px 24px" }}
-      >
-        <div>
-          <img
-            src="/hitofumi_logo.png"
-            alt="ひとふみ"
-            style={{ height: 18, width: "auto", display: "block" }}
-          />
-          <div className="font-gothic text-[8px] tracking-[0.2em] mt-1.5 text-white/30">
-            一文から始まる読書体験
-          </div>
-        </div>
-        <div className="flex items-center" style={{ gap: 8 }}>
-          <button
-            onClick={() => setShowOnboarding(true)}
-            className="flex items-center justify-center rounded-xl font-gothic text-[11px] font-semibold border-none cursor-pointer"
-            style={{ height: 36, padding: "0 12px", background: "rgba(255,255,255,0.06)", color: "var(--color-muted)" }}
-          >
-            ひとふみ？
-          </button>
-          <Link href="/stats" className="flex items-center justify-center rounded-xl" style={{ width: 36, height: 36, background: "rgba(255,255,255,0.06)" }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--color-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="20" x2="18" y2="10" />
-              <line x1="12" y1="20" x2="12" y2="4" />
-              <line x1="6" y1="20" x2="6" y2="14" />
-            </svg>
-          </Link>
-        </div>
-      </header>
+  // ジャンルごとの作品数
+  const genreCounts = useMemo(() => {
+    const m = new Map<Genre, number>();
+    for (const w of works) m.set(w.genre, (m.get(w.genre) ?? 0) + 1);
+    return m;
+  }, [works]);
 
-      {/* Hero — 今日のひとふみ（ヒーロー） */}
+  // 一文のタブ
+  const sentenceTabs = useMemo(() => {
+    const tabs: { key: string; label: string; items: PL[] }[] = [
+      { key: "today", label: "今日", items: todayPunchlines.slice(1, 9) },
+      { key: "opening", label: "書きだし", items: recommendedOpenings },
+      ...randomizedShelves.map((s) => {
+        const label = shelfLabel(s.title);
+        return { key: label, label, items: s.punchlines };
+      }),
+    ];
+    return tabs.filter((t) => t.items.length > 0);
+  }, [todayPunchlines, recommendedOpenings, randomizedShelves]);
+
+  const activeSentenceTab = sentenceTabs.find((t) => t.key === sentenceTab) ?? sentenceTabs[0];
+  const timeWorks = activeTimeTab ? (worksByTime.get(activeTimeTab.key) ?? []).slice(0, 8) : [];
+
+  return (
+    <div className="pb-nav">
+      <SiteHeader
+        right={
+          <button type="button" onClick={() => setShowOnboarding(true)} className="btn btn-quiet btn-sm mr-1 !min-h-[34px] !px-3.5">
+            ひとふみとは
+          </button>
+        }
+      />
+
+      <h1 className="sr-only">ひとふみ — 名作文学の一文から始まる読書</h1>
+
+      {/* 今日の一文 */}
       {hero && (
-        <div
-          className="animate-fade-up"
-          style={{ padding: "12px 20px 32px", animationDelay: "0.05s" }}
-        >
+        <section className="wrap pb-16 pt-8 lg:pb-28 lg:pt-20" aria-labelledby="today-heading">
+          <p className="flex items-baseline gap-3 text-[13px] lg:text-[14px]">
+            <span id="today-heading" className="font-bold">今日の一文</span>
+            <span className="text-mute">{todayLabel}</span>
+          </p>
+
+          {/* 履歴のある人は、おすすめの一文が決まるまで出さない（入れ替わりを見せない）。CSS 側で3秒後には必ず出る */}
+          <div key={hero.id} className={isLoaded ? "hero-shown" : "hero-wait"}>
           <Link
             href={`/punchline/${hero.id}`}
-            className="block no-underline"
+            aria-label={`${hero.text}（${hero.work.author}『${hero.work.title}』）`}
+            className="mt-6 block no-underline lg:mt-10"
           >
-            <BookCover
-              gradient={hero.gradient as [string, string]}
-              size="lg"
-              style={{ width: "100%", minHeight: 280, borderRadius: 20 }}
+            <span
+              aria-hidden
+              className={`sentence sentence-display block whitespace-pre-line font-extrabold tracking-[0.01em] ${heroSize}`}
             >
-              <div style={{ padding: "40px 28px 32px" }}>
-                <div
-                  className="font-murecho font-bold text-white whitespace-pre-line"
-                  style={{ fontSize: 26, lineHeight: 1.8, marginBottom: 20 }}
-                >
-                  {hero.text}
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] text-white/50 font-gothic">
-                    {hero.work.author}『{hero.work.title}』
-                  </div>
-                  <div
-                    className="text-[10px] font-gothic font-semibold rounded-full"
-                    style={{
-                      padding: "5px 14px",
-                      background: "rgba(255,255,255,0.15)",
-                      color: "rgba(255,255,255,0.85)",
-                      backdropFilter: "blur(8px)",
-                    }}
-                  >
-                    この言葉の背景を知る →
-                  </div>
-                </div>
-              </div>
-            </BookCover>
+              {heroPhrases.map((units, gi) => (
+                <Fragment key={gi}>
+                  {gi > 0 && <wbr />}
+                  {units.map((chars) => {
+                    const spans = chars.map(({ c, i }) => (
+                      <span key={i} className="reveal-char" style={{ animationDelay: `${80 + i * 22}ms` }}>
+                        {c}
+                      </span>
+                    ));
+                    return chars.length > 1 ? (
+                      <span key={chars[0].i} className="whitespace-nowrap">
+                        {spans}
+                      </span>
+                    ) : (
+                      spans
+                    );
+                  })}
+                </Fragment>
+              ))}
+            </span>
           </Link>
-        </div>
+
+          <p className="mt-6 text-[14px] lg:mt-10 lg:text-[16px]">
+            <Link href={`/author/${encodeURIComponent(hero.work.author)}`} className="no-underline hover:underline underline-offset-4">
+              {hero.work.author}
+            </Link>
+            <Link href={`/work/${hero.work.work_id}`} className="font-mincho font-bold no-underline hover:underline underline-offset-4">
+              『{hero.work.title}』
+            </Link>
+          </p>
+
+          <div className="mt-7 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3 lg:mt-10">
+            <Link href={`/work/${hero.work.work_id}/read`} className="btn btn-solid !px-5">
+              作品を読む
+              <span className="num font-medium opacity-60">{readingTimeText(hero.work.reading_time_min)}</span>
+            </Link>
+            <Link
+              href={hero.position !== "冒頭" ? `/punchline/${hero.id}/explanation` : `/work/${hero.work.work_id}`}
+              className="btn btn-line !px-5"
+            >
+              {hero.position !== "冒頭" ? "一文の背景" : "あらすじ"}
+            </Link>
+          </div>
+          </div>
+        </section>
       )}
 
-      {/* 1. 続きを読む */}
-      {continueReading.length > 0 && (
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 32, animationDelay: "0.08s" }}
-        >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              続きを読む
-            </div>
+      {/* 新しく入った作品 */}
+      {newWorks.length > 0 && (
+        <section className="wrap pb-16 lg:pb-24" aria-labelledby="new-works-heading">
+          <SectionHead
+            title={<span id="new-works-heading">新しく入った作品</span>}
+            link={{ href: "/works?sort=new", label: "新しい順に見る" }}
+          />
+          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+            {newWorks.map((w, i) => (
+              // スマホは 4 作品、PC は 6 作品（2 列 × 3 行）
+              <div key={w.work_id} className={i >= 4 ? "hidden lg:block" : undefined}>
+                <WorkRow work={w} />
+              </div>
+            ))}
           </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, padding: "0 24px" }}
-          >
-            {continueReading.map((w) => {
+        </section>
+      )}
+
+      {/* 読みかけ */}
+      {continueReading.length > 0 && (
+        <section className="wrap pb-16 lg:pb-24">
+          <SectionHead title="読みかけ" />
+          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+            {continueReading.slice(0, 4).map((w) => {
               const prog = getWorkProgress(w.work_id);
               const ratio = prog
                 ? prog.scrollRatio ?? (
@@ -286,394 +355,150 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
                       : 0
                   )
                 : 0;
-              return (
-                <Link
-                  key={w.work_id}
-                  href={`/work/${w.work_id}/read`}
-                  className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-                >
-                  <BookCover gradient={w.gradient as [string, string]} size="shelf">
-                    <div style={{ padding: "0 14px 12px" }}>
-                      <div className="font-mincho text-xs font-bold leading-[1.45] text-white mb-1">
-                        {w.title}
-                      </div>
-                      <div className="flex items-center" style={{ gap: 6 }}>
-                        <div className="flex-1 rounded-full overflow-hidden" style={{ height: 2, background: "rgba(255,255,255,0.2)" }}>
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${Math.round(ratio * 100)}%`,
-                              background: "#55EFC4",
-                            }}
-                          />
-                        </div>
-                        <span className="text-[9px] text-white/50 font-gothic">
-                          {Math.round(ratio * 100)}%
-                        </span>
-                      </div>
-                    </div>
-                  </BookCover>
-                </Link>
-              );
+              return <WorkRow key={w.work_id} work={w} href={`/work/${w.work_id}/read`} progress={ratio} />;
             })}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* 2. 今日のひとふみ */}
-      <div
-        className="animate-fade-up"
-        style={{ marginBottom: 40, animationDelay: "0.1s" }}
-      >
-        <div style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div className="text-[16px] font-bold font-gothic text-text/90">
-            今日のひとふみ
+      {/* 一文を選ぶ */}
+      {activeSentenceTab && (
+        <section className="pb-16 lg:pb-24">
+          <div className="wrap">
+            <SectionHead title="一文を選ぶ" />
           </div>
-          <div className="text-[11px] font-gothic text-white/30" style={{ marginTop: 2 }}>
-            日替わりの名言・名文
-          </div>
-        </div>
-        <div
-          className="flex overflow-x-auto hide-scrollbar"
-          style={{ gap: 14, padding: "0 24px", scrollSnapType: "x mandatory" }}
-        >
-          {todayPunchlines.slice(1).map((pl) => (
-            <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-              <PunchlineCard punchline={pl} work={pl.work} />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. 書きだしのひとふみ */}
-      {recommendedOpenings.length > 0 && (
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 40, animationDelay: "0.18s" }}
-        >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              書きだしのひとふみ
-            </div>
-            <div className="text-[11px] font-gothic text-white/30" style={{ marginTop: 2 }}>
-              名作の冒頭から名言を厳選
-            </div>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, padding: "0 24px", scrollSnapType: "x mandatory" }}
-          >
-            {recommendedOpenings.map((pl) => (
-              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard punchline={pl} work={pl.work} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. 5分で読める作品集 */}
-      {shuffledShortWorks.length > 0 && (
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 32, animationDelay: "0.22s" }}
-        >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              5分で読める作品集
-            </div>
-            <div className="text-[11px] font-gothic text-muted mt-1">
-              2,500文字以内のサクッと読める名作
-            </div>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, padding: "0 24px" }}
-          >
-            {shuffledShortWorks.map((w) => (
-              <Link
-                key={w.work_id}
-                href={`/work/${w.work_id}`}
-                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-              >
-                <BookCover gradient={w.gradient as [string, string]} size="md">
-                  <div style={{ padding: "0 12px 12px" }}>
-                    <div style={{ marginBottom: 6 }}>
-                      <GenreTag genre={w.genre} size="sm" />
-                    </div>
-                    <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
-                      {w.title}
-                    </div>
-                    <div className="text-[10px] text-white/60 font-gothic">
-                      {w.author} · {w.reading_time_min}分
-                    </div>
-                  </div>
-                </BookCover>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 5. アニメを見る20分あれば読める作品集 */}
-      {shuffledMediumWorks.length > 0 && (
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 32, animationDelay: "0.26s" }}
-        >
-          <div style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">
-              アニメを見る20分あれば読める作品集
-            </div>
-            <div className="text-[11px] font-gothic text-muted mt-1">
-              2,500〜8,000文字の珠玉の短編
-            </div>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, padding: "0 24px" }}
-          >
-            {shuffledMediumWorks.map((w) => (
-              <Link
-                key={w.work_id}
-                href={`/work/${w.work_id}`}
-                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-              >
-                <BookCover gradient={w.gradient as [string, string]} size="md">
-                  <div style={{ padding: "0 12px 12px" }}>
-                    <div style={{ marginBottom: 6 }}>
-                      <GenreTag genre={w.genre} size="sm" />
-                    </div>
-                    <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
-                      {w.title}
-                    </div>
-                    <div className="text-[10px] text-white/60 font-gothic">
-                      {w.author} · {w.reading_time_min}分
-                    </div>
-                  </div>
-                </BookCover>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 6. ジャンルで探す */}
-      <div
-        className="animate-fade-up"
-        style={{ marginBottom: 32, animationDelay: "0.3s" }}
-      >
-        <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div className="text-[16px] font-bold font-gothic text-text/90">ジャンルで探す</div>
-          <Link
-            href="/genre"
-            className="text-[12px] font-gothic no-underline"
-            style={{ color: "var(--color-accent)" }}
-          >
-            すべて見る
-          </Link>
-        </div>
-        <div
-          className="flex overflow-x-auto hide-scrollbar"
-          style={{ gap: 10, padding: "0 24px" }}
-        >
-          {([
-            { genre: "小説", icon: "📖", color: "#74B9FF" },
-            { genre: "童話", icon: "🌙", color: "#FDCB6E" },
-            { genre: "エッセイ", icon: "🖋", color: "#55EFC4" },
-            { genre: "評論・思想", icon: "💭", color: "#A29BFE" },
-            { genre: "詩・短歌・俳句", icon: "🪶", color: "#FD79A8" },
-            { genre: "戯曲", icon: "🎭", color: "#FF9F43" },
-          ] as const).map((g) => (
-            <Link
-              key={g.genre}
-              href={`/genre/${encodeURIComponent(g.genre)}`}
-              className="flex-shrink-0 rounded-2xl no-underline transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-              style={{
-                width: 100,
-                padding: "16px 14px",
-                background: `linear-gradient(160deg, ${g.color}15, ${g.color}08)`,
-                border: `1px solid ${g.color}20`,
-                textAlign: "center",
-              }}
-            >
-              <div style={{ fontSize: 22, marginBottom: 8 }}>{g.icon}</div>
-              <div className="font-gothic text-[12px] font-bold" style={{ color: g.color }}>
-                {g.genre}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* 7. 作者で選ぶ */}
-      <LazySection minHeight={200}>
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 32, animationDelay: "0.33s" }}
-        >
-          <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">作者で選ぶ</div>
-            <Link
-              href="/authors"
-              className="text-[12px] font-gothic no-underline"
-              style={{ color: "var(--color-accent)" }}
-            >
-              すべて見る
-            </Link>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 12, padding: "0 24px" }}
-          >
-            {shuffledAuthors.map((group) => (
-              <Link
-                key={group.name}
-                href={`/author/${encodeURIComponent(group.name)}`}
-                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97] no-underline"
-              >
-                <div
-                  className="rounded-2xl flex flex-col items-center justify-center"
-                  style={{
-                    width: 120,
-                    height: 130,
-                    padding: "14px 12px 12px",
-                    background: "var(--color-subtle)",
-                    border: "1px solid var(--color-subtle)",
-                    gap: 8,
-                  }}
+          <div className="hide-scrollbar overflow-x-auto">
+            <div className="wrap flex w-max gap-2 lg:w-full" role="group" aria-label="一文の種類">
+              {sentenceTabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  className="chip"
+                  aria-pressed={t.key === activeSentenceTab.key}
+                  onClick={() => { setSwitched(true); setSentenceTab(t.key); }}
                 >
-                  <AuthorImage src={group.info?.image} name={group.name} size={52} />
-                  <div className="font-gothic text-[13px] font-bold text-text/80 text-center truncate w-full">
-                    {group.name}
-                  </div>
-                  <div className="font-gothic text-[10px] text-muted">
-                    {group.works.length}作品
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </LazySection>
-
-      {/* 8-10. ハッとする・考えたくなる・クライマックスのひとふみ（毎回ランダム） */}
-      <LazySection minHeight={240}>
-        {randomizedShelves.map((shelf, si) => (
-          <div
-            key={shelf.title}
-            className="animate-fade-up"
-            style={{
-              marginBottom: 40,
-              animationDelay: `${0.36 + si * 0.06}s`,
-            }}
-          >
-            <div style={{ padding: "0 24px", marginBottom: 16 }}>
-              <div className="text-[16px] font-bold font-gothic text-text/90">
-                {shelf.title}
-              </div>
-            </div>
-            <div
-              className="flex overflow-x-auto hide-scrollbar"
-              style={{
-                gap: 14,
-                padding: "0 24px",
-                scrollSnapType: "x mandatory",
-              }}
-            >
-              {shelf.punchlines.map((pl) => (
-                <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                  <PunchlineCard punchline={pl} work={pl.work} />
-                </div>
+                  {t.label}
+                </button>
               ))}
             </div>
           </div>
-        ))}
-      </LazySection>
+          <div className="wrap">
+            <p className="mb-2 mt-4 text-[13px] text-mute">{SHELF_NOTE[activeSentenceTab.key]}</p>
+            <div key={activeSentenceTab.key} className={`${switched ? "animate-fade-in " : ""}grid lg:grid-cols-2 lg:gap-x-16`}>
+              {activeSentenceTab.items.slice(0, 8).map((pl) => (
+                <SentenceItem key={pl.id} punchline={pl} work={pl.work} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
-      {/* 11. 作品を読む（毎回ランダム） */}
-      <LazySection minHeight={200}>
-        <div
-          className="animate-fade-up"
-          style={{ marginBottom: 40, animationDelay: "0.54s" }}
-        >
-          <div className="flex items-center justify-between" style={{ padding: "0 24px", marginBottom: 16 }}>
-            <div className="text-[16px] font-bold font-gothic text-text/90">作品を読む</div>
-            <Link
-              href="/works"
-              className="text-[12px] font-gothic no-underline"
-              style={{ color: "var(--color-accent)" }}
-            >
-              すべて見る
-            </Link>
+      {/* 読む時間で選ぶ */}
+      {activeTimeTab && (
+        <section className="pb-16 lg:pb-24">
+          <div className="wrap">
+            <SectionHead title="読む時間で選ぶ" link={{ href: "/works", label: "すべての作品" }} />
           </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, padding: "0 24px" }}
-          >
-            {randomWorks.map((w) => (
-              <Link
-                key={w.work_id}
-                href={`/work/${w.work_id}`}
-                className="flex-shrink-0 transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
-              >
-                <BookCover gradient={w.gradient as [string, string]} size="md">
-                  <div style={{ padding: "0 12px 12px" }}>
-                    <div style={{ marginBottom: 6 }}>
-                      <GenreTag genre={w.genre} size="sm" />
-                    </div>
-                    <div className="font-mincho text-[12px] font-bold leading-[1.45] text-white mb-0.5">
-                      {w.title}
-                    </div>
-                    <div className="text-[10px] text-white/60 font-gothic">
-                      {w.author} · {w.reading_time_min}分
-                    </div>
-                  </div>
-                </BookCover>
-              </Link>
-            ))}
+          <div className="hide-scrollbar overflow-x-auto">
+            <div className="wrap flex w-max gap-2 lg:w-full" role="group" aria-label="読む時間">
+              {timeTabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  className="chip"
+                  aria-pressed={t.key === activeTimeTab.key}
+                  onClick={() => { setSwitched(true); setTimeTab(t.key); }}
+                >
+                  <span className="num mr-0.5">{t.value}</span>
+                  {t.unit}
+                </button>
+              ))}
+            </div>
           </div>
+          <div className="wrap">
+            <p className="mb-2 mt-4 text-[13px] text-mute">{activeTimeTab.note}</p>
+            <div key={activeTimeTab.key} className={`${switched ? "animate-fade-in " : ""}grid lg:grid-cols-2 lg:gap-x-16`}>
+              {timeWorks.map((w) => (
+                <WorkRow key={w.work_id} work={w} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 作家 */}
+      <section className="pb-16 lg:pb-24">
+        <div className="wrap">
+          <SectionHead title="作家から選ぶ" link={{ href: "/authors", label: "すべての作家" }} />
         </div>
-      </LazySection>
+        <div className="hide-scrollbar overflow-x-auto">
+          <ul className="wrap flex w-max gap-5 lg:grid lg:w-full lg:grid-cols-8 lg:gap-x-6 lg:gap-y-10">
+            {shuffledAuthors.slice(0, 16).map((group) => (
+              <li key={group.name}>
+                <Link
+                  href={`/author/${encodeURIComponent(group.name)}`}
+                  className="press group flex w-[84px] flex-col items-center gap-2.5 no-underline lg:w-full"
+                >
+                  <span className="block overflow-hidden rounded-full grayscale transition-[filter] duration-300 group-hover:grayscale-0">
+                    <AuthorImage src={group.info?.image} name={group.name} size={72} />
+                  </span>
+                  <span className="w-full truncate text-center font-mincho text-[14px] font-bold">{group.name}</span>
+                  <span className="-mt-2 text-[12px] text-mute">
+                    <span className="num">{group.works.length}</span>作品
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ジャンル */}
+      <section className="wrap pb-20 lg:pb-28">
+        <SectionHead title="ジャンルから選ぶ" link={{ href: "/genre", label: "ジャンル一覧" }} />
+        <ul className="grid grid-cols-2 border-t border-line md:grid-cols-3 lg:grid-cols-6">
+          {GENRES.map((g) => (
+            <li key={g} className="border-b border-line">
+              <Link
+                href={`/genre/${encodeURIComponent(g)}`}
+                className="press flex h-full flex-col gap-1 py-5 pr-4 no-underline hover:underline underline-offset-4"
+              >
+                <span className="text-[15px] font-bold">{g}</span>
+                <span className="text-[12px] text-mute">
+                  <span className="num">{genreCounts.get(g) ?? 0}</span>作品
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Footer */}
-      <LazySection minHeight={200}>
-        <div
-          className="text-center flex flex-col items-center"
-          style={{ padding: "40px 24px calc(32px + 72px + env(safe-area-inset-bottom, 0px))", borderTop: "1px solid var(--color-subtle)" }}
-        >
-          <div className="font-mincho text-[13px] text-text/20 leading-[2]" style={{ marginBottom: 16 }}>
-            名作ぜんぶタダ　一文からの一踏
+      <footer className="border-t border-line">
+        <div className="wrap flex flex-col gap-8 py-12 lg:flex-row lg:items-end lg:justify-between lg:py-16">
+          <div>
+            <Logo className="h-[19px]" />
+            <p className="mt-4 text-[13px] leading-[1.8] text-mute">
+              名作の一文から、作品を読みはじめる。
+              <br />
+              作品はすべて青空文庫の公開テキストをもとにしています。
+            </p>
           </div>
-          <div className="flex items-center justify-center" style={{ gap: 10, marginBottom: 12 }}>
-            <button
-              onClick={() => setShowFeedback(true)}
-              className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
-              style={{
-                color: "var(--color-muted)",
-                padding: "8px 20px",
-                background: "var(--color-subtle)",
-              }}
-            >
-              ご意見・不具合報告
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setShowFeedback(true)} className="btn btn-quiet btn-sm">
+              ご意見・不具合の報告
             </button>
-            <button
-              onClick={() => setShowWorkRequest(true)}
-              className="font-gothic text-[11px] border-none cursor-pointer rounded-full"
-              style={{
-                color: "var(--color-muted)",
-                padding: "8px 20px",
-                background: "var(--color-subtle)",
-              }}
-            >
-              作品追加リクエスト
+            <button type="button" onClick={() => setShowWorkRequest(true)} className="btn btn-quiet btn-sm">
+              読みたい作品をリクエスト
             </button>
-          </div>
-          <div className="text-[10px] text-text/15 font-gothic">
-            ひとふみ — Powered by 青空文庫
+            <Link href="/stats" className="btn btn-quiet btn-sm">
+              <Icon name="chart" size={16} />
+              読書の記録
+            </Link>
+            <ThemeToggle withLabel />
           </div>
         </div>
-      </LazySection>
+      </footer>
 
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
 

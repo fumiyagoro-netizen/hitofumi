@@ -28,30 +28,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {message && (
         <div
-          style={{
-            position: "fixed",
-            bottom: 100,
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 9999,
-            pointerEvents: "none",
-            opacity: visible ? 1 : 0,
-            transition: "opacity 0.3s ease",
-            fontFamily: "var(--font-gothic), sans-serif",
-          }}
+          role="status"
+          aria-live="polite"
+          className={`pointer-events-none fixed inset-x-0 z-[9999] flex justify-center px-5 transition-[opacity,transform] duration-200 bottom-[calc(80px+env(safe-area-inset-bottom,0px))] lg:bottom-10 ${
+            visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+          }`}
         >
-          <div
-            style={{
-              padding: "10px 24px",
-              borderRadius: 9999,
-              whiteSpace: "nowrap",
-              background: "rgba(0,0,0,0.85)",
-              color: "rgba(255,255,255,0.9)",
-              fontSize: 13,
-              backdropFilter: "blur(12px)",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.3)",
-            }}
-          >
+          <div className="whitespace-nowrap rounded-full bg-ink px-5 py-2.5 text-[13px] font-medium text-on-ink">
             {message}
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
+import Icon from "@/components/Icon";
 
 const PREFIX = "hitofumi:installDismissed:";
 
@@ -75,48 +76,23 @@ export default function InstallPrompt() {
 
   return (
     <div
-      className="fixed bottom-6 left-4 right-4 z-50 animate-fade-up"
-      style={{ maxWidth: 400, margin: "0 auto" }}
+      role="dialog"
+      aria-label="ホーム画面への追加"
+      className="animate-sheet-up fixed inset-x-3 z-50 mx-auto max-w-[420px] bottom-[calc(70px+env(safe-area-inset-bottom,0px))] lg:bottom-6"
     >
-      <div
-        className="relative rounded-2xl backdrop-blur-xl"
-        style={{
-          background: "rgba(30, 30, 36, 0.92)",
-          border: "1px solid rgba(255,255,255,0.08)",
-          padding: "16px 44px 16px 16px",
-          boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
-        }}
-      >
+      <div className="relative rounded-2xl border border-line bg-ground py-4 pl-5 pr-12">
         <button
+          type="button"
           onClick={handleDismiss}
-          className="absolute top-3 right-3 border-none bg-transparent cursor-pointer flex items-center justify-center"
-          style={{
-            width: 28,
-            height: 28,
-            color: "rgba(255,255,255,0.4)",
-            fontSize: 18,
-          }}
+          className="icon-btn absolute right-1.5 top-1.5 text-mute"
           aria-label="閉じる"
         >
-          ✕
+          <Icon name="close" size={18} />
         </button>
-        <div className="flex items-start gap-3">
-          <span className="text-xl shrink-0" style={{ lineHeight: 1.4 }}>📖</span>
-          <div>
-            <div
-              className="font-gothic text-[13px] font-bold"
-              style={{ color: "rgba(255,255,255,0.9)", marginBottom: 2 }}
-            >
-              ホーム画面に追加すると
-            </div>
-            <div
-              className="font-gothic text-[12px]"
-              style={{ color: "rgba(255,255,255,0.55)" }}
-            >
-              履歴やお気に入りがずっと保持されます！
-            </div>
-          </div>
-        </div>
+        <p className="text-[14px] font-bold">ホーム画面に追加できます</p>
+        <p className="mt-1 text-[12px] leading-[1.7] text-mute">
+          追加すると、履歴やお気に入りが消えずに残ります。ブラウザの共有ボタンかメニューから「ホーム画面に追加」を選んでください。
+        </p>
       </div>
     </div>
   );

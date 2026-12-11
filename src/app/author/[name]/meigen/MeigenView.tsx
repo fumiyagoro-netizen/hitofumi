@@ -2,9 +2,10 @@
 
 import type { WorkMeta, Punchline, AuthorInfo } from "@/types/content";
 import type { FamousQuote } from "@/lib/famous-quotes";
-import BackButton from "@/components/BackButton";
+import DetailHeader from "@/components/DetailHeader";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import PunchlineCard from "@/components/PunchlineCard";
+import SentenceItem from "@/components/SentenceItem";
+import WorkRow from "@/components/WorkRow";
 import AuthorImage from "@/components/AuthorImage";
 import Link from "next/link";
 import { useState, useMemo } from "react";
@@ -49,295 +50,144 @@ export default function MeigenView({
   }, [punchlines]);
 
   const authorParam = encodeURIComponent(name);
+  const selected = selectedWork ? works.find((w) => w.work_id === selectedWork) : undefined;
 
   return (
-    <div className="min-h-dvh animate-fade-up" style={{ paddingBottom: 80 }}>
-      {/* Header */}
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "8px 20px 12px" }}
-      >
-        <div style={{ marginBottom: 6 }}>
-          <Breadcrumbs
-            items={[
-              { label: "ホーム", href: "/" },
-              { label: "作者一覧", href: "/authors" },
-              { label: name, href: `/author/${authorParam}` },
-              { label: "名言集" },
-            ]}
-          />
-        </div>
-        <div className="flex items-center justify-between">
-          <BackButton href={`/author/${authorParam}`} />
-          <div
-            className="font-gothic text-[11px] text-white/30 truncate flex-1 text-center"
-            style={{ padding: "0 12px" }}
-          >
-            名言・名文集
-          </div>
-          <div className="w-10" />
-        </div>
+    <div className="min-h-dvh pb-[calc(64px+env(safe-area-inset-bottom,0px))] lg:pb-24">
+      <DetailHeader backHref={`/author/${authorParam}`} />
+
+      <div className="wrap pt-2 lg:pt-6">
+        <Breadcrumbs
+          items={[
+            { label: "ホーム", href: "/" },
+            { label: "作者一覧", href: "/authors" },
+            { label: name, href: `/author/${authorParam}` },
+            { label: "名言集" },
+          ]}
+        />
       </div>
 
-      {/* Author Hero */}
-      <div
-        style={{
-          padding: "28px 24px 20px",
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
-        }}
-      >
-        <AuthorImage src={info?.image} name={name} size={56} />
-        <div>
-          <h1
-            className="font-gothic"
-            style={{
-              fontSize: 20,
-              fontWeight: 700,
-              color: "var(--color-text)",
-              margin: 0,
-            }}
-          >
-            {name}の名言・名文集
+      {/* 見出し */}
+      <div className="wrap flex items-center gap-5 pt-8 lg:gap-7 lg:pt-14">
+        <Link href={`/author/${authorParam}`} className="shrink-0" aria-label={`${name}について`}>
+          <AuthorImage src={info?.image} name={name} size={72} />
+        </Link>
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-black leading-[1.35] tracking-[0.02em] [word-break:keep-all] [overflow-wrap:anywhere] lg:text-[40px]">
+            {name}の<wbr />名言・<wbr />名文集
           </h1>
-          <p
-            className="font-gothic"
-            style={{
-              fontSize: 13,
-              color: "var(--color-muted)",
-              margin: "4px 0 0",
-            }}
-          >
-            {works.length}作品から厳選・{punchlines.length}の名言
+          <p className="mt-1.5 text-[13px] text-mute">
+            <span className="num text-ink">{works.length}</span>作品から厳選・
+            <span className="num text-ink">{punchlines.length}</span>の名言
           </p>
         </div>
       </div>
 
       {/* Famous Quotes Section */}
       {famousQuotes.length > 0 && (
-        <div style={{ marginBottom: 28 }}>
-          <div style={{ padding: "0 24px", marginBottom: 12 }}>
-            <h2
-              className="font-gothic"
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                color: "var(--color-text)",
-                margin: 0,
-                opacity: 0.8,
-              }}
-            >
-              {name}の有名な名言
-            </h2>
-          </div>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 10, padding: "0 24px", scrollSnapType: "x mandatory" }}
-          >
+        <section className="wrap mt-14 lg:mt-20">
+          <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">{name}の有名な名言</h2>
+          <ul className="mt-4 grid border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
             {famousQuotes.map((fq, i) => (
-              <div
-                key={i}
-                className="flex-shrink-0 rounded-xl"
-                style={{
-                  width: 260,
-                  padding: "16px 18px",
-                  background: "rgba(255,255,255,0.03)",
-                  border: "1px solid rgba(255,255,255,0.06)",
-                  scrollSnapAlign: "start",
-                }}
-              >
-                <p
-                  className="font-mincho"
-                  style={{
-                    fontSize: 14,
-                    lineHeight: 1.8,
-                    color: "var(--color-text)",
-                    margin: 0,
-                    opacity: 0.9,
-                    display: "-webkit-box",
-                    WebkitLineClamp: 4,
-                    WebkitBoxOrient: "vertical" as const,
-                    overflow: "hidden",
-                  }}
-                >
-                  {fq.quote}
-                </p>
-                <p
-                  className="font-gothic"
-                  style={{
-                    fontSize: 11,
-                    color: "var(--color-muted)",
-                    margin: "8px 0 0",
-                  }}
-                >
-                  — {fq.source}
-                </p>
-              </div>
+              <li key={i} className="border-t border-line py-6 lg:py-8">
+                <figure>
+                  <blockquote className="sentence whitespace-pre-line text-[19px] font-bold leading-[1.75] lg:text-[22px]">
+                    {fq.quote}
+                  </blockquote>
+                  <figcaption className="mt-3 text-[13px] text-mute">{fq.source}</figcaption>
+                </figure>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
-      {/* Work filter chips */}
-      {works.length > 1 && (
-        <div style={{ padding: "0 24px", marginBottom: 16 }}>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 8 }}
-          >
-            <button
-              onClick={() => setSelectedWork(null)}
-              className="flex-shrink-0 font-gothic border-none cursor-pointer rounded-full transition-all duration-200"
-              style={{
-                padding: "6px 14px",
-                fontSize: 12,
-                fontWeight: 600,
-                background: !selectedWork
-                  ? "rgba(162,155,254,0.15)"
-                  : "rgba(255,255,255,0.04)",
-                color: !selectedWork
-                  ? "var(--color-accent)"
-                  : "var(--color-muted)",
-                border: !selectedWork
-                  ? "1px solid rgba(162,155,254,0.3)"
-                  : "1px solid rgba(255,255,255,0.08)",
-              }}
-            >
-              すべて
-            </button>
-            {works.map((w) => (
-              <button
-                key={w.work_id}
-                onClick={() =>
-                  setSelectedWork(
-                    selectedWork === w.work_id ? null : w.work_id
-                  )
-                }
-                className="flex-shrink-0 font-gothic border-none cursor-pointer rounded-full transition-all duration-200"
-                style={{
-                  padding: "6px 14px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  background:
-                    selectedWork === w.work_id
-                      ? "rgba(162,155,254,0.15)"
-                      : "rgba(255,255,255,0.04)",
-                  color:
-                    selectedWork === w.work_id
-                      ? "var(--color-accent)"
-                      : "var(--color-muted)",
-                  border:
-                    selectedWork === w.work_id
-                      ? "1px solid rgba(162,155,254,0.3)"
-                      : "1px solid rgba(255,255,255,0.08)",
-                }}
-              >
-                {w.title}
+      {/* ひとふみの一文 */}
+      <section className="mt-14 lg:mt-20">
+        <div className="wrap">
+          <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">作品から選んだ一文</h2>
+        </div>
+
+        {/* Work filter chips */}
+        {works.length > 1 && (
+          <div className="hide-scrollbar mt-4 overflow-x-auto lg:mt-6">
+            <div className="wrap flex w-max gap-2 lg:w-full lg:flex-wrap" role="group" aria-label="作品で絞り込む">
+              <button type="button" className="chip" aria-pressed={!selectedWork} onClick={() => setSelectedWork(null)}>
+                すべて
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Punchlines - grouped by work, horizontal scroll per group */}
-      {selectedWork ? (
-        // Filtered: show horizontal grid
-        <div style={{ padding: "0 24px", marginBottom: 28 }}>
-          <div
-            className="flex overflow-x-auto hide-scrollbar"
-            style={{ gap: 14, scrollSnapType: "x mandatory" }}
-          >
-            {filteredPunchlines.map((pl) => (
-              <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                <PunchlineCard
-                  punchline={pl}
-                  work={pl.work}
-                  href={`/punchline/${pl.id}?author=${authorParam}`}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        // All: grouped by work
-        punchlinesByWork.map(({ work, punchlines: wPunchlines }) => (
-          <div key={work.work_id} style={{ marginBottom: 28 }}>
-            <div style={{ padding: "0 24px", marginBottom: 10 }}>
-              <Link
-                href={`/work/${work.work_id}`}
-                className="font-gothic no-underline"
-                style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text)", opacity: 0.7 }}
-              >
-                {work.title}
-                <span style={{ fontSize: 11, color: "var(--color-muted)", marginLeft: 6 }}>
-                  {wPunchlines.length}選
-                </span>
-              </Link>
-            </div>
-            <div
-              className="flex overflow-x-auto hide-scrollbar"
-              style={{ gap: 14, padding: "0 24px", scrollSnapType: "x mandatory" }}
-            >
-              {wPunchlines.map((pl) => (
-                <div key={pl.id} style={{ scrollSnapAlign: "start" }}>
-                  <PunchlineCard
-                    punchline={pl}
-                    work={pl.work}
-                    href={`/punchline/${pl.id}?author=${authorParam}`}
-                  />
-                </div>
+              {works.map((w) => (
+                <button
+                  key={w.work_id}
+                  type="button"
+                  className="chip font-mincho"
+                  aria-pressed={selectedWork === w.work_id}
+                  onClick={() => setSelectedWork(selectedWork === w.work_id ? null : w.work_id)}
+                >
+                  {w.title}
+                </button>
               ))}
             </div>
           </div>
-        ))
-      )}
+        )}
+
+        <div className="wrap">
+          {selectedWork ? (
+            <PunchlineGroup
+              work={selected ?? filteredPunchlines[0]?.work}
+              punchlines={filteredPunchlines}
+              authorParam={authorParam}
+            />
+          ) : (
+            punchlinesByWork.map(({ work, punchlines: wPunchlines }) => (
+              <PunchlineGroup key={work.work_id} work={work} punchlines={wPunchlines} authorParam={authorParam} />
+            ))
+          )}
+        </div>
+      </section>
 
       {/* Works list */}
-      <div style={{ padding: "16px 24px 0" }}>
-        <h2
-          className="font-gothic"
-          style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: "var(--color-text)",
-            marginBottom: 14,
-            opacity: 0.8,
-          }}
-        >
-          {name}の作品
-        </h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <section className="wrap mt-16 lg:mt-24">
+        <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">{name}の作品</h2>
+        <div className="mt-4 grid border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
           {works.map((w) => (
-            <Link
-              key={w.work_id}
-              href={`/work/${w.work_id}`}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "12px 16px",
-                borderRadius: 10,
-                background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(255,255,255,0.06)",
-                textDecoration: "none",
-              }}
-            >
-              <span
-                className="font-gothic"
-                style={{ fontSize: 14, color: "var(--color-text)" }}
-              >
-                {w.title}
-              </span>
-              <span
-                className="font-gothic"
-                style={{ fontSize: 12, color: "var(--color-muted)" }}
-              >
-                名言{w.punchlines.length}選
-              </span>
-            </Link>
+            <WorkRow key={w.work_id} work={w} hideAuthor note={`名言${w.punchlines.length}選`} />
           ))}
         </div>
+      </section>
+    </div>
+  );
+}
+
+/** 作品ごとの一文のまとまり: 作品名の見出し + 一文の行 */
+function PunchlineGroup({
+  work,
+  punchlines,
+  authorParam,
+}: {
+  work: WorkMeta | undefined;
+  punchlines: (Punchline & { work: WorkMeta })[];
+  authorParam: string;
+}) {
+  if (punchlines.length === 0) return null;
+  return (
+    <div className="mt-10 lg:mt-14">
+      {work && (
+        <p className="mb-1 flex items-baseline gap-2">
+          <Link
+            href={`/work/${work.work_id}`}
+            className="font-mincho text-[17px] font-bold no-underline underline-offset-[5px] hover:underline lg:text-[19px]"
+          >
+            『{work.title}』
+          </Link>
+          <span className="text-[12px] text-mute">
+            <span className="num">{punchlines.length}</span>選
+          </span>
+        </p>
+      )}
+      <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+        {punchlines.map((pl) => (
+          <SentenceItem key={pl.id} punchline={pl} size="sm" href={`/punchline/${pl.id}?author=${authorParam}`} />
+        ))}
       </div>
     </div>
   );

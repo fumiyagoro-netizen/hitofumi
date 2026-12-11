@@ -1,9 +1,9 @@
 "use client";
 
 import type { WorkMeta } from "@/types/content";
-import BackButton from "@/components/BackButton";
-import BookCover from "@/components/BookCover";
-import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import { WorkListRow } from "@/app/works/WorksListView";
 
 interface Props {
   genre: string;
@@ -11,72 +11,32 @@ interface Props {
   color: string;
 }
 
-export default function GenreDetailView({ genre, works, color }: Props) {
+export default function GenreDetailView({ genre, works }: Props) {
   return (
-    <div className="min-h-dvh" style={{ paddingBottom: 80 }}>
-      {/* Header */}
-      <div
-        className="sticky top-0 z-10 bg-[rgba(19,19,22,0.9)] backdrop-blur-[20px] border-b border-white/[0.04]"
-        style={{ padding: "12px 20px" }}
-      >
-        <div className="flex items-center justify-between">
-          <BackButton href="/genre" />
-          <div className="font-gothic text-[11px] truncate flex-1 text-center" style={{ padding: "0 12px", color: `${color}88` }}>
-            {genre}
+    <div className="min-h-dvh pb-nav">
+      <SiteHeader />
+
+      <div className="wrap pt-2 lg:pt-6">
+        <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "ジャンル", href: "/genre" }, { label: genre }]} />
+      </div>
+
+      <div className="wrap pt-6 lg:pt-10">
+        <h1 className="text-[28px] font-black leading-[1.3] tracking-[0.02em] lg:text-[40px]">{genre}</h1>
+        <p className="mt-2 text-[13px] text-mute">
+          <span className="num text-ink">{works.length}</span>作品
+        </p>
+      </div>
+
+      <div className="wrap mt-8 lg:mt-12">
+        {works.length > 0 ? (
+          <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+            {works.map((w) => (
+              <WorkListRow key={w.work_id} work={w} />
+            ))}
           </div>
-          <div className="w-10" />
-        </div>
-      </div>
-
-      {/* Genre hero */}
-      <div
-        className="animate-fade-up"
-        style={{
-          padding: "28px 24px 20px",
-          background: `linear-gradient(180deg, ${color}12, transparent)`,
-        }}
-      >
-        <div className="font-gothic text-[24px] font-bold" style={{ color, marginBottom: 4 }}>
-          {genre}
-        </div>
-        <div className="font-gothic text-[13px] text-white/35">
-          {works.length}作品
-        </div>
-      </div>
-
-      {/* Works list */}
-      <div style={{ padding: "0 20px" }}>
-        <div className="flex flex-col" style={{ gap: 10 }}>
-          {works.map((w) => (
-            <Link
-              key={w.work_id}
-              href={`/work/${w.work_id}`}
-              className="flex items-start rounded-xl no-underline transition-transform duration-200 active:scale-[0.98]"
-              style={{
-                padding: "14px 16px",
-                background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(255,255,255,0.04)",
-                gap: 14,
-              }}
-            >
-              <BookCover gradient={w.gradient as [string, string]} size="sm" />
-              <div className="flex-1 min-w-0">
-                <div className="font-mincho text-[14px] text-white/80 truncate">
-                  {w.title}
-                </div>
-                <div className="font-gothic text-[11px] text-white/35" style={{ marginTop: 2 }}>
-                  {w.author}
-                </div>
-                <div className="font-gothic text-[11px] text-white/25 line-clamp-1" style={{ marginTop: 3, lineHeight: 1.5 }}>
-                  {w.one_line}
-                </div>
-                <div className="font-gothic text-[10px] text-white/15" style={{ marginTop: 3 }}>
-                  {w.year > 0 ? `${w.year}年` : ""}{w.reading_time_min > 0 ? ` / 約${w.reading_time_min}分` : ""} / {w.punchlines.length}フレーズ
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        ) : (
+          <p className="border-t border-line py-16 text-[15px] font-bold">このジャンルの作品はまだありません</p>
+        )}
       </div>
     </div>
   );

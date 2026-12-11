@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useRef, useCallback, useEffect, useMemo, useState } from "react";
+import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Section, Work, WorkMeta } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
-import { renderLineWithHighlights } from "@/lib/highlight";
+import { renderMarkedLine, type LineMarks } from "@/lib/highlight";
 import { getRelatedWorks } from "@/lib/recommend";
 import { getReadWorks } from "@/lib/storage";
-import BookCover from "@/components/BookCover";
+import WorkRow from "@/components/WorkRow";
+import SentenceItem from "@/components/SentenceItem";
 import Link from "next/link";
 
 interface Props {
@@ -27,7 +28,71 @@ interface Props {
   onJumpComplete?: () => void;
   bookmarkMode?: boolean;
   onBookmarkTap?: (clientX: number, clientY: number) => void;
+  /** 一文 → 章 */
   punchlineSectionMap?: Map<string, number>;
+  /** 章ごとの一文の数 */
+  punchlineCounts?: number[];
+  /** 章ごとの、行ごとの印（一文・付箋） */
+  sectionMarks?: LineMarks[];
+  /** 下の段の右に置くボタン（付箋・一文など） */
+  controls?: React.ReactNode;
+}
+
+/** 行の間隔（字の大きさの倍） */
+const LINE_HEIGHT = 2.4;
+/** ページをめくる動き */
+const TURN_MS = 320;
+const TURN_EASE = "cubic-bezier(0.22, 0.8, 0.24, 1)";
+/** 章が変わるときの動き（少し流して消え、反対側から少し流れて現れる） */
+const SWAP_OUT_MS = 140;
+const SWAP_IN_MS = 260;
+const SWAP_SHIFT = 28;
+
+const translate = (x: number) => `translate3d(${x}px,0,0)`;
+
+/**
+ * 縦書きの本文を、行の途中で切らずにページに分ける。
+ * 本文の行（ルビを除いた字の並び）の位置を測り、ページの幅に収まる行ごとに区切る。
+ * 返すのは各ページの右端の位置（本文の右端からの距離）。halfLeading は行の右側の余白（どのページも同じ位置から始める）。
+ */
+function computePageOffsets(inner: HTMLElement, pageWidth: number, halfLeading: number): number[] {
+  const right = inner.getBoundingClientRect().right;
+  const bands: [number, number][] = [];
+  const range = document.createRange();
+  const walker = document.createTreeWalker(inner, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement?.closest("rt") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent) continue;
+    range.selectNodeContents(node);
+    for (const r of Array.from(range.getClientRects())) {
+      if (r.width < 0.5 || r.height < 0.5) continue;
+      bands.push([right - r.right, right - r.left]);
+    }
+  }
+  bands.sort((a, b) => a[0] - b[0]);
+
+  // 同じ行の字の並びをまとめる
+  const lines: [number, number][] = [];
+  for (const b of bands) {
+    const last = lines[lines.length - 1];
+    if (last && b[0] < last[1] - 0.5) last[1] = Math.max(last[1], b[1]);
+    else lines.push([b[0], b[1]]);
+  }
+
+  // ページの幅に収まるところまで行を入れる。次のページは、その最初の行の右の余白から
+  // （前のページの最後の行は見せない）
+  const offsets = [0];
+  let pageStart = 0;
+  let prevEnd = 0;
+  for (const [s, e] of lines) {
+    if (e - pageStart > pageWidth + 0.5 && s > pageStart) {
+      pageStart = Math.max(pageStart, prevEnd, s - halfLeading);
+      offsets.push(pageStart);
+    }
+    prevEnd = Math.max(prevEnd, e);
+  }
+  return offsets;
 }
 
 export default function VerticalReader({
@@ -47,6 +112,9 @@ export default function VerticalReader({
   bookmarkMode,
   onBookmarkTap,
   punchlineSectionMap,
+  punchlineCounts,
+  sectionMarks,
+  controls,
 }: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
   const outerRef = useRef<HTMLDivElement>(null);
@@ -54,32 +122,40 @@ export default function VerticalReader({
   const progressBarRef = useRef<HTMLDivElement>(null);
   const progressFillRef = useRef<HTMLDivElement>(null);
   const pageIndicatorRef = useRef<HTMLSpanElement>(null);
+  const pageTotalRef = useRef<HTMLSpanElement>(null);
   const sectionIndicatorRef = useRef<HTMLSpanElement>(null);
 
-  // Mutable state refs for 60fps animation
+  // 動きのための値（React を通さずに書き換える）
   const pageRef = useRef(0);
   const textPagesRef = useRef(1);
   const pageWidthRef = useRef(0);
+  const pageOffsetsRef = useRef<number[]>([0]);
   const showCompletionRef = useRef(false);
 
-  // Section-based virtualization
-  const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
-  const sectionIndexRef = useRef(0);
-
+  // 指の動き
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const isHorizontalRef = useRef<boolean | null>(null);
   const dragXRef = useRef(0);
+  /** めくっている途中で触ったときの、止めた位置とページの位置の差 */
+  const dragOriginRef = useRef(0);
   const isDraggingRef = useRef(false);
   const isTouchRef = useRef(false);
+  const samplesRef = useRef<{ x: number; t: number }[]>([]);
   const rafRef = useRef(0);
 
-  const THRESHOLD = 50;
+  // 章の入れ替え
+  const swappingRef = useRef(false);
+  const swapIdRef = useRef(0);
+  const enterDirRef = useRef(0);
+  /** 章を描いたあとに、そのページを開く要素（付箋・一文） */
+  const pendingAnchorRef = useRef<string | null>(null);
+  const measuredSectionRef = useRef(-1);
 
   const onProgressChangeRef = useRef(onProgressChange);
   onProgressChangeRef.current = onProgressChange;
 
-  // Compute cumulative character lengths for progress calculation
+  // 文字数から全体の進み具合を出す
   const sectionCharInfo = useMemo(() => {
     let total = 0;
     const starts: number[] = [];
@@ -87,252 +163,337 @@ export default function VerticalReader({
     for (const sec of sections) {
       starts.push(total);
       const text = readable && sec.readable ? sec.readable : sec.original;
-      const len = text.length;
-      lengths.push(len);
-      total += len;
+      lengths.push(text.length);
+      total += text.length;
     }
     return { starts, lengths, total };
   }, [sections, readable]);
 
-  // Resolve initial section and page from progress ratio
+  // 保存していた位置（章と章の中の割合）
   const initialResolved = useMemo(() => {
     if (!initialProgress || initialProgress <= 0) return { section: 0, ratio: 0 };
     const charPos = initialProgress * sectionCharInfo.total;
     for (let i = sections.length - 1; i >= 0; i--) {
       if (charPos >= sectionCharInfo.starts[i]) {
         const withinSection = charPos - sectionCharInfo.starts[i];
-        const ratio = sectionCharInfo.lengths[i] > 0
-          ? Math.min(1, withinSection / sectionCharInfo.lengths[i])
-          : 0;
+        const ratio = sectionCharInfo.lengths[i] > 0 ? Math.min(1, withinSection / sectionCharInfo.lengths[i]) : 0;
         return { section: i, ratio };
       }
     }
     return { section: 0, ratio: 0 };
   }, [initialProgress, sectionCharInfo, sections.length]);
 
-  // Set initial section on mount
-  const initializedRef = useRef(false);
-  useEffect(() => {
-    if (!initializedRef.current && initialResolved.section > 0) {
-      sectionIndexRef.current = initialResolved.section;
-      setCurrentSectionIndex(initialResolved.section);
-    }
-    initializedRef.current = true;
-  }, [initialResolved.section]);
+  // 章ごとに描く（はじめから保存していた章を開く）
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(initialResolved.section);
+  const sectionIndexRef = useRef(initialResolved.section);
 
   const recommendedWorks = useMemo(() => {
     const readWorks = getReadWorks();
     return getRelatedWorks(work.work_id, otherWorks, allWorks, readWorks, 3);
   }, [work.work_id, otherWorks, allWorks]);
 
-  const highlightedPunchlines = useMemo(() => {
-    return work.punchlines.slice(0, 3);
-  }, [work.punchlines]);
+  const highlightedPunchlines = useMemo(() => work.punchlines.slice(0, 3), [work.punchlines]);
 
-  // ── Derived values ──
-  // Total pages = text pages + 1 (completion) only for last section, else just text pages + 1 (section break)
   const isLastSection = () => sectionIndexRef.current >= sections.length - 1;
-  const getTotalPages = () => textPagesRef.current + 1;
+  const offsetOf = (page: number) => {
+    const o = pageOffsetsRef.current;
+    return o[Math.max(0, Math.min(page, o.length - 1))] ?? 0;
+  };
 
-  // Compute overall progress
-  const computeOverallProgress = useCallback((secIdx: number, pageInSection: number, textPages: number) => {
-    const sectionRatio = textPages > 1 ? pageInSection / (textPages - 1) : 0;
-    const charsBefore = sectionCharInfo.starts[secIdx] || 0;
-    const charsInSection = sectionCharInfo.lengths[secIdx] || 0;
-    const currentChars = charsBefore + sectionRatio * charsInSection;
-    return sectionCharInfo.total > 0 ? Math.min(1, currentChars / sectionCharInfo.total) : 0;
-  }, [sectionCharInfo]);
+  const computeOverallProgress = useCallback(
+    (secIdx: number, pageInSection: number, textPages: number) => {
+      const sectionRatio = textPages > 1 ? pageInSection / (textPages - 1) : 0;
+      const charsBefore = sectionCharInfo.starts[secIdx] || 0;
+      const charsInSection = sectionCharInfo.lengths[secIdx] || 0;
+      const currentChars = charsBefore + sectionRatio * charsInSection;
+      return sectionCharInfo.total > 0 ? Math.min(1, currentChars / sectionCharInfo.total) : 0;
+    },
+    [sectionCharInfo],
+  );
 
-  // Estimated total pages across all sections (for display)
-  const estimatedTotalPages = useMemo(() => {
-    // Rough estimate: proportional to character count
-    if (sectionCharInfo.total === 0) return 1;
-    // We know the current section's actual pages, estimate others proportionally
-    return sections.length; // Will be refined during reading
-  }, [sections.length, sectionCharInfo.total]);
+  /** 先にページがない方へ引っぱると、重く動く */
+  const resist = (dx: number) => {
+    const page = pageRef.current;
+    const pages = textPagesRef.current;
+    if (dx > 0) {
+      if (page < pages - 1) return dx;
+      return isLastSection() ? dx * 0.3 : dx * 0.45;
+    }
+    if (page > 0) return dx;
+    return sectionIndexRef.current > 0 ? dx * 0.45 : dx * 0.3;
+  };
 
-  // ── Direct DOM updates (bypass React for smooth 60fps) ──
+  // ── 本文を動かす ──
   const updateTransform = useCallback((animate: boolean) => {
     const inner = innerRef.current;
     if (!inner) return;
-    const textPage = Math.min(pageRef.current, textPagesRef.current - 1);
-    const base = textPage * pageWidthRef.current;
-    const drag = isDraggingRef.current && isHorizontalRef.current ? dragXRef.current * 0.35 : 0;
-    inner.style.transition = animate
-      ? "transform 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94)"
-      : "none";
-    inner.style.transform = `translateX(${base + drag}px)`;
+    const base = offsetOf(pageRef.current);
+    const drag = isDraggingRef.current && isHorizontalRef.current ? dragOriginRef.current + resist(dragXRef.current) : 0;
+    inner.style.transition = animate ? `transform ${TURN_MS}ms ${TURN_EASE}` : "none";
+    inner.style.transform = translate(base + drag);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateUI = useCallback(() => {
     const p = pageRef.current;
     const si = sectionIndexRef.current;
+    const pages = textPagesRef.current;
 
-    // Page indicator
-    if (pageIndicatorRef.current) {
-      pageIndicatorRef.current.textContent = `${p + 1}`;
-    }
+    if (pageIndicatorRef.current) pageIndicatorRef.current.textContent = `${Math.min(p, pages - 1) + 1}`;
+    if (pageTotalRef.current) pageTotalRef.current.textContent = `${pages}`;
+    if (sectionIndicatorRef.current) sectionIndicatorRef.current.textContent = `${si + 1} / ${sections.length}`;
 
-    // Section indicator
-    if (sectionIndicatorRef.current) {
-      sectionIndicatorRef.current.textContent = `${si + 1} / ${sections.length}`;
-    }
-
-    // Progress bar — overall progress
     if (progressFillRef.current) {
-      const progress = computeOverallProgress(si, Math.min(p, textPagesRef.current - 1), textPagesRef.current);
+      const progress = computeOverallProgress(si, Math.min(p, pages - 1), pages);
       progressFillRef.current.style.width = `${progress * 100}%`;
     }
 
-    // Completion overlay
-    const isComplete = p >= textPagesRef.current && isLastSection();
+    // 読み終えた画面
+    const isComplete = p >= pages && isLastSection();
     if (showCompletionRef.current !== isComplete) {
       showCompletionRef.current = isComplete;
       const outer = outerRef.current;
       const completionEl = cardRef.current?.querySelector("[data-completion]") as HTMLElement | null;
       if (outer) {
+        outer.style.transition = "opacity 0.3s ease";
         outer.style.opacity = isComplete ? "0" : "1";
         outer.style.pointerEvents = isComplete ? "none" : "auto";
       }
-      if (completionEl) {
-        completionEl.style.display = isComplete ? "flex" : "none";
-      }
+      if (completionEl) completionEl.style.display = isComplete ? "flex" : "none";
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sections.length, computeOverallProgress]);
 
-  // Navigate to a different section
-  // startPage: number = exact page, "last" = last page, { ratio: 0-1 } = proportional position
+  const notifyProgress = useCallback(() => {
+    const pages = textPagesRef.current;
+    const progress = computeOverallProgress(sectionIndexRef.current, Math.min(pageRef.current, pages - 1), pages);
+    onProgressChangeRef.current?.(progress, pageRef.current, pages + 1);
+  }, [computeOverallProgress]);
+
+  /** 新しい章を出す（測り終えたあと） */
+  const reveal = useCallback(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!swappingRef.current || !outer || !inner) return;
+    swappingRef.current = false;
+    const dir = enterDirRef.current;
+    enterDirRef.current = 0;
+    const base = offsetOf(pageRef.current);
+    inner.style.transition = "none";
+    inner.style.transform = translate(base - dir * SWAP_SHIFT);
+    void inner.offsetWidth;
+    inner.style.transition = `transform ${SWAP_IN_MS}ms ${TURN_EASE}`;
+    inner.style.transform = translate(base);
+    if (!showCompletionRef.current) {
+      outer.style.transition = `opacity ${SWAP_IN_MS}ms ease-out`;
+      outer.style.opacity = "1";
+    }
+  }, []);
+
+  /** 付箋・一文の要素がどのページにあるか */
+  const pageOfElement = (el: Element) => {
+    const inner = innerRef.current;
+    if (!inner) return 0;
+    const dist = inner.getBoundingClientRect().right - el.getBoundingClientRect().right;
+    const o = pageOffsetsRef.current;
+    let page = 0;
+    for (let i = 0; i < o.length; i++) if (o[i] <= dist + 1) page = i;
+    return page;
+  };
+
+  const flashLater = (selector: string, delay: number) => {
+    window.setTimeout(() => {
+      const el = innerRef.current?.querySelector(selector);
+      if (!el) return;
+      el.classList.remove("mark-flash");
+      void (el as HTMLElement).offsetWidth;
+      el.classList.add("mark-flash");
+      window.setTimeout(() => el.classList.remove("mark-flash"), 1500);
+    }, delay);
+  };
+
+  // 章を移る: startPage は ページ番号 / "last" / { ratio }。dir は めくる向き（1: 次へ、-1: 前へ、0: 飛ぶ）
   const pendingRatioRef = useRef<number | null>(null);
 
-  const goToSection = useCallback((secIdx: number, startPage: number | "last" | { ratio: number } = 0) => {
-    const clamped = Math.max(0, Math.min(sections.length - 1, secIdx));
-    sectionIndexRef.current = clamped;
-    if (startPage === "last") {
-      pageRef.current = 99999;
-      pendingRatioRef.current = null;
-    } else if (typeof startPage === "object" && startPage.ratio != null) {
-      // Store ratio to be resolved after measure
-      pendingRatioRef.current = startPage.ratio;
-      pageRef.current = 0; // temporary, will be set in measure
-    } else {
-      pageRef.current = startPage as number;
-      pendingRatioRef.current = null;
-    }
-    setCurrentSectionIndex(clamped);
-  }, [sections.length]);
+  const goToSection = useCallback(
+    (secIdx: number, startPage: number | "last" | { ratio: number } = 0, dir = 0, anchor: string | null = null) => {
+      const clamped = Math.max(0, Math.min(sections.length - 1, secIdx));
+      if (clamped === sectionIndexRef.current) return;
+      const prevBase = offsetOf(pageRef.current);
 
-  const setPageAndUpdate = useCallback((newPage: number, animate = true) => {
-    const total = getTotalPages();
-
-    // Section boundary: going past last page
-    if (newPage >= textPagesRef.current) {
-      if (isLastSection()) {
-        // Show completion
-        const clamped = Math.min(total - 1, newPage);
-        if (clamped === pageRef.current) return;
-        pageRef.current = clamped;
-        updateTransform(animate);
-        updateUI();
-        const progress = computeOverallProgress(sectionIndexRef.current, textPagesRef.current - 1, textPagesRef.current);
-        onProgressChangeRef.current?.(progress, pageRef.current, total);
-        return;
+      sectionIndexRef.current = clamped;
+      pendingAnchorRef.current = anchor;
+      if (startPage === "last") {
+        pageRef.current = 99999;
+        pendingRatioRef.current = null;
+      } else if (typeof startPage === "object") {
+        pendingRatioRef.current = startPage.ratio;
+        pageRef.current = 0;
       } else {
-        // Advance to next section
-        goToSection(sectionIndexRef.current + 1, 0);
+        pageRef.current = startPage;
+        pendingRatioRef.current = null;
+      }
+
+      // いまの章を少し流して消してから、次の章を描く
+      swappingRef.current = true;
+      const swapId = ++swapIdRef.current;
+      enterDirRef.current = dir;
+      const outer = outerRef.current;
+      const inner = innerRef.current;
+      if (outer) {
+        outer.style.transition = `opacity ${SWAP_OUT_MS}ms ease-in`;
+        outer.style.opacity = "0";
+      }
+      if (inner && dir !== 0) {
+        inner.style.transition = `transform ${SWAP_OUT_MS}ms ease-in`;
+        inner.style.transform = translate(prevBase + dir * SWAP_SHIFT);
+      }
+      window.setTimeout(() => setCurrentSectionIndex(clamped), SWAP_OUT_MS);
+      // 万一測れなかったときも、必ず出す
+      window.setTimeout(() => {
+        if (swapIdRef.current === swapId) reveal();
+      }, SWAP_OUT_MS + 900);
+    },
+    [sections.length, reveal],
+  );
+
+  const setPageAndUpdate = useCallback(
+    (newPage: number, animate = true) => {
+      const pages = textPagesRef.current;
+
+      // 章の終わりを越える
+      if (newPage >= pages) {
+        if (isLastSection()) {
+          const clamped = Math.min(pages, newPage); // pages = 読み終えた画面
+          if (clamped !== pageRef.current) {
+            pageRef.current = clamped;
+            updateUI();
+            notifyProgress();
+          }
+          updateTransform(animate);
+          return;
+        }
+        goToSection(sectionIndexRef.current + 1, 0, 1);
         return;
       }
-    }
 
-    // Section boundary: going before first page
-    if (newPage < 0) {
-      if (sectionIndexRef.current > 0) {
-        // Go to previous section's last page
-        goToSection(sectionIndexRef.current - 1, "last");
+      // 章のはじめより前へ
+      if (newPage < 0) {
+        if (sectionIndexRef.current > 0) {
+          goToSection(sectionIndexRef.current - 1, "last", -1);
+        } else {
+          updateTransform(animate); // 作品のはじめ: 元の位置へ戻す
+        }
         return;
       }
-      return; // Already at the start
+
+      const changed = newPage !== pageRef.current;
+      pageRef.current = newPage;
+      updateTransform(animate);
+      updateUI();
+      if (changed) notifyProgress();
+    },
+    // isLastSection は ref だけを読む
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [updateTransform, updateUI, goToSection, notifyProgress],
+  );
+
+  // ── 章・字の大きさ・読みやすく が変わったら、測り終えるまで隠す（古い位置を一瞬見せない） ──
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    if (!outer) return;
+    if (!swappingRef.current) {
+      swappingRef.current = true;
+      enterDirRef.current = 0;
     }
+    outer.style.transition = "none";
+    outer.style.opacity = "0";
+  }, [readable, fontSize, currentSectionIndex]);
 
-    const clamped = Math.max(0, Math.min(total - 1, newPage));
-    if (clamped === pageRef.current) return;
-    pageRef.current = clamped;
-    updateTransform(animate);
-    updateUI();
-
-    // Notify parent — overall progress
-    const tp = textPagesRef.current;
-    const progress = computeOverallProgress(sectionIndexRef.current, Math.min(clamped, tp - 1), tp);
-    onProgressChangeRef.current?.(progress, clamped, total);
-  }, [updateTransform, updateUI, goToSection, computeOverallProgress]);
-
-  // ── Measure text pages ──
+  // ── ページに分ける ──
   const restoredRef = useRef(false);
 
   useEffect(() => {
     const measure = () => {
+      const card = cardRef.current;
       const outer = outerRef.current;
       const inner = innerRef.current;
-      if (!outer || !inner) return;
+      if (!card || !outer || !inner) return;
 
-      const w = outer.clientWidth;
-      pageWidthRef.current = w;
+      // 見せる幅を、行の間隔のちょうど倍数にする（ページの端で行が切れない）
+      const cs = getComputedStyle(card);
+      const avail = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const pitch = fontSize * LINE_HEIGHT;
+      const width = Math.max(pitch, Math.floor((avail + 1) / pitch) * pitch);
+      outer.style.width = `${width}px`;
+      pageWidthRef.current = width;
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          const contentWidth = inner.offsetWidth;
-          const newPages = Math.max(1, Math.ceil(contentWidth / w));
-          textPagesRef.current = newPages;
+          if (!innerRef.current || inner.dataset.section !== String(sectionIndexRef.current)) return;
+          const prevPages = textPagesRef.current;
+          const prevPage = pageRef.current;
+          const sameSection = measuredSectionRef.current === sectionIndexRef.current;
 
-          // Restore initial progress only once
-          if (!restoredRef.current) {
-            if (initialResolved.section === sectionIndexRef.current && initialResolved.ratio > 0 && newPages > 1) {
-              const targetPage = Math.round(initialResolved.ratio * (newPages - 1));
-              pageRef.current = Math.min(targetPage, newPages - 1);
-            } else if (pageRef.current >= 99999) {
-              // "last" page request
-              pageRef.current = newPages - 1;
+          const offsets = computePageOffsets(inner, width, (fontSize * (LINE_HEIGHT - 1)) / 2);
+          pageOffsetsRef.current = offsets;
+          const pages = offsets.length;
+          textPagesRef.current = pages;
+
+          const anchor = pendingAnchorRef.current;
+          pendingAnchorRef.current = null;
+          const anchorEl = anchor ? inner.querySelector(anchor) : null;
+
+          if (anchorEl) {
+            pageRef.current = pageOfElement(anchorEl);
+            restoredRef.current = true;
+          } else if (!restoredRef.current) {
+            if (initialResolved.section === sectionIndexRef.current && initialResolved.ratio > 0 && pages > 1) {
+              pageRef.current = Math.min(Math.round(initialResolved.ratio * (pages - 1)), pages - 1);
             } else {
-              pageRef.current = Math.min(pageRef.current, newPages - 1);
+              pageRef.current = Math.min(prevPage >= 99999 ? pages - 1 : prevPage, pages - 1);
             }
             restoredRef.current = true;
+          } else if (pendingRatioRef.current != null) {
+            pageRef.current = Math.min(Math.round(pendingRatioRef.current * (pages - 1)), pages - 1);
+          } else if (prevPage >= 99999) {
+            pageRef.current = pages - 1;
+          } else if (sameSection && prevPage >= prevPages && isLastSection()) {
+            pageRef.current = pages; // 読み終えた画面のまま
+          } else if (sameSection && prevPages > 1) {
+            // 字の大きさや画面の幅が変わった: 同じあたりを開く
+            pageRef.current = Math.min(Math.round((prevPage / (prevPages - 1)) * (pages - 1)), pages - 1);
           } else {
-            // After section change: resolve pending ratio, last page, or clamp
-            if (pendingRatioRef.current != null) {
-              const targetPage = Math.round(pendingRatioRef.current * (newPages - 1));
-              pageRef.current = Math.min(targetPage, newPages - 1);
-              pendingRatioRef.current = null;
-            } else if (pageRef.current >= 99999) {
-              pageRef.current = newPages - 1;
-            } else {
-              pageRef.current = Math.min(pageRef.current, newPages - 1);
-            }
+            pageRef.current = Math.min(prevPage, pages - 1);
           }
+          pendingRatioRef.current = null;
+          measuredSectionRef.current = sectionIndexRef.current;
 
           updateTransform(false);
           updateUI();
-
-          // Notify parent of position
-          const tp = textPagesRef.current;
-          const progress = computeOverallProgress(sectionIndexRef.current, Math.min(pageRef.current, tp - 1), tp);
-          onProgressChangeRef.current?.(progress, pageRef.current, getTotalPages());
+          notifyProgress();
+          reveal();
+          if (anchor && anchorEl) flashLater(anchor, SWAP_IN_MS);
         });
       });
     };
 
-    measure();
-
-    const observer = new ResizeObserver(measure);
-    if (outerRef.current) observer.observe(outerRef.current);
+    const observer = new ResizeObserver(() => measure());
+    if (cardRef.current) observer.observe(cardRef.current);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(rafRef.current);
     };
   }, [readable, fontSize, currentSectionIndex]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Keyboard ──
+  // ── キーボード ──
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (showCompletionRef.current) return;
+      if (swappingRef.current) return;
+      if (showCompletionRef.current) {
+        if (e.key === "ArrowRight") setPageAndUpdate(textPagesRef.current - 1);
+        return;
+      }
       if (e.key === "ArrowLeft") setPageAndUpdate(pageRef.current + 1);
       if (e.key === "ArrowRight") setPageAndUpdate(pageRef.current - 1);
     };
@@ -340,419 +501,402 @@ export default function VerticalReader({
     return () => window.removeEventListener("keydown", handler);
   }, [setPageAndUpdate]);
 
-  // ── Touch / Mouse ──
+  // ── 指・マウス ──
   const handleStart = useCallback((x: number, y: number) => {
-    // 完了画面表示中はページフリップを無効化（スクロール操作を優先）
-    if (showCompletionRef.current) return;
+    if (swappingRef.current) return;
     startXRef.current = x;
     startYRef.current = y;
     isHorizontalRef.current = null;
     dragXRef.current = 0;
+    dragOriginRef.current = 0;
     isDraggingRef.current = true;
+    samplesRef.current = [{ x, t: performance.now() }];
+
+    // めくっている途中なら、その場で止めて指につける
+    const inner = innerRef.current;
+    if (inner && !showCompletionRef.current) {
+      const current = new DOMMatrixReadOnly(getComputedStyle(inner).transform).m41;
+      const base = offsetOf(pageRef.current);
+      if (Math.abs(current - base) > 0.5) {
+        dragOriginRef.current = current - base;
+        inner.style.transition = "none";
+        inner.style.transform = translate(current);
+      }
+    }
   }, []);
 
-  const handleMove = useCallback((x: number, y: number) => {
-    if (!isDraggingRef.current) return;
-    const dx = x - startXRef.current;
-    const dy = y - startYRef.current;
+  const handleMove = useCallback(
+    (x: number, y: number) => {
+      if (!isDraggingRef.current) return;
+      const dx = x - startXRef.current;
+      const dy = y - startYRef.current;
 
-    if (isHorizontalRef.current === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-      isHorizontalRef.current = Math.abs(dx) > Math.abs(dy);
-    }
+      if (isHorizontalRef.current === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+        isHorizontalRef.current = Math.abs(dx) > Math.abs(dy);
+      }
 
-    if (isHorizontalRef.current) {
-      dragXRef.current = dx;
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => updateTransform(false));
-    }
-  }, [updateTransform]);
+      const now = performance.now();
+      const samples = samplesRef.current;
+      samples.push({ x, t: now });
+      while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
+
+      if (isHorizontalRef.current && !showCompletionRef.current) {
+        dragXRef.current = dx;
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = requestAnimationFrame(() => updateTransform(false));
+      } else if (isHorizontalRef.current) {
+        dragXRef.current = dx;
+      }
+    },
+    [updateTransform],
+  );
+
+  const endDrag = useCallback(() => {
+    isDraggingRef.current = false;
+    dragXRef.current = 0;
+    dragOriginRef.current = 0;
+    isHorizontalRef.current = null;
+  }, []);
 
   const handleEnd = useCallback(
     (x: number, y: number) => {
       if (!isDraggingRef.current) return;
-      isDraggingRef.current = false;
-      // 完了画面表示中はページフリップを無効化
-      if (showCompletionRef.current) { dragXRef.current = 0; return; }
-      const dx = dragXRef.current;
-      dragXRef.current = 0;
+      const dx = x - startXRef.current;
+      const horizontal = isHorizontalRef.current;
+      const dy = y - startYRef.current;
 
-      if (isHorizontalRef.current) {
-        if (dx > THRESHOLD) {
-          setPageAndUpdate(pageRef.current + 1);
-        } else if (dx < -THRESHOLD) {
-          setPageAndUpdate(pageRef.current - 1);
-        } else {
-          updateTransform(true); // snap back
-        }
-      } else if (Math.abs(dx) < 5) {
-        if (bookmarkMode && onBookmarkTap) {
-          onBookmarkTap(x, y);
-        } else {
-          const rect = cardRef.current?.getBoundingClientRect();
-          if (rect) {
-            const relX = x - rect.left;
-            if (relX < rect.width / 2) {
-              setPageAndUpdate(pageRef.current + 1);
-            } else {
-              setPageAndUpdate(pageRef.current - 1);
-            }
-          }
-        }
-      } else {
-        updateTransform(true); // snap back
+      // 指を離す直前の速さ（px/ms）
+      const now = performance.now();
+      const first = samplesRef.current[0];
+      const velocity = first && now - first.t > 0 ? (x - first.x) / (now - first.t) : 0;
+
+      // 読み終えた画面: 右へ払うと本文へ戻る（縦のスクロールとリンクはそのまま）
+      if (showCompletionRef.current) {
+        endDrag();
+        if (horizontal && dx < -60) setPageAndUpdate(textPagesRef.current - 1);
+        return;
       }
 
-      isHorizontalRef.current = null;
+      if (horizontal) {
+        const w = pageWidthRef.current || 300;
+        const flick = Math.abs(velocity) > 0.3 && Math.abs(dx) > 12 && Math.sign(velocity) === Math.sign(dx);
+        const far = Math.abs(dx) > Math.min(80, w * 0.2);
+        endDrag();
+        if (far || flick) setPageAndUpdate(pageRef.current + (dx > 0 ? 1 : -1));
+        else updateTransform(true);
+        return;
+      }
+
+      endDrag();
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) {
+        if (bookmarkMode && onBookmarkTap) {
+          onBookmarkTap(x, y);
+          updateTransform(true);
+        } else {
+          // 左半分で次へ、右半分で前へ
+          const rect = cardRef.current?.getBoundingClientRect();
+          if (rect) setPageAndUpdate(pageRef.current + (x - rect.left < rect.width / 2 ? 1 : -1));
+        }
+      } else {
+        updateTransform(true);
+      }
     },
-    [setPageAndUpdate, updateTransform, bookmarkMode, onBookmarkTap],
+    [setPageAndUpdate, updateTransform, endDrag, bookmarkMode, onBookmarkTap],
   );
 
-  // ── Interactive progress bar ──
-  const barDraggingRef = useRef(false);
+  const handleCancel = useCallback(() => {
+    if (!isDraggingRef.current) return;
+    endDrag();
+    if (!showCompletionRef.current) updateTransform(true);
+  }, [endDrag, updateTransform]);
 
-  const jumpToProgressRatio = useCallback(
+  // ── 進み具合のバー（押す・動かすと移る） ──
+  const barDraggingRef = useRef(false);
+  const pendingBarRatioRef = useRef<number | null>(null);
+
+  const locateRatio = useCallback(
     (ratio: number) => {
-      // Convert overall ratio to section + page
       const charPos = ratio * sectionCharInfo.total;
-      let targetSection = 0;
+      let section = 0;
       for (let i = sections.length - 1; i >= 0; i--) {
         if (charPos >= sectionCharInfo.starts[i]) {
-          targetSection = i;
+          section = i;
           break;
         }
       }
-
-      if (targetSection === sectionIndexRef.current) {
-        // Same section — jump to proportional page
-        const withinSection = charPos - sectionCharInfo.starts[targetSection];
-        const sectionRatio = sectionCharInfo.lengths[targetSection] > 0
-          ? withinSection / sectionCharInfo.lengths[targetSection]
-          : 0;
-        const targetPage = Math.round(sectionRatio * (textPagesRef.current - 1));
-        setPageAndUpdate(Math.max(0, Math.min(targetPage, textPagesRef.current - 1)));
-      } else {
-        // Different section — use ratio-based positioning
-        const withinSection = charPos - sectionCharInfo.starts[targetSection];
-        const sectionRatio = sectionCharInfo.lengths[targetSection] > 0
-          ? withinSection / sectionCharInfo.lengths[targetSection]
-          : 0;
-        goToSection(targetSection, { ratio: sectionRatio });
-      }
+      const within = charPos - sectionCharInfo.starts[section];
+      const sectionRatio = sectionCharInfo.lengths[section] > 0 ? within / sectionCharInfo.lengths[section] : 0;
+      return { section, sectionRatio };
     },
-    [sectionCharInfo, sections.length, setPageAndUpdate, goToSection],
+    [sectionCharInfo, sections.length],
   );
 
-  const jumpToPageFromBar = useCallback(
-    (clientX: number) => {
-      const bar = progressBarRef.current;
-      if (!bar) return;
-      const rect = bar.getBoundingClientRect();
-      const relX = clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, 1 - relX / rect.width));
-      jumpToProgressRatio(ratio);
+  const jumpToProgressRatio = useCallback(
+    (ratio: number) => {
+      const { section, sectionRatio } = locateRatio(ratio);
+      if (section === sectionIndexRef.current) {
+        const target = Math.round(sectionRatio * (textPagesRef.current - 1));
+        setPageAndUpdate(Math.max(0, Math.min(target, textPagesRef.current - 1)));
+      } else {
+        goToSection(section, { ratio: sectionRatio });
+      }
+    },
+    [locateRatio, setPageAndUpdate, goToSection],
+  );
+
+  const ratioFromBar = (clientX: number) => {
+    const bar = progressBarRef.current;
+    if (!bar) return null;
+    const rect = bar.getBoundingClientRect();
+    return Math.max(0, Math.min(1, 1 - (clientX - rect.left) / rect.width));
+  };
+
+  const onBarPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (swappingRef.current) return;
+      barDraggingRef.current = true;
+      try {
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {}
+      const ratio = ratioFromBar(e.clientX);
+      if (ratio != null) jumpToProgressRatio(ratio);
     },
     [jumpToProgressRatio],
   );
 
-  const onBarPointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      barDraggingRef.current = true;
-      try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch {}
-      jumpToPageFromBar(e.clientX);
-    },
-    [jumpToPageFromBar],
-  );
-
   const onBarPointerMove = useCallback(
     (e: React.PointerEvent) => {
-      if (!barDraggingRef.current) return;
-      jumpToPageFromBar(e.clientX);
+      if (!barDraggingRef.current || swappingRef.current) return;
+      const ratio = ratioFromBar(e.clientX);
+      if (ratio == null) return;
+      // 同じ章の中はそのまま動かす。ほかの章へは指を離したときに移る
+      if (locateRatio(ratio).section === sectionIndexRef.current) {
+        pendingBarRatioRef.current = null;
+        jumpToProgressRatio(ratio);
+      } else {
+        pendingBarRatioRef.current = ratio;
+        if (progressFillRef.current) progressFillRef.current.style.width = `${ratio * 100}%`;
+      }
     },
-    [jumpToPageFromBar],
+    [jumpToProgressRatio, locateRatio],
   );
 
-  const onBarPointerUp = useCallback(() => { barDraggingRef.current = false; }, []);
+  const onBarPointerUp = useCallback(() => {
+    barDraggingRef.current = false;
+    const pending = pendingBarRatioRef.current;
+    pendingBarRatioRef.current = null;
+    if (pending != null) jumpToProgressRatio(pending);
+  }, [jumpToProgressRatio]);
 
-  // ── Jump to punchline (from PunchlinePanel) ──
+  /** その章の、その要素があるページを開く（なければ章の中の割合で） */
+  const jumpToAnchor = useCallback(
+    (secIdx: number, selector: string, fallbackRatio: number | null) => {
+      if (secIdx === sectionIndexRef.current) {
+        const el = innerRef.current?.querySelector(selector);
+        if (el) {
+          setPageAndUpdate(pageOfElement(el));
+          flashLater(selector, TURN_MS);
+        } else if (fallbackRatio != null) {
+          setPageAndUpdate(Math.round(fallbackRatio * (textPagesRef.current - 1)));
+        }
+        return;
+      }
+      goToSection(secIdx, fallbackRatio != null ? { ratio: fallbackRatio } : 0, 0, selector);
+    },
+    [setPageAndUpdate, goToSection],
+  );
+
+  // ── 一文へ飛ぶ（一文の一覧から） ──
   useEffect(() => {
-    // Strip ruby annotations: 漢字（かな）→ 漢字
     const stripRuby = (text: string) =>
-      text.replace(/([\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]{1,15})（[ぁ-んァ-ヶー、・]+）/g, "$1");
+      text.replace(/([一-鿿㐀-䶿豈-﫿]{1,15})（[ぁ-んァ-ヶー、・]+）/g, "$1");
 
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.sectionIndex != null) {
-        const secIdx = detail.sectionIndex;
-        // Calculate text position ratio if punchline text is provided
+        const secIdx = detail.sectionIndex as number;
+        // 本文で見つからないときのために、章の中のおおよその位置
         let ratio: number | null = null;
         if (detail.punchlineText && sections[secIdx]) {
-          const searchText = detail.punchlineText.slice(0, 30);
-          // Try both readable and original text (punchline may come from either)
+          const searchText = String(detail.punchlineText).slice(0, 30);
           const readableText = sections[secIdx].readable || "";
           const originalText = sections[secIdx].original || "";
           const currentText = readable && readableText ? readableText : originalText;
-
-          // 1. Try current display text with ruby stripped
           const strippedCurrent = stripRuby(currentText);
           let pos = strippedCurrent.indexOf(searchText);
           if (pos >= 0) {
             ratio = pos / strippedCurrent.length;
           } else {
-            // 2. Try the other text (if readable is shown, try original; vice versa)
-            const altText = readable && readableText ? originalText : readableText;
-            const strippedAlt = stripRuby(altText);
+            const strippedAlt = stripRuby(readable && readableText ? originalText : readableText);
             pos = strippedAlt.indexOf(searchText);
-            if (pos >= 0) {
-              ratio = pos / strippedAlt.length;
-            }
+            if (pos >= 0) ratio = pos / strippedAlt.length;
           }
         }
-
-        if (secIdx === sectionIndexRef.current) {
-          // Same section — calculate page directly from ratio
-          if (ratio != null) {
-            const targetPage = Math.round(ratio * (textPagesRef.current - 1));
-            setPageAndUpdate(Math.max(0, Math.min(targetPage, textPagesRef.current - 1)));
-          }
-        } else {
-          goToSection(secIdx, ratio != null ? { ratio } : 0);
-        }
+        const selector = detail.punchlineId ? `[data-pl="${CSS.escape(String(detail.punchlineId))}"]` : "[data-none]";
+        jumpToAnchor(secIdx, selector, ratio);
       } else if (typeof detail?.page === "number") {
         setPageAndUpdate(detail.page);
       }
     };
     window.addEventListener("hitofumi-jump-page", handler);
     return () => window.removeEventListener("hitofumi-jump-page", handler);
-  }, [setPageAndUpdate, goToSection, sections, readable]);
+  }, [setPageAndUpdate, jumpToAnchor, sections, readable]);
 
-  // ── Jump to bookmark ──
+  // ── 付箋へ飛ぶ ──
   useEffect(() => {
-    if (!jumpToBookmarkId || !bookmarks) { onJumpComplete?.(); return; }
-
-    const bm = bookmarks.find((b) => b.id === jumpToBookmarkId);
-    if (!bm) { onJumpComplete?.(); return; }
-
-    // First navigate to the correct section
-    if (bm.sectionIndex !== sectionIndexRef.current) {
-      goToSection(bm.sectionIndex, 0);
-      // After section change, the element will be rendered; we need to wait for measure
-      setTimeout(() => {
-        const el = document.getElementById(`bookmark-${jumpToBookmarkId}`);
-        if (el && innerRef.current && pageWidthRef.current) {
-          const inner = innerRef.current;
-          const saved = inner.style.transform;
-          const savedT = inner.style.transition;
-          inner.style.transition = "none";
-          inner.style.transform = "translateX(0)";
-          void inner.offsetHeight;
-
-          const innerRect = inner.getBoundingClientRect();
-          const elRect = el.getBoundingClientRect();
-          const dist = innerRect.right - elRect.right;
-          const targetPage = Math.max(0, Math.min(Math.floor(dist / pageWidthRef.current), textPagesRef.current - 1));
-
-          inner.style.transform = saved;
-          inner.style.transition = savedT;
-
-          setPageAndUpdate(targetPage);
-
-          setTimeout(() => {
-            const flashEl = document.getElementById(`bookmark-${jumpToBookmarkId}`);
-            if (flashEl) {
-              flashEl.style.transition = "background 0.3s ease";
-              flashEl.style.background = "rgba(253,203,110,0.5)";
-              setTimeout(() => { flashEl.style.background = "rgba(253,203,110,0.18)"; }, 1200);
-            }
-          }, 400);
-        }
-        onJumpComplete?.();
-      }, 500);
-      return;
-    }
-
-    // Same section — find and jump
-    const el = document.getElementById(`bookmark-${jumpToBookmarkId}`);
-    if (!el || !innerRef.current || !pageWidthRef.current) { onJumpComplete?.(); return; }
-
-    const inner = innerRef.current;
-    const saved = inner.style.transform;
-    const savedT = inner.style.transition;
-    inner.style.transition = "none";
-    inner.style.transform = "translateX(0)";
-    void inner.offsetHeight;
-
-    const innerRect = inner.getBoundingClientRect();
-    const elRect = el.getBoundingClientRect();
-    const dist = innerRect.right - elRect.right;
-    const targetPage = Math.max(0, Math.min(Math.floor(dist / pageWidthRef.current), textPagesRef.current - 1));
-
-    inner.style.transform = saved;
-    inner.style.transition = savedT;
-
-    setPageAndUpdate(targetPage);
-
-    setTimeout(() => {
-      const flashEl = document.getElementById(`bookmark-${jumpToBookmarkId}`);
-      if (flashEl) {
-        flashEl.style.transition = "background 0.3s ease";
-        flashEl.style.background = "rgba(253,203,110,0.5)";
-        setTimeout(() => { flashEl.style.background = "rgba(253,203,110,0.18)"; }, 1200);
-      }
-    }, 500);
-
+    if (!jumpToBookmarkId) return;
+    const bm = bookmarks?.find((b) => b.id === jumpToBookmarkId);
     onJumpComplete?.();
-  }, [jumpToBookmarkId, bookmarks, onJumpComplete, setPageAndUpdate, goToSection]);
+    if (!bm) return;
+    jumpToAnchor(bm.sectionIndex, `#${CSS.escape(`bookmark-${bm.id}`)}`, null);
+  }, [jumpToBookmarkId, bookmarks, onJumpComplete, jumpToAnchor]);
 
-  // ── Punchline position markers on progress bar ──
-  const punchlinePositions = useMemo(() => {
-    if (!punchlineSectionMap || punchlineSectionMap.size === 0) return [];
-    if (sectionCharInfo.total === 0) return [];
+  // ── バーの上の印（一文は黄色、付箋は黒） ──
+  const barMarks = useMemo(() => {
+    const out: { ratio: number; kind: "pl" | "bm" }[] = [];
+    if (sectionCharInfo.total === 0) return out;
+    const placed = new Set<string>();
+    sections.forEach((sec, si) => {
+      const marks = sectionMarks?.[si];
+      if (!marks || marks.size === 0) return;
+      const text = readable && sec.readable ? sec.readable : sec.original;
+      let offset = 0;
+      text.split("\n").forEach((line, li) => {
+        for (const m of marks.get(li) ?? []) {
+          out.push({ ratio: (sectionCharInfo.starts[si] + offset + m.start) / sectionCharInfo.total, kind: m.kind });
+          if (m.kind === "pl") placed.add(m.id);
+        }
+        offset += line.length + 1;
+      });
+    });
+    // 本文で見つからなかった一文は、章のはじめに
+    punchlineSectionMap?.forEach((si, id) => {
+      if (!placed.has(id)) out.push({ ratio: sectionCharInfo.starts[si] / sectionCharInfo.total, kind: "pl" });
+    });
+    return out;
+  }, [sections, sectionMarks, readable, sectionCharInfo, punchlineSectionMap]);
 
-    const sectionIndices = new Set(punchlineSectionMap.values());
-    return Array.from(sectionIndices).map((si) => ({
-      ratio: sectionCharInfo.starts[si] / sectionCharInfo.total,
-      gradient: work.gradient,
-    }));
-  }, [punchlineSectionMap, sectionCharInfo, work.gradient]);
-
-  const accentColor = readable ? "var(--color-accent-green)" : "var(--color-accent)";
-
-  // Current section to render
+  // いまの章
   const currentSection = sections[currentSectionIndex];
-  const currentText = currentSection
-    ? (readable && currentSection.readable ? currentSection.readable : currentSection.original)
-    : "";
-  const currentBookmarks = bookmarks?.filter(b => b.sectionIndex === currentSectionIndex) || [];
+  const currentText = currentSection ? (readable && currentSection.readable ? currentSection.readable : currentSection.original) : "";
+  const currentMarks = sectionMarks?.[currentSectionIndex];
+  const currentCount = punchlineCounts?.[currentSectionIndex] ?? currentSection?.punchline_ids.length ?? 0;
+
+  const nextLists: { key: string; title: string; works: WorkMeta[] }[] = [
+    ...(sameAuthorWorks.length > 0 ? [{ key: "author", title: `${work.author}のほかの作品`, works: sameAuthorWorks }] : []),
+    ...(sameGenreWorks.length > 0 ? [{ key: "genre", title: `${work.genre}のほかの作品`, works: sameGenreWorks }] : []),
+    ...(sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && recommendedWorks.length > 0
+      ? [{ key: "rec", title: "この作品が好きなら", works: recommendedWorks }]
+      : []),
+  ];
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 animate-fade-up" style={{ padding: "12px 16px 16px" }}>
-      {/* Section + Page indicator */}
-      <div className="text-center text-xs text-muted font-gothic flex items-center justify-center" style={{ marginBottom: 8, gap: 12 }}>
-        {sections.length > 1 && (
-          <span className="text-[10px] text-white/20">
-            <span ref={sectionIndicatorRef}>{currentSectionIndex + 1} / {sections.length}</span>
-            <span className="ml-1 text-white/10">章</span>
-          </span>
-        )}
-        <span>
-          <span ref={pageIndicatorRef} style={{ color: accentColor, fontWeight: 700 }}>
-            {pageRef.current + 1}
-          </span>
-          <span className="opacity-30" style={{ margin: "0 6px" }}>/</span>
-          <span>{getTotalPages()}</span>
-        </span>
-      </div>
-
-      {/* Section title */}
+    <div className="flex min-h-0 flex-1 flex-col px-4 pt-3 lg:px-8">
+      {/* 章の題 */}
       {sections.length > 1 && currentSection && (
-        <div className="text-center font-gothic text-[10px] text-white/20 truncate" style={{ marginBottom: 6, padding: "0 20px" }}>
-          {currentSection.title}
-          {currentSection.punchline_ids.length > 0 && (
-            <span style={{ color: work.gradient[0], opacity: 0.5, marginLeft: 6 }}>
-              ✦ {currentSection.punchline_ids.length}
+        <p className="mb-1 flex items-center justify-center gap-2 truncate px-5 text-[13px] text-mute">
+          <span className="truncate font-mincho font-bold">{currentSection.title}</span>
+          {currentCount > 0 && (
+            <span className="flex shrink-0 items-center gap-1 font-bold text-ink">
+              <span aria-hidden className="inline-block h-[10px] w-[12px] bg-[linear-gradient(transparent_45%,var(--mark)_45%)]" />
+              一文 <span className="num">{currentCount}</span>
             </span>
           )}
-        </div>
+        </p>
       )}
 
-      {/* Card / reading area */}
+      {/* 本文（ページ送り） */}
       <div
         ref={cardRef}
-        className="flex-1 min-h-0 rounded-2xl relative select-none"
-        style={{
-          background: "linear-gradient(145deg, rgba(35,33,30,0.95), rgba(25,24,22,0.98))",
-          border: bookmarkMode
-            ? "1px solid rgba(253,203,110,0.3)"
-            : "1px solid rgba(255,255,255,0.06)",
-          boxShadow: bookmarkMode
-            ? "0 4px 24px rgba(253,203,110,0.15), inset 0 1px 0 rgba(255,255,255,0.03)"
-            : "0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.03)",
-          padding: "24px 20px",
-          touchAction: "pan-y",
-          transition: "border 0.2s ease, box-shadow 0.2s ease",
-          overflow: "hidden",
-        }}
+        className={`relative mx-auto min-h-0 w-full max-w-[1000px] flex-1 select-none overflow-hidden rounded-2xl transition-shadow duration-200 ${
+          bookmarkMode ? "shadow-[inset_0_0_0_1.5px_var(--ink)]" : ""
+        }`}
+        style={{ padding: "24px 20px", touchAction: "none" }}
         onTouchStart={(e) => {
           isTouchRef.current = true;
           handleStart(e.touches[0].clientX, e.touches[0].clientY);
         }}
         onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
         onTouchEnd={(e) => {
-          e.preventDefault();
+          // 読み終えた画面ではリンクを押せるように、タップを止めない
+          if (!showCompletionRef.current) e.preventDefault();
           handleEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
           isTouchRef.current = false;
         }}
-        onMouseDown={(e) => { if (isTouchRef.current) return; handleStart(e.clientX, e.clientY); }}
-        onMouseMove={(e) => { if (isTouchRef.current) return; handleMove(e.clientX, e.clientY); }}
-        onMouseUp={(e) => { if (isTouchRef.current) return; handleEnd(e.clientX, e.clientY); }}
+        onTouchCancel={() => {
+          handleCancel();
+          isTouchRef.current = false;
+        }}
+        onMouseDown={(e) => {
+          if (isTouchRef.current) return;
+          handleStart(e.clientX, e.clientY);
+        }}
+        onMouseMove={(e) => {
+          if (isTouchRef.current) return;
+          handleMove(e.clientX, e.clientY);
+        }}
+        onMouseUp={(e) => {
+          if (isTouchRef.current) return;
+          handleEnd(e.clientX, e.clientY);
+        }}
         onMouseLeave={() => {
           if (isTouchRef.current) return;
-          if (isDraggingRef.current) {
-            isDraggingRef.current = false;
-            dragXRef.current = 0;
-            updateTransform(true);
-          }
+          handleCancel();
         }}
       >
-        {/* Paper texture */}
-        <div
-          className="absolute inset-0 pointer-events-none rounded-2xl"
-          style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.02), transparent 70%)" }}
-        />
-
-        {/* Text content — only render current section */}
+        {/* 本文（いまの章だけ描く）。見せる幅は行の間隔の倍数にして、まん中に置く */}
         <div
           ref={outerRef}
-          style={{
-            width: "100%", height: "100%", overflow: "hidden", position: "relative",
-            transition: "opacity 0.3s ease",
-          }}
+          className="relative mx-auto h-full overflow-hidden"
+          style={{ opacity: 0 }}
         >
           <div
             ref={innerRef}
             key={`${readable}-${fontSize}-${currentSectionIndex}`}
+            data-section={currentSectionIndex}
+            className="vtext font-mincho font-medium text-ink"
             style={{
-              position: "absolute", right: 0, top: 0, bottom: 0,
-              writingMode: "vertical-rl", textOrientation: "mixed",
+              position: "absolute",
+              right: 0,
+              top: 0,
+              bottom: 0,
+              writingMode: "vertical-rl",
+              textOrientation: "mixed",
               whiteSpace: "pre-wrap",
-              fontFamily: "var(--font-mincho), 'Shippori Mincho', serif",
-              fontSize, lineHeight: 2.4,
-              color: "rgba(255,255,255,0.78)",
+              fontSize,
+              lineHeight: LINE_HEIGHT,
+              letterSpacing: "0.04em",
               willChange: "transform",
             }}
           >
             {currentSection && (
               <span data-section-index={currentSectionIndex}>
                 {currentText.split("\n").map((line, li) => {
-                  // --- 区切り線
+                  // --- 区切り（余白にする）
                   if (line.trim() === "---") {
                     return (
                       <React.Fragment key={li}>
                         {li > 0 && "\n"}
-                        <span style={{ display: "inline-block", height: "2em" }}>{" "}</span>
+                        <span style={{ display: "inline-block", height: "2em" }}> </span>
                       </React.Fragment>
                     );
                   }
-                  // ## 見出し行
+                  // ## 見出し（行の間隔は本文と同じにして、ページの区切りをそろえる）
                   if (line.startsWith("## ")) {
-                    const headingText = line.slice(3);
                     return (
                       <React.Fragment key={li}>
                         {li > 0 && "\n"}
-                        <span style={{ fontSize: "1.15em", fontWeight: 700, color: "rgba(255,255,255,0.92)" }}>
-                          {renderWithRuby(headingText)}
+                        <span style={{ fontSize: "1.15em", fontWeight: 700, lineHeight: LINE_HEIGHT / 1.15 }}>
+                          {renderWithRuby(line.slice(3))}
                         </span>
                         {"\n"}
                       </React.Fragment>
                     );
                   }
-                  // 通常行
                   return (
                     <React.Fragment key={li}>
                       {li > 0 && "\n"}
-                      {currentBookmarks.length > 0
-                        ? renderLineWithHighlights(line, currentBookmarks, currentSectionIndex)
-                        : renderWithRuby(line)}
+                      {renderMarkedLine(line, currentMarks?.get(li))}
                     </React.Fragment>
                   );
                 })}
@@ -761,211 +905,109 @@ export default function VerticalReader({
           </div>
         </div>
 
-        {/* Completion overlay */}
+        {/* 読み終えたら（最後のページ） */}
         <div
           data-completion
-          className="absolute inset-0 flex-col items-center animate-fade-up"
-          style={{ padding: "24px 20px", zIndex: 5, display: "none", overflowY: "auto" }}
+          className="absolute inset-0 flex-col bg-ground"
+          style={{ padding: "8px 4px 24px", zIndex: 5, display: "none", overflowY: "auto", touchAction: "pan-y" }}
         >
-          {/* 読了メッセージ */}
-          <div className="text-center" style={{ marginBottom: 28, paddingTop: 16 }}>
-            <div
-              className="inline-block font-gothic text-[12px] font-bold rounded-full"
-              style={{
-                padding: "6px 20px",
-                background: "linear-gradient(135deg, rgba(85,239,196,0.15), rgba(0,206,201,0.15))",
-                border: "1px solid rgba(85,239,196,0.25)",
-                color: "#55EFC4",
-                marginBottom: 16,
-              }}
-            >
-              ✓ 読了
-            </div>
-            <div className="font-mincho text-lg text-text/70" style={{ marginBottom: 6 }}>
-              『{work.title}』
-            </div>
-            <div className="font-gothic text-[13px] text-text/40 leading-relaxed">
-              いい読書体験でしたか？<br />
-              次のおすすめはこちらです。
-            </div>
-          </div>
-
-          {/* おすすめ作品 */}
-          <div className="w-full" style={{ maxWidth: 340, margin: "0 auto 20px" }}>
-            <div className="font-gothic text-[12px] font-semibold text-text/35" style={{ marginBottom: 12 }}>
-              次に読むならこちら
+          <div className="mx-auto w-full max-w-[560px]">
+            <div className="border-t border-ink pt-8">
+              <p className="text-[13px] text-mute">読み終えました</p>
+              <p className="sentence mt-2 text-[28px] font-extrabold leading-[1.4]">『{work.title}』</p>
+              <p className="mt-1 text-[14px] text-mute">{work.author}</p>
             </div>
 
-            {/* 同じ著者の作品 */}
-            {sameAuthorWorks.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div className="font-gothic text-[10px] text-text/25" style={{ marginBottom: 8 }}>
-                  {work.author}の他の作品
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {sameAuthorWorks.map((w) => (
-                    <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline transition-transform active:scale-[0.98]" style={{ padding: "12px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", gap: 12 }}>
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[10px] text-text/30">{w.author} · 約{w.reading_time_min}分</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Link href={`/work/${work.work_id}`} className="btn btn-solid sm:flex-1">
+                作品のページへ
+              </Link>
+              <Link href="/" className="btn btn-line sm:flex-1">
+                ホームへ
+              </Link>
+            </div>
 
-            {/* 同ジャンルの作品 */}
-            {sameGenreWorks.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div className="font-gothic text-[10px] text-text/25" style={{ marginBottom: 8 }}>
-                  同じジャンル（{work.genre}）の作品
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {sameGenreWorks.map((w) => (
-                    <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline transition-transform active:scale-[0.98]" style={{ padding: "12px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", gap: 12 }}>
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[10px] text-text/30">{w.author} · 約{w.reading_time_min}分</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* スコアリングベースのおすすめ（上記がない場合） */}
-            {sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && recommendedWorks.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <div className="font-gothic text-[10px] text-text/25" style={{ marginBottom: 8 }}>
-                  この作品が好きなら
-                </div>
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  {recommendedWorks.map((w) => (
-                    <Link key={w.work_id} href={`/work/${w.work_id}`} className="flex items-center rounded-xl no-underline transition-transform active:scale-[0.98]" style={{ padding: "12px 14px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", gap: 12 }}>
-                      <BookCover gradient={w.gradient as [string, string]} size="sm" style={{ width: 36, height: 48 }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mincho text-[13px] text-text/80 truncate">{w.title}</div>
-                        <div className="font-gothic text-[10px] text-text/30">{w.author} · 約{w.reading_time_min}分</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* この作品のひとふみ */}
-          {highlightedPunchlines.length > 0 && (
-            <div className="w-full" style={{ maxWidth: 340, margin: "0 auto 20px" }}>
-              <div className="font-gothic text-[12px] font-semibold text-text/35" style={{ marginBottom: 10 }}>
-                この作品のひとふみ
-              </div>
-              <div className="flex flex-col" style={{ gap: 6 }}>
+            {highlightedPunchlines.length > 0 && (
+              <div className="mt-12">
+                <h2 className="mb-1 text-[15px] font-black">この作品の一文</h2>
                 {highlightedPunchlines.map((pl) => (
-                  <Link
-                    key={pl.id}
-                    href={`/punchline/${pl.id}`}
-                    className="rounded-xl font-mincho text-[12px] text-text/60 leading-relaxed no-underline transition-transform active:scale-[0.98]"
-                    style={{
-                      display: "block",
-                      padding: "10px 14px",
-                      background: `linear-gradient(135deg, ${work.gradient[0]}12, ${work.gradient[1]}08)`,
-                      border: `1px solid ${work.gradient[0]}20`,
-                    }}
-                  >
-                    {pl.text.length > 60 ? pl.text.slice(0, 60) + "…" : pl.text}
-                  </Link>
+                  <SentenceItem key={pl.id} punchline={pl} size="sm" />
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* ナビゲーション */}
-          <div className="flex flex-col w-full" style={{ gap: 8, maxWidth: 340, margin: "0 auto 20px" }}>
-            <Link
-              href={`/work/${work.work_id}`}
-              className="block text-center rounded-[14px] text-[13px] font-gothic no-underline transition-transform active:scale-[0.98]"
-              style={{ padding: "12px 20px", color: "var(--color-accent)", background: "rgba(108,92,231,0.08)", border: "1px solid rgba(108,92,231,0.15)" }}
-            >
-              この作品の詳細を見る
-            </Link>
-            <Link
-              href="/"
-              className="block text-center rounded-[14px] text-[13px] font-gothic no-underline"
-              style={{ padding: "12px 20px", color: "var(--color-muted)", background: "var(--color-subtle)", border: "1px solid var(--color-subtle)" }}
-            >
-              ← ホームに戻る
-            </Link>
+            {nextLists.map((list) => (
+              <div key={list.key} className="mt-12">
+                <h2 className="mb-1 text-[15px] font-black">{list.title}</h2>
+                {list.works.map((w) => (
+                  <WorkRow key={w.work_id} work={w} />
+                ))}
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Book spine shadow */}
-        <div
-          className="absolute top-0 right-0 bottom-0 w-[3px] pointer-events-none"
-          style={{ background: "linear-gradient(to left, rgba(0,0,0,0.2), transparent)" }}
-        />
-
-        {/* Tap hints */}
-        <div className="absolute bottom-4 left-0 right-0 flex justify-between pointer-events-none px-6">
-          <span className="text-[10px] text-text/[0.06] font-gothic">次へ</span>
-          <span className="text-[10px] text-text/[0.06] font-gothic">前へ</span>
+        {/* 左右をタップしてめくれることの案内 */}
+        <div className="pointer-events-none absolute right-0 bottom-1.5 left-0 flex justify-between px-6 text-[11px] text-mute opacity-60">
+          <span>次へ</span>
+          <span>前へ</span>
         </div>
       </div>
 
-      {/* Progress bar */}
-      <div style={{ padding: "12px 8px 24px" }}>
-        <div className="flex items-center" style={{ gap: 12 }}>
-          <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20, textAlign: "right" }}>
-            終
-          </span>
+      {/* 進み具合（右から左へ。動かして移動できる） */}
+      <div className="mx-auto w-full max-w-[1000px] px-1 pt-2" style={{ paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="flex items-center gap-3">
+          <span className="min-w-[20px] text-right text-[11px] text-mute">終</span>
           <div
             ref={progressBarRef}
-            className="flex-1 rounded-full cursor-pointer"
-            style={{ height: 16, background: "transparent", direction: "rtl", touchAction: "none", position: "relative" }}
+            className="relative h-5 flex-1 cursor-pointer"
+            style={{ direction: "rtl", touchAction: "none" }}
             onPointerDown={onBarPointerDown}
             onPointerMove={onBarPointerMove}
             onPointerUp={onBarPointerUp}
             onPointerCancel={onBarPointerUp}
+            aria-label="読んだところ"
           >
-            <div
-              className="w-full rounded-full overflow-hidden"
-              style={{ height: 2, marginTop: 7, background: "var(--color-subtle)", pointerEvents: "none" }}
-            >
-              <div
-                ref={progressFillRef}
-                className="h-full rounded-full"
-                style={{
-                  width: "0%",
-                  background: accentColor,
-                  transition: "width 0.35s ease",
-                }}
-              />
+            <div className="pointer-events-none mt-[9px] h-[2px] w-full overflow-hidden rounded-full bg-line">
+              <div ref={progressFillRef} className="h-full rounded-full bg-ink" style={{ width: "0%", transition: "width 0.3s ease" }} />
             </div>
-            {/* Punchline position markers on progress bar */}
-            {punchlinePositions.map((pp, i) => (
-              <div
+            {/* 一文（黄）と付箋（黒）の位置 */}
+            {barMarks.map((m, i) => (
+              <span
                 key={i}
-                style={{
-                  position: "absolute",
-                  right: `${pp.ratio * 100}%`,
-                  top: 3,
-                  width: 4,
-                  height: 4,
-                  borderRadius: "50%",
-                  background: pp.gradient[0],
-                  opacity: 0.5,
-                  pointerEvents: "none",
-                  transform: "translateX(50%)",
-                }}
+                className={`pointer-events-none absolute ${
+                  m.kind === "pl"
+                    ? "top-[6px] h-[8px] w-[8px] rounded-full bg-mark shadow-[0_0_0_1px_var(--ink)]"
+                    : "top-[3px] h-[14px] w-[3px] rounded-full bg-ink"
+                }`}
+                style={{ right: `${m.ratio * 100}%`, transform: "translateX(50%)" }}
               />
             ))}
           </div>
-          <span className="text-[10px] text-text/20 font-gothic" style={{ minWidth: 20 }}>
-            始
-          </span>
+          <span className="min-w-[20px] text-[11px] text-mute">始</span>
+        </div>
+
+        {/* 章とページ・操作 */}
+        <div className="mt-2 flex min-h-11 items-center gap-1.5">
+          <p className="mr-auto flex shrink-0 flex-col text-[11px] leading-[1.5] text-mute">
+            {sections.length > 1 && (
+              <span>
+                <span ref={sectionIndicatorRef} className="num">
+                  {currentSectionIndex + 1} / {sections.length}
+                </span>
+                <span className="ml-0.5">章</span>
+              </span>
+            )}
+            <span className="num">
+              <span ref={pageIndicatorRef} className="font-bold text-ink">
+                1
+              </span>
+              <span className="mx-0.5">/</span>
+              <span ref={pageTotalRef}>1</span>
+              <span className="ml-0.5 font-gothic">ページ</span>
+            </span>
+          </p>
+          {controls}
         </div>
       </div>
     </div>
