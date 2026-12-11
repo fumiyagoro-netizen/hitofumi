@@ -94,6 +94,10 @@ function similarity(a: Map<string, number>, aCount: number, text: string): numbe
 
 /** これ以上似ていれば同じ文とみなす（全作品の例を目で確かめて決めた値） */
 const ALIGN_MIN = 0.55;
+/** 行の位置の比率から見当をつけた行のまわりを、全体の行数のこの割合だけ探す */
+const ALIGN_REACH = 0.03;
+/** 見当をつけた行のまわり（同じ行番号の前後 2 行より遠い）で採る似ている度合いの下限 */
+const ALIGN_MIN_FAR = 0.65;
 /** まとまりの区切り（この字のあとで始まり・終わる） */
 const CLAUSE_END = "、。！？!?」』　 ―…";
 const CLAUSE_OPEN = "「『";
@@ -222,15 +226,23 @@ export function computeWorkMarks(
         const li = rLines.findIndex((l) => l.includes(p.needle));
         if (li < 0) continue;
         const oLines = texts[si].split("\n");
-        // 行の数が同じなら同じ行。違うときは前後 2 行も見る
-        const candidates = rLines.length === oLines.length ? [li] : [li - 2, li - 1, li, li + 1, li + 2];
-        for (const oi of candidates) {
+        // 行の数が同じなら同じ行。違うときは前後 2 行と、行の位置の比率から見当をつけた行の前後も見る
+        const candidates = new Map<number, number>();
+        if (rLines.length === oLines.length) {
+          candidates.set(li, ALIGN_MIN);
+        } else {
+          const center = Math.round((li * (oLines.length - 1)) / Math.max(1, rLines.length - 1));
+          const reach = Math.max(2, Math.ceil(oLines.length * ALIGN_REACH));
+          for (let oi = center - reach; oi <= center + reach; oi++) candidates.set(oi, ALIGN_MIN_FAR);
+          for (let oi = li - 2; oi <= li + 2; oi++) candidates.set(oi, ALIGN_MIN);
+        }
+        for (const [oi, min] of candidates) {
           if (oi < 0 || oi >= oLines.length || !oLines[oi]) continue;
           const r = bestClauseRange(oLines[oi], p.needle);
-          if (r && (!best || r.score > best.score)) best = { ...r, si, li: oi };
+          if (r && r.score >= min && (!best || r.score > best.score)) best = { ...r, si, li: oi };
         }
       }
-      if (best && best.score >= ALIGN_MIN) {
+      if (best) {
         found.add(p.id);
         punchlineSection.set(p.id, best.si);
         pushMark(marks[best.si], best.li, { start: best.start, end: best.end, kind: "pl", id: p.id });
