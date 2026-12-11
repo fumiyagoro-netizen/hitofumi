@@ -23,6 +23,7 @@
  *   node --env-file=<.env.local のパス> scripts/repair-works.mjs --verdicts <verdictsフォルダ> [--only id1,id2] [--dry-run] [--concurrency 3]
  *
  *   --skip:    除外する作品ID（カンマ区切り）。本文が壊れている作品は、本文を直すまで除外する
+ *   --limited: 一文には触らず、あらすじと付いている文だけ直す作品ID（本文に読み仮名が混ざっている作品など）
  *   --dry-run: 作品ファイルは書き換えず、変更案を --out のフォルダに書き出す
  *   --out:     変更案・ログの書き出し先（既定: ./repair-out）
  */
@@ -64,6 +65,8 @@ const VERDICTS_DIR = arg("--verdicts");
 const ONLY = arg("--only") ? new Set(arg("--only").split(",")) : null;
 // 本文そのものが壊れている作品（別作品の本文が入っている、途中で切れている等）。本文を直すまで触らない
 const SKIP = new Set((arg("--skip") || "").split(",").filter(Boolean));
+// 本文に読み仮名が混ざって字が崩れている作品。一文の差し替え・追加はせず、あらすじと付いている文だけ直す
+const LIMITED = new Set((arg("--limited") || "").split(",").filter(Boolean));
 const DRY_RUN = args.includes("--dry-run");
 const OUT_DIR = arg("--out", join(process.cwd(), "repair-out"));
 const CONCURRENCY = Number(arg("--concurrency", "3"));
@@ -207,6 +210,7 @@ const SYSTEM_PROMPT = `あなたは「ひとふみ」の編集者です。
 - ひとふみの一文は、本文の一字一句そのままの引用にする（ルビの括弧も本文どおり）。文の途中で切らない。句点を足したり語句を変えたりしない。
 - explanation は、友達に話すようなくだけた口調でよい（「〜なんだよね」調）。ただし、誰が誰に向けて言った言葉か、その場面で何が起きているかを正確に押さえる。読み違え・誇張・作品にない展開のほのめかしをしない。
 - 「現代のSNS」「うつ病」のような安易・軽率なたとえは使わない。
+- 本文の後半に、同じ内容が別の言い回しでもう一度入っている作品がある。その場合、新しく選ぶ一文は最初に出てくる方から選ぶ。
 - explanation と hook は「この先を読みたくなる」ためのもの。その一文を理解するのに必要な範囲を超えて、結末や大きなどんでん返しを明かさない（結末まで書いてよいのは summary だけ）。`;
 
 /** 一時的な失敗（過負荷・接続切れ・JSON 不正）は3回まで再試行する。refusal と max_tokens は再試行しない */
@@ -317,7 +321,28 @@ const RESULT_SCHEMA = {
 // ---------------------------------------------------------------------------
 // 1作品の修正
 // ---------------------------------------------------------------------------
-const QUOTE_PROBLEM = /truncated|altered|missing|引用|本文にない|途中で切|改変|捏造|つなぎ/;
+// 点検で replace とされた理由が「引用が本文と合っていない」だけなら、本文から引き直して同じ箇所を使う
+const QUOTE_REASON = /照合|truncated|altered|missing|引用|本文にない|本文中に見つからない|改変|途中で切|句点|字の違い|字形|振り仮名|ルビ|注釈を外|一字一句|言い回し|別訳/;
+// 内容（選び方）に理由があるものは引き直さずに差し替える
+const CONTENT_REASON = /文脈|状況説明|説明文|経過|単独|意味が(取れ|通じ|分から)|弱い|インパクト|心が動|同じ段落|同一段落|重複|人名|注釈なし|注釈がない|別の場面|立ち止ま|別作品|題名の作品/;
+
+/** 引き直した一文が、元の引用と同じ箇所を指しているか */
+function sameSentence(a, b) {
+  const x = toLoose(a);
+  const y = toLoose(b);
+  if (!x || !y) return false;
+  if (y.includes(x.slice(0, 12)) || x.includes(y.slice(0, 12))) return true;
+  const bg = (t) => {
+    const m = new Map();
+    for (let i = 0; i < t.length - 1; i++) m.set(t.slice(i, i + 2), (m.get(t.slice(i, i + 2)) || 0) + 1);
+    return m;
+  };
+  const A = bg(x);
+  const B = bg(y);
+  let inter = 0;
+  for (const [k, c] of A) inter += Math.min(c, B.get(k) || 0);
+  return (2 * inter) / (x.length - 1 + (y.length - 1)) >= 0.5;
+}
 
 async function repairWork(workId) {
   const file = join(WORKS_DIR, `${workId}.json`);
@@ -378,21 +403,24 @@ one_line のルール:
   const quoteFixIds = [];
   const replaceIds = [];
   const rewriteIds = [];
+  const limited = LIMITED.has(workId);
   for (const p of pls) {
     const v = vById[p.id];
     const loc = locateQuote(readable, idx, p.text);
-    const quoteBad = !loc.ok;
-    if (quoteBad) {
-      quoteFixIds.push(p.id);
-      continue;
-    }
     // 源氏物語（晶子訳）の各帖の頭にある晶子自作の歌は、紫式部の本文ではないので選ばない
-    const akikoPoem = workId.startsWith("genji_") && /^[\s　]*（晶子）/.test(readable.slice(loc.end, loc.end + 12));
-    if (v?.selection === "replace" || akikoPoem) {
-      // 引用は正確だが一文として不適切
-      replaceIds.push(p.id);
+    const akikoPoem = loc.ok && workId.startsWith("genji_") && /^[\s　]*（晶子）/.test(readable.slice(loc.end, loc.end + 12));
+    if (!limited && (v?.selection === "replace" || akikoPoem)) {
+      const why = v?.selection_reason || "";
+      if (!loc.ok && QUOTE_REASON.test(why) && !CONTENT_REASON.test(why)) {
+        // 引用の不正確さだけが理由。本文から引き直し、付いている文も引き直した一文に合わせて書き直す
+        quoteFixIds.push(p.id);
+        rewriteIds.push(p.id);
+      } else {
+        replaceIds.push(p.id);
+      }
       continue;
     }
+    // keep / weak は、点検で本文と照らして残すと判断したもの。引用の機械照合の結果にかかわらず一文はそのまま
     const fieldBad = !!v && (
       ["wrong", "minor"].includes(v.explanation) ||
       ["wrong", "minor"].includes(v.hook) ||
@@ -406,7 +434,7 @@ one_line のルール:
   const keptCount = pls.length - quoteFixIds.length - replaceIds.length;
   const [tmin] = targetCount(readable.length);
   // 差し替え分 + 目安の下限に足りない分。引用修正が失敗した分は後で追加で埋める
-  const wantNew = Math.max(replaceIds.length, tmin - keptCount - quoteFixIds.length, 0);
+  const wantNew = limited ? 0 : Math.max(replaceIds.length, tmin - keptCount - quoteFixIds.length, 0);
 
   if (quoteFixIds.length || replaceIds.length || rewriteIds.length || wantNew > 0) {
     const describe = (p) => {
@@ -426,7 +454,7 @@ ${keep.map((p) => `- ${p.id}: ${p.text}`).join("\n") || "（なし）"}
 ${quoteFixIds.map((id) => describe(pls.find((p) => p.id === id))).join("\n") || "（なし）"}
 
 ## 作業2: rewrites（一文は残し、付いている文を書き直すもの）
-次のひとふみは、一文はそのまま残します。点検の指摘を踏まえ、emotion・situation・impact_type・context_hint・explanation・hook をすべて返してください。問題のない欄は今の内容をそのまま返してよい。
+次のひとふみは、一文はそのまま残します（作業1の対象のものは、作業1で引き直した一文に合わせて書いてください。作業1で空文字にしたものは省いてよい）。点検の指摘を踏まえ、emotion・situation・impact_type・context_hint・explanation・hook をすべて返してください。問題のない欄は今の内容をそのまま返してよい。
 ${rewriteIds.map((id) => describe(pls.find((p) => p.id === id))).join("\n") || "（なし）"}
 
 ## 作業3: new_punchlines（新しく選ぶもの）
@@ -443,7 +471,7 @@ ${replaceIds.length ? `次のひとふみは差し替えます（選び方が不
 - 残すひとふみの impact_type は ${["共感", "驚き", "問い"].map((t) => `${t}${keep.filter((p) => p.impact_type === t).length}個`).join("・")}。0個の種類があれば、新しく選ぶ中に必ず入れる。
 
 ## 各欄のルール（作業2・3共通）
-- emotion: 次のどれか1語: ${EMOTIONS.join("、")}
+- emotion: 感情を表す1語（例: ${EMOTIONS.join("、")}）
 - situation: 「〜とき」で終わる。読者がいつこの言葉に出会うとよいか。
 - impact_type: 共感・驚き・問い のどれか
 - context_hint: 80字以内。その一文が出てくる場面の正確な説明（誰が、どんな状況で）。
@@ -460,7 +488,7 @@ ${replaceIds.length ? `次のひとふみは差し替えます（選び方が不
 
     // 差し替え・引用修正で数が目安の下限を割ったら、もう一度だけ新しい一文を選ばせる
     const short = tmin - work.punchlines.length;
-    if (out && short > 0) {
+    if (out && short > 0 && !limited) {
       const topUp = `この作品の「ひとふみ」を ${short} 個、新しく選んでください。summary と one_line は空文字、quote_fixes と rewrites は空の配列にし、new_punchlines だけを返してください。
 
 ## いまあるひとふみ（重複させず、同じ段落からも選ばない）
@@ -473,7 +501,7 @@ ${work.punchlines.map((p) => `- ${p.text}`).join("\n")}
 - いまあるものと合わせて、作品内の位置と感情が偏らないようにする。
 
 ## 各欄のルール
-- emotion: 次のどれか1語: ${EMOTIONS.join("、")}
+- emotion: 感情を表す1語（例: ${EMOTIONS.join("、")}）
 - situation: 「〜とき」で終わる。
 - impact_type: 共感・驚き・問い のどれか
 - context_hint: 80字以内。その一文が出てくる場面の正確な説明。
@@ -528,7 +556,7 @@ function nextIdFactory(work) {
 
 function fieldsOK(f) {
   const errs = [];
-  if (!EMOTIONS.includes(f.emotion)) errs.push(`emotion「${f.emotion}」`);
+  if (!/^[^\s,、，・]{1,6}$/.test(f.emotion || "")) errs.push(`emotion「${f.emotion}」`);
   if (!/とき$/.test(f.situation || "")) errs.push("situation が「とき」で終わらない");
   if ((f.context_hint || "").length > 80) errs.push(`context_hint ${f.context_hint.length}字`);
   if ((f.explanation || "").length > 150) errs.push(`explanation ${f.explanation.length}字`);
@@ -539,13 +567,16 @@ function fieldsOK(f) {
 function setFields(p, f) {
   // 日本語の文字のあいだに紛れた半角スペースを取る
   const clean = (v) => (typeof v === "string" ? v.replace(/([^\x00-\x7F]) +(?=[^\x00-\x7F])/g, "$1").trim() : v);
+  const prevEmotion = p.emotion;
   for (const k of Object.keys(FIELD_PROPS)) if (f[k] !== undefined) p[k] = clean(f[k]);
-  p.gradient = GRADIENT_PALETTE[p.emotion] || GRADIENT_PALETTE.default;
+  // 色は感情に結びついている。感情が変わったとき（と新しいひとふみ）だけ付け直す
+  if (!Array.isArray(p.gradient) || p.gradient.length === 0 || p.emotion !== prevEmotion) {
+    p.gradient = GRADIENT_PALETTE[p.emotion] || GRADIENT_PALETTE.default;
+  }
   if (Array.isArray(p.tags)) p.tags = [p.emotion, p.impact_type];
 }
 
 function applyPunchlineResult(work, readable, idx, out, ids, log) {
-  const nextId = nextIdFactory(work);
   const byId = Object.fromEntries(work.punchlines.map((p) => [p.id, p]));
   const usedParas = new Set();
   const usedTexts = new Set();
@@ -559,24 +590,31 @@ function applyPunchlineResult(work, readable, idx, out, ids, log) {
     usedTexts.add(p.text.replace(/\s+/g, ""));
   }
 
-  // 作業1: 引用の修正（同じ一文なら ID を保つ）
+  // 作業1: 引用の修正。同じ箇所の一文なら ID を保つ。別の一文になったら古い ID は欠番にし、新しい番号で足す
+  const nextId = nextIdFactory(work);
+  const added = [];
+  const fromFix = {};
   for (const id of ids.quoteFixIds) {
     const p = byId[id];
     const fx = (out.quote_fixes || []).find((x) => x.id === id);
     const fixed = fx?.fixed_text?.trim() ? readableSlice(readable, idx, fx.fixed_text) : null;
     const loc = fixed ? locateQuote(readable, idx, fixed) : null;
     const para = loc?.ok ? paragraphOf(readable, loc.start) : null;
-    // 同じ一文か: 元の引用の先頭10字（空白・括弧を除く）が修正後に含まれる
-    const head = p.text.replace(/[\s「」『』]/g, "").slice(0, 10);
-    const same = fixed && fixed.replace(/[\s「」『』]/g, "").includes(head);
-    if (loc?.ok && same && !usedParas.has(para) && !usedTexts.has(fixed.replace(/\s+/g, ""))) {
+    const key = fixed ? fixed.replace(/\s+/g, "") : null;
+    if (!loc?.ok || usedParas.has(para) || usedTexts.has(key)) {
+      remove.add(id);
+      log.replaced.push({ id, text: p.text, reason: fixed ? (loc?.ok ? "段落・文の重複" : loc?.reason) : "正確に引けない" });
+      continue;
+    }
+    usedParas.add(para);
+    usedTexts.add(key);
+    if (sameSentence(p.text, fixed)) {
       log.fixed_quotes.push({ id, before: p.text, after: fixed });
       p.text = fixed;
-      usedParas.add(para);
-      usedTexts.add(fixed.replace(/\s+/g, ""));
     } else {
       remove.add(id);
-      log.replaced.push({ id, text: p.text, reason: fixed ? (loc?.ok ? (same ? "段落・文の重複" : "別の一文になった") : loc?.reason) : "正確に引けない" });
+      fromFix[id] = { text: fixed, start: loc.start };
+      log.replaced.push({ id, text: p.text, reason: `本来の一文「${fixed.slice(0, 20)}…」が別の文だったため、新しい番号で追加` });
     }
   }
   for (const id of ids.replaceIds) {
@@ -587,8 +625,21 @@ function applyPunchlineResult(work, readable, idx, out, ids, log) {
   // 作業2: 付いている文の書き直し
   for (const rw of out.rewrites || []) {
     const p = byId[rw.id];
-    if (!p || remove.has(rw.id)) continue;
     const errs = fieldsOK(rw);
+    if (fromFix[rw.id]) {
+      const { text, start } = fromFix[rw.id];
+      if (errs.length) {
+        log.skipped.push(`${rw.id} の引き直し「${text.slice(0, 30)}」: ${errs.join("、")}`);
+        continue;
+      }
+      const np = { id: nextId(), text, emotion: "", situation: "", impact_type: "", position: positionLabel(readable, start), context_hint: "", explanation: "", hook: "", gradient: [] };
+      setFields(np, rw);
+      added.push(np);
+      log.added.push({ id: np.id, text: np.text, explanation: np.explanation, from: rw.id });
+      delete fromFix[rw.id];
+      continue;
+    }
+    if (!p || remove.has(rw.id)) continue;
     if (errs.length) {
       log.skipped.push(`${rw.id} rewrite: ${errs.join("、")}`);
       continue;
@@ -598,8 +649,9 @@ function applyPunchlineResult(work, readable, idx, out, ids, log) {
     log.rewritten.push({ id: rw.id, before, after: { emotion: p.emotion, situation: p.situation, context_hint: p.context_hint, explanation: p.explanation, hook: p.hook } });
   }
 
+  for (const id of Object.keys(fromFix)) log.skipped.push(`${id} の引き直し: 付ける文が返ってこなかった`);
+
   // 作業3: 新しい一文
-  const added = [];
   for (const np of out.new_punchlines || []) {
     const text = readableSlice(readable, idx, np.text);
     const loc = text ? locateQuote(readable, idx, text) : { ok: false, reason: "本文にない" };
@@ -647,14 +699,15 @@ function readableSlice(readable, idx, quote) {
   if (q.startsWith("「") && !q.includes("」")) q = q.slice(1);
   if (q.endsWith("」") && !q.includes("「")) q = q.slice(0, -1);
   if (!q) return null;
+  // カードの一文には読み仮名の括弧を付けない（既存のひとふみの書き方に合わせる。本文の照合・付箋のハイライトは括弧を無視する）
   const ni = idx.strict.indexOf(q);
   if (ni >= 0) {
     const start = idx.smap[ni];
     const end = idx.smap[ni + q.length - 1] + 1;
-    return readable.slice(start, end).replace(/\s*\n\s*/g, "");
+    return readable.slice(start, end).replace(/\s*\n\s*/g, "").replace(RUBY, "");
   }
   const lq = toLoose(q);
-  if (lq && idx.loose.includes(lq)) return q;
+  if (lq && idx.loose.includes(lq)) return q.replace(RUBY, "");
   return null;
 }
 
