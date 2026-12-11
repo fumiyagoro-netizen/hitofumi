@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { syncPunchlineIds } from './lib/punchline-sections.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -623,6 +624,8 @@ let errorCount = 0;
 for (const chapter of CHAPTERS) {
   const result = processChapter(chapter);
   if (result) {
+    // 同じ文が2つのセクションにあっても1つだけに入れる（ほかのスクリプトと同じ付け方）
+    syncPunchlineIds(result);
     const outputPath = join(OUTPUT_DIR, `genji_${chapter.num}.json`);
     writeFileSync(outputPath, JSON.stringify(result, null, 2), 'utf-8');
     console.log(`  => Wrote ${outputPath}`);

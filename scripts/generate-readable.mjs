@@ -2,6 +2,7 @@
  * 各作品の「読みやすい」版を Claude API で生成するスクリプト。
  * 使い方: ANTHROPIC_API_KEY=sk-... node scripts/generate-readable.mjs
  */
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes } from "./lib/claude-api.mjs";
 import { readFileSync, writeFileSync } from "fs";
@@ -91,6 +92,8 @@ async function processWork(filename) {
     console.log(`  ✅ ${section.title} done (${section.readable.length} chars)`);
 
     // Save after each section (resume-friendly)
+    // readable が変わると一文の入るセクションも変わりうるので、一覧を本文に合わせる
+    syncPunchlineIds(data);
     writeFileSync(filepath, JSON.stringify(data, null, 2), "utf-8");
   }
 

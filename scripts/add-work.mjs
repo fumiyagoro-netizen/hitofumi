@@ -23,6 +23,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
 import { htmlToText, cleanAozoraNotes } from "./lib/aozora-html.mjs";
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -1444,6 +1445,13 @@ function writeWorkJSON(workId, metadata, sections, punchlines, summary, gradient
     punchlines: finalPunchlines,
     sections,
   };
+
+  // セクションごとの一文の一覧（sections[].punchline_ids）を、最終的に残ったパンチラインと本文の位置から作り直す
+  // （抽出時の仮の割り当ては、ルビ付きの本文で見つからないと先頭セクションに入り、選び直しで外れた番号も残る）
+  // 抽出時の仮の割り当て（見つからないと先頭セクション）は当てにせず、本文だけで決める
+  for (const s of work.sections) s.punchline_ids = [];
+  const sync = syncPunchlineIds(work);
+  if (sync.unlocated.length || sync.kept.length) console.warn(`  ⚠️ 本文で見つからない一文: ${[...sync.unlocated, ...sync.kept].join(", ")}`);
 
   const outputPath = join(WORKS_DIR, `${workId}.json`);
   writeFileSync(outputPath, JSON.stringify(work, null, 2), "utf-8");

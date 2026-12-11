@@ -10,6 +10,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, MODEL } from "./lib/claude-api.mjs";
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import { readFileSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -239,6 +240,13 @@ ${candidateList}
 
     if (newPunchlines.length > 0) {
       data.punchlines = newPunchlines;
+      // セクションごとの一文の一覧（sections[].punchline_ids）を新しいパンチラインに合わせる
+      {
+        // 新しい一文は古い一文と同じ番号でも別の文なので、古い一覧は当てにせず本文だけで決める
+        for (const s of data.sections) s.punchline_ids = [];
+        const sync = syncPunchlineIds(data);
+        if (sync.unlocated.length || sync.kept.length) console.warn(`  ⚠️ 本文で見つからない一文: ${[...sync.unlocated, ...sync.kept].join(", ")}`);
+      }
       writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", "utf8");
       console.log(`  ✅ ${newPunchlines.length}個を最終選定`);
       for (const pl of newPunchlines) {

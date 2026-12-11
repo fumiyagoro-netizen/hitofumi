@@ -204,7 +204,6 @@
         "tetsugaku-001",
         "tetsugaku-002",
         "tetsugaku-003",
-        "tetsugaku-006",
         "tetsugaku-009"
       ]
     },
@@ -227,6 +226,7 @@
       "punchline_ids": [
         "tetsugaku-005",
         "tetsugaku-012",
+        "tetsugaku-006",
         "tetsugaku-007"
       ]
     }
