@@ -65,7 +65,7 @@
       "original": "雨ニモマケズ\n風ニモマケズ\n雪ニモ夏ノ暑サニモマケヌ\n丈夫ナカラダヲモチ",
       "readable": "雨ニモマケズ\n宮沢賢治\n\n雨にも負けず\n風にも負けず\n雪にも夏の暑さにも負けぬ\n丈夫な体を持ち",
       "punchline_ids": [
-        "amenimo-001"
+        "amenimo-003"
       ]
     },
     {
@@ -73,16 +73,16 @@
       "title": "素朴",
       "original": "慾ハナク\n決シテ瞋ラズ\nイツモシヅカニワラッテヰル",
       "readable": "欲はなく\n決して怒らず\nいつも静かに笑っている",
-      "punchline_ids": [
-        "amenimo-002"
-      ]
+      "punchline_ids": []
     },
     {
       "section_id": 3,
       "title": "傾聴",
       "original": "一日ニ玄米四合ト\n味噌ト少シノ野菜ヲタベ\nアラユルコトヲ\nジブンヲカンジョウニ入レズニ\nヨクミキキシワカリ\nソシテワスレズ",
       "readable": "一日に玄米四合と\n味噌と少しの野菜を食べ\nあらゆることを\n自分を勘定に入れずに\nよく見聞きし分かり\nそして忘れず",
-      "punchline_ids": []
+      "punchline_ids": [
+        "amenimo-001"
+      ]
     },
     {
       "section_id": 4,
@@ -110,7 +110,9 @@
       "title": "本願",
       "original": "ミンナニデクノボートヨバレ\nホメラレモセズ\nクニモサレズ\nサウイフモノニ\nワタシハナリタイ",
       "readable": "みんなにでくの坊と呼ばれ\n褒められもせず\n苦にもされず\nそういうものに\nわたしはなりたい",
-      "punchline_ids": []
+      "punchline_ids": [
+        "amenimo-002"
+      ]
     },
     {
       "section_id": 8,

@@ -32,6 +32,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
@@ -522,6 +523,10 @@ ${work.punchlines.map((p) => `- ${p.text}`).join("\n")}
 
   // ---- 3. position を実位置から ----
   fixPositions(work, readable, idx, log);
+
+  // セクションのパンチライン一覧を、差し替え後のパンチラインに合わせる
+  const sync = syncPunchlineIds(work);
+  if (sync.unlocated.length) log.errors.push(`punchline_ids: どのセクションにも入れられない ${sync.unlocated.join(", ")}`);
 
   // char_count・目安数の確認だけ記録
   log.final_count = work.punchlines.length;
