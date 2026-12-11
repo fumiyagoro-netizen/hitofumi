@@ -167,6 +167,15 @@ import onshuData from "@/data/works/onshu.json";
 import shunkinshoData from "@/data/works/shunkinsho.json";
 import kurotokageData from "@/data/works/kurotokage.json";
 import kagiData from "@/data/works/kagi.json";
+import yabunonakaData from "@/data/works/yabunonaka.json";
+import kyojinData from "@/data/works/kyojin.json";
+import aqseidenData from "@/data/works/aqseiden.json";
+import kokyoData from "@/data/works/kokyo.json";
+import hakuchiData from "@/data/works/hakuchi.json";
+import usherData from "@/data/works/usher.json";
+import rinjikyukoData from "@/data/works/rinjikyuko.json";
+import jigokuhenData from "@/data/works/jigokuhen.json";
+import gesakuzanmaiData from "@/data/works/gesakuzanmai.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -335,6 +344,15 @@ const works: Work[] = [
   shunkinshoData as unknown as Work,
   kurotokageData as unknown as Work,
   kagiData as unknown as Work,
+  yabunonakaData as unknown as Work,
+  kyojinData as unknown as Work,
+  aqseidenData as unknown as Work,
+  kokyoData as unknown as Work,
+  hakuchiData as unknown as Work,
+  usherData as unknown as Work,
+  rinjikyukoData as unknown as Work,
+  jigokuhenData as unknown as Work,
+  gesakuzanmaiData as unknown as Work,
 ];
 
 /** sectionsを除外した軽量Work */
