@@ -123,7 +123,6 @@ const WORK_FILES = [
   { file: "meijinden.json", prompt: "modern" },    // 名人伝 5789字
   { file: "shisei.json", prompt: "meiji" },        // 刺青 5795字
   { file: "chiisaki.json", prompt: "meiji" },      // 小さき者へ 6345字
-  { file: "chumon.json", prompt: "meiji" },        // 山越え 6201字
   { file: "budou.json", prompt: "meiji" },         // 一房の葡萄 6397字
   { file: "yamanashi.json", prompt: "meiji" },     // やまなし 6271字
   { file: "sangetsuki.json", prompt: "modern" },   // 山月記 6795字
