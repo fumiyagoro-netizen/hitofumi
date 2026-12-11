@@ -26,6 +26,9 @@
  *   --limited: 一文には触らず、あらすじと付いている文だけ直す作品ID（本文に読み仮名が混ざっている作品など）
  *   --dry-run: 作品ファイルは書き換えず、変更案を --out のフォルダに書き出す
  *   --out:     変更案・ログの書き出し先（既定: ./repair-out）
+ *
+ *   node scripts/repair-works.mjs --check-quotes                    # 全作品の引用照合だけ（API なし）
+ *   node scripts/repair-works.mjs --fix-positions --only id1,id2    # position を本文の位置から付け直す（API なし）
  */
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -72,7 +75,9 @@ const DRY_RUN = args.includes("--dry-run");
 const OUT_DIR = arg("--out", join(process.cwd(), "repair-out"));
 const CONCURRENCY = Number(arg("--concurrency", "3"));
 const CHECK_QUOTES = args.includes("--check-quotes");
-if (!VERDICTS_DIR && !CHECK_QUOTES) {
+// API を使わず、本文中の実際の位置から position を付け直し、セクションの一覧も合わせる（本文を直したあとに使う）
+const FIX_POSITIONS = args.includes("--fix-positions");
+if (!VERDICTS_DIR && !CHECK_QUOTES && !FIX_POSITIONS) {
   console.error("--verdicts <フォルダ> を指定してください（引用照合だけなら --check-quotes）");
   process.exit(1);
 }
@@ -758,8 +763,26 @@ function checkQuotes() {
   console.log(`\n${total}個中 ${bad.length}個が本文と一致しない、または文の途中で切れている`);
 }
 
+/** API を使わず、position を本文中の実際の位置から付け直し、punchline_ids も合わせる */
+function fixPositionsOnly() {
+  for (const f of readdirSync(WORKS_DIR).filter((f) => f.endsWith(".json")).sort()) {
+    const file = join(WORKS_DIR, f);
+    const raw = readFileSync(file, "utf8");
+    const work = JSON.parse(raw);
+    if (!work.sections || (ONLY && !ONLY.has(work.work_id))) continue;
+    const readable = work.sections.map((s) => s.readable || s.original || "").join("\n\n");
+    const log = { position_changed: [] };
+    fixPositions(work, readable, buildIndex(readable), log);
+    const sync = syncPunchlineIds(work);
+    writeFileSync(file, JSON.stringify(work, null, 2) + (raw.endsWith("\n") ? "\n" : ""));
+    const changes = log.position_changed.map((c) => `${c.id} ${c.before}→${c.after}`).join(", ");
+    console.log(`${work.work_id}: position ${log.position_changed.length}件${changes ? ` (${changes})` : ""}${sync.unlocated.length ? ` / 一覧に入れられない ${sync.unlocated.join(",")}` : ""}`);
+  }
+}
+
 async function main() {
   if (CHECK_QUOTES) return checkQuotes();
+  if (FIX_POSITIONS) return fixPositionsOnly();
   mkdirSync(OUT_DIR, { recursive: true });
   const ids = readdirSync(VERDICTS_DIR)
     .filter((f) => f.endsWith(".json"))
