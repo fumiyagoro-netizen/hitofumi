@@ -113,6 +113,69 @@ export function saveReadingProgress(progress: ReadingProgress): ReadingProgress[
 }
 
 // ---------------------------------------------------------------------------
+// 栞（読みかけの場所。1冊に1本。読む画面を離れたときに自動で挟まる）
+// ---------------------------------------------------------------------------
+
+export interface Shiori {
+  workId: string;
+  /** 挟んだときに読んでいた本文（読みやすく版か原文か） */
+  text: "readable" | "original";
+  sectionIndex: number;
+  /** 行（本文を改行で分けた番号） */
+  line: number;
+  /** 行の中の位置（元の文字列で数える。ルビの読みも数える） */
+  offset: number;
+  /** そこから先の見えている字（本文が変わったときに探し直す・作品ページに出す） */
+  excerpt: string;
+  /** 作品ページに出す書き出し（文の頭から。文の途中なら「…」から） */
+  lead?: string;
+  /** 作品の中のどこまで読んだか（0〜1。「読んだところ」の％） */
+  ratio?: number;
+  updatedAt: number;
+}
+
+export function getShioris(): Shiori[] {
+  return getItem<Shiori[]>("shiori", []);
+}
+
+export function getShiori(workId: string): Shiori | undefined {
+  return getShioris().find((s) => s.workId === workId);
+}
+
+const SHIORI_EVENT = "hitofumi:shiori";
+
+export function saveShiori(shiori: Omit<Shiori, "updatedAt">): Shiori {
+  const next = { ...shiori, updatedAt: Date.now() };
+  setItem("shiori", [next, ...getShioris().filter((s) => s.workId !== shiori.workId)]);
+  window.dispatchEvent(new Event(SHIORI_EVENT));
+  return next;
+}
+
+export function removeShiori(workId: string): void {
+  setItem("shiori", getShioris().filter((s) => s.workId !== workId));
+  window.dispatchEvent(new Event(SHIORI_EVENT));
+}
+
+/** 栞が変わったら呼ぶ（useSyncExternalStore 用） */
+export function subscribeShiori(onChange: () => void): () => void {
+  window.addEventListener(SHIORI_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SHIORI_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/** 保存している栞の生の文字列（変わったかどうかを比べるため） */
+export function shioriSnapshot(): string | null {
+  try {
+    return localStorage.getItem(PREFIX + "shiori");
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Bookmarks / sticky notes (付箋)
 // ---------------------------------------------------------------------------
 

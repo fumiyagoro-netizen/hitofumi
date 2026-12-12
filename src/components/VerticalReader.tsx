@@ -4,7 +4,8 @@ import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useSta
 import type { Section, Work, WorkMeta } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
-import { renderMarkedLine, type LineMarks } from "@/lib/highlight";
+import { renderMarkedLine, visibleMap, type LineMarks } from "@/lib/highlight";
+import { charRectAt } from "@/lib/text-pick";
 import { getRelatedWorks } from "@/lib/recommend";
 import { getReadWorks } from "@/lib/storage";
 import WorkRow from "@/components/WorkRow";
@@ -22,6 +23,10 @@ interface Props {
   sameGenreWorks?: WorkMeta[];
   /** 0-1 progress ratio through the work */
   initialProgress?: number;
+  /** 栞の位置（開いたときに一度だけ、そのページを開いて栞を見せる） */
+  resumeAt?: { si: number; li: number; offset: number } | null;
+  /** 進み具合のバーで飛んだ */
+  onSeek?: () => void;
   onProgressChange?: (progress: number, page: number, totalPages: number) => void;
   bookmarks?: Bookmark[];
   jumpToBookmarkId?: string | null;
@@ -104,6 +109,8 @@ export default function VerticalReader({
   sameAuthorWorks = [],
   sameGenreWorks = [],
   initialProgress,
+  resumeAt,
+  onSeek,
   onProgressChange,
   bookmarks,
   jumpToBookmarkId,
@@ -182,8 +189,26 @@ export default function VerticalReader({
   }, [initialProgress, sectionCharInfo, sections.length]);
 
   // 章ごとに描く（はじめから保存していた章を開く）
-  const [currentSectionIndex, setCurrentSectionIndex] = useState(initialResolved.section);
-  const sectionIndexRef = useRef(initialResolved.section);
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(resumeAt?.si ?? initialResolved.section);
+  const sectionIndexRef = useRef(resumeAt?.si ?? initialResolved.section);
+
+  // ── 栞 ──
+  const resumeRef = useRef(resumeAt ?? null);
+  /** 開いたときに見せる栞（本文の上の端、栞の列の上） */
+  const [cue, setCue] = useState<{ left: number; key: number } | null>(null);
+  const cueElRef = useRef<HTMLDivElement>(null);
+  const cuePageRef = useRef<number | null>(null);
+  /** 栞で開いた直後（この間に測り直しても、栞の列のページのまま。めくったら忘れる） */
+  const keepRef = useRef<{ pos: { si: number; li: number; offset: number }; until: number } | null>(null);
+  /** ページをめくり始めたら、栞はすっと消す（列とずれるので） */
+  const dismissCue = useCallback(() => {
+    cuePageRef.current = null;
+    const el = cueElRef.current;
+    if (!el) return;
+    el.style.transition = "opacity 160ms ease-out";
+    el.style.opacity = "0";
+    window.setTimeout(() => setCue(null), 170);
+  }, []);
 
   const recommendedWorks = useMemo(() => {
     const readWorks = getReadWorks();
@@ -240,6 +265,7 @@ export default function VerticalReader({
     if (pageIndicatorRef.current) pageIndicatorRef.current.textContent = `${Math.min(p, pages - 1) + 1}`;
     if (pageTotalRef.current) pageTotalRef.current.textContent = `${pages}`;
     if (sectionIndicatorRef.current) sectionIndicatorRef.current.textContent = `${si + 1} / ${sections.length}`;
+    if (cuePageRef.current != null && cuePageRef.current !== p) dismissCue();
 
     if (progressFillRef.current) {
       const progress = computeOverallProgress(si, Math.min(p, pages - 1), pages);
@@ -288,15 +314,29 @@ export default function VerticalReader({
     }
   }, []);
 
-  /** 付箋・一文の要素がどのページにあるか */
-  const pageOfElement = (el: Element) => {
+  /** 右の端が right の列がどのページにあるか */
+  const pageOfRight = (right: number) => {
     const inner = innerRef.current;
     if (!inner) return 0;
-    const dist = inner.getBoundingClientRect().right - el.getBoundingClientRect().right;
+    const dist = inner.getBoundingClientRect().right - right;
     const o = pageOffsetsRef.current;
     let page = 0;
     for (let i = 0; i < o.length; i++) if (o[i] <= dist + 1) page = i;
     return page;
+  };
+  /** 付箋・一文の要素がどのページにあるか */
+  const pageOfElement = (el: Element) => pageOfRight(el.getBoundingClientRect().right);
+
+  /** 栞の字の、画面の上の四角 */
+  const resumeRect = (r: { si: number; li: number; offset: number }) => {
+    const lineEl = innerRef.current?.querySelector<HTMLElement>(`[data-si="${r.si}"][data-li="${r.li}"]`);
+    const sec = sections[r.si];
+    if (!lineEl || !sec) return null;
+    const line = (readable && sec.readable ? sec.readable : sec.original).split("\n")[r.li] ?? "";
+    const map = visibleMap(line, sectionMarks?.[r.si]?.get(r.li));
+    let v = map.findIndex((i) => i >= r.offset);
+    if (v < 0) v = Math.max(0, map.length - 1);
+    return charRectAt(lineEl, v);
   };
 
   const flashLater = (selector: string, delay: number) => {
@@ -318,6 +358,7 @@ export default function VerticalReader({
     (secIdx: number, startPage: number | "last" | { ratio: number } = 0, dir = 0, anchor: string | null = null) => {
       const clamped = Math.max(0, Math.min(sections.length - 1, secIdx));
       if (clamped === sectionIndexRef.current) return;
+      keepRef.current = null;
       const prevBase = offsetOf(pageRef.current);
 
       sectionIndexRef.current = clamped;
@@ -358,6 +399,7 @@ export default function VerticalReader({
 
   const setPageAndUpdate = useCallback(
     (newPage: number, animate = true) => {
+      keepRef.current = null;
       const pages = textPagesRef.current;
 
       // 章の終わりを越える
@@ -441,10 +483,17 @@ export default function VerticalReader({
 
           const anchor = pendingAnchorRef.current;
           pendingAnchorRef.current = null;
+          let recue: { si: number; li: number; offset: number } | null = null;
           const anchorEl = anchor ? inner.querySelector(anchor) : null;
 
           if (anchorEl) {
             pageRef.current = pageOfElement(anchorEl);
+            restoredRef.current = true;
+          } else if (!restoredRef.current && resumeRef.current && resumeRef.current.si === sectionIndexRef.current && resumeRect(resumeRef.current)) {
+            const rect = resumeRect(resumeRef.current)!;
+            pageRef.current = Math.min(pageOfRight(rect.right), pages - 1);
+            cuePageRef.current = pageRef.current;
+            keepRef.current = { pos: resumeRef.current, until: Date.now() + 4000 };
             restoredRef.current = true;
           } else if (!restoredRef.current) {
             if (initialResolved.section === sectionIndexRef.current && initialResolved.ratio > 0 && pages > 1) {
@@ -457,6 +506,19 @@ export default function VerticalReader({
             pageRef.current = Math.min(Math.round(pendingRatioRef.current * (pages - 1)), pages - 1);
           } else if (prevPage >= 99999) {
             pageRef.current = pages - 1;
+          } else if (
+            sameSection &&
+            keepRef.current &&
+            keepRef.current.until > Date.now() &&
+            keepRef.current.pos.si === sectionIndexRef.current &&
+            resumeRect(keepRef.current.pos)
+          ) {
+            // 栞で開いた直後に測り直した: 栞の列のページのまま（栞の位置も合わせ直す）
+            pageRef.current = Math.min(pageOfRight(resumeRect(keepRef.current.pos)!.right), pages - 1);
+            if (cuePageRef.current != null) {
+              cuePageRef.current = pageRef.current;
+              recue = keepRef.current.pos;
+            }
           } else if (sameSection && prevPage >= prevPages && isLastSection()) {
             pageRef.current = pages; // 読み終えた画面のまま
           } else if (sameSection && prevPages > 1) {
@@ -473,6 +535,20 @@ export default function VerticalReader({
           notifyProgress();
           reveal();
           if (anchor && anchorEl) flashLater(anchor, SWAP_IN_MS);
+
+          // 栞で開いた: 栞の列の上に、栞を一瞬垂らす
+          const resume = resumeRef.current;
+          resumeRef.current = null;
+          if (resume && cuePageRef.current != null) {
+            const r = resumeRect(resume);
+            const c = card.getBoundingClientRect();
+            if (r) setCue({ left: Math.round((r.left + r.right) / 2 - c.left - 7), key: Date.now() });
+            else cuePageRef.current = null;
+          } else if (recue) {
+            const r = resumeRect(recue);
+            const c = card.getBoundingClientRect();
+            if (r) setCue((cur) => cur && { ...cur, left: Math.round((r.left + r.right) / 2 - c.left - 7) });
+          }
         });
       });
     };
@@ -649,13 +725,14 @@ export default function VerticalReader({
     (e: React.PointerEvent) => {
       if (swappingRef.current) return;
       barDraggingRef.current = true;
+      onSeek?.();
       try {
         (e.target as HTMLElement).setPointerCapture(e.pointerId);
       } catch {}
       const ratio = ratioFromBar(e.clientX);
       if (ratio != null) jumpToProgressRatio(ratio);
     },
-    [jumpToProgressRatio],
+    [jumpToProgressRatio, onSeek],
   );
 
   const onBarPointerMove = useCallback(
@@ -676,11 +753,12 @@ export default function VerticalReader({
   );
 
   const onBarPointerUp = useCallback(() => {
+    if (barDraggingRef.current) onSeek?.();
     barDraggingRef.current = false;
     const pending = pendingBarRatioRef.current;
     pendingBarRatioRef.current = null;
     if (pending != null) jumpToProgressRatio(pending);
-  }, [jumpToProgressRatio]);
+  }, [jumpToProgressRatio, onSeek]);
 
   /** その章の、その要素があるページを開く（なければ章の中の割合で） */
   const jumpToAnchor = useCallback(
@@ -808,6 +886,7 @@ export default function VerticalReader({
         style={{ padding: "24px 20px", touchAction: "none" }}
         onTouchStart={(e) => {
           isTouchRef.current = true;
+          if (cue) dismissCue();
           const t = e.touches[0];
           if (!pick("start", t.clientX, t.clientY)) handleStart(t.clientX, t.clientY);
         }}
@@ -828,6 +907,7 @@ export default function VerticalReader({
         }}
         onMouseDown={(e) => {
           if (isTouchRef.current) return;
+          if (cue) dismissCue();
           if (!pick("start", e.clientX, e.clientY)) handleStart(e.clientX, e.clientY);
         }}
         onMouseMove={(e) => {
@@ -843,6 +923,18 @@ export default function VerticalReader({
           if (!pick("cancel", 0, 0)) handleCancel();
         }}
       >
+        {/* 栞: 続きから開いたときに、読みかけの列の上へ一瞬だけ垂れる（本文の字には重ならない） */}
+        {cue && (
+          <div
+            ref={cueElRef}
+            aria-hidden
+            className="pointer-events-none absolute top-0 z-10 overflow-hidden"
+            style={{ left: cue.left, width: 14, height: 20 }}
+          >
+            <div key={cue.key} className="shiori-v" style={{ left: 0, top: 0, animationDelay: "160ms" }} onAnimationEnd={() => setCue(null)} />
+          </div>
+        )}
+
         {/* 本文（いまの章だけ描く）。見せる幅は行の間隔の倍数にして、まん中に置く */}
         <div
           ref={outerRef}

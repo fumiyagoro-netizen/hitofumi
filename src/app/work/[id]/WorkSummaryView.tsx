@@ -11,6 +11,8 @@ import { useToast } from "@/components/Toast";
 import Phrases from "@/components/Phrases";
 import ShareButton from "@/components/ShareButton";
 import { readingTime, readingTimeText } from "@/lib/format";
+import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
+import { useMemo, useSyncExternalStore } from "react";
 
 interface Props {
   work: WorkMeta;
@@ -22,11 +24,20 @@ export default function WorkSummaryView({ work }: Props) {
   const inShelf = isInBookshelf(work.work_id);
   const progress = getWorkProgress(work.work_id);
   const progressRatio = progress
-    ? progress.direction === "vertical" && progress.totalPages > 1
-      ? progress.page / (progress.totalPages - 1)
-      : progress.scrollRatio ?? 0
+    ? progress.scrollRatio ??
+      (progress.direction === "vertical" && progress.totalPages > 1 ? progress.page / (progress.totalPages - 1) : 0)
     : 0;
   const hasProgress = progressRatio > 0;
+  // 栞（読む画面を離れたときに挟まった、読みかけの場所）
+  // 読む画面を離れたときに保存されるので、保存のたびに読み直す
+  const shioriRaw = useSyncExternalStore(subscribeShiori, shioriSnapshot, () => null);
+  const shiori = useMemo<Shiori | null>(() => {
+    try {
+      return (JSON.parse(shioriRaw ?? "[]") as Shiori[]).find((s) => s.workId === work.work_id) ?? null;
+    } catch {
+      return null;
+    }
+  }, [shioriRaw, work.work_id]);
   const pct = Math.min(100, Math.round(progressRatio * 100));
   const time = readingTime(work.reading_time_min);
 
@@ -117,6 +128,7 @@ export default function WorkSummaryView({ work }: Props) {
               {readLabel}
               <span className="num font-medium opacity-60">{readingTimeText(work.reading_time_min)}</span>
             </Link>
+            {hasProgress && <ResumeLine workId={work.work_id} shiori={shiori} className="mt-3" />}
           </div>
         </div>
 
@@ -155,8 +167,32 @@ export default function WorkSummaryView({ work }: Props) {
             {readLabel}
             <span className="num font-medium opacity-60">{readingTimeText(work.reading_time_min)}</span>
           </Link>
+          {hasProgress && <ResumeLine workId={work.work_id} shiori={shiori} className="mt-2" />}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 続きを読むの下: 栞の挟まった行の書き出しと、はじめから読む */
+function ResumeLine({ workId, shiori, className = "" }: { workId: string; shiori: Shiori | null; className?: string }) {
+  return (
+    <div className={`flex items-center gap-3 text-[12px] ${className}`}>
+      {shiori?.excerpt ? (
+        <p className="flex min-w-0 flex-1 items-center gap-1.5 text-mute">
+          <span aria-hidden className="shiori-mini" />
+          <span className="sr-only">栞を挟んだところ:</span>
+          <span className="truncate font-mincho">{shiori.lead || shiori.excerpt}</span>
+        </p>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <Link
+        href={`/work/${workId}/read?from=start`}
+        className="shrink-0 py-1 font-bold underline decoration-line decoration-1 underline-offset-4 hover:decoration-ink"
+      >
+        はじめから読む
+      </Link>
     </div>
   );
 }

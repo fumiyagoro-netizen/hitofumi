@@ -119,6 +119,19 @@ function domPos(el: HTMLElement, v: number, end: boolean): { node: Node; offset:
   return last ? { node: last, offset: last.data.length } : null;
 }
 
+/** 行の中の、見えている字 v の画面の上の四角 */
+export function charRectAt(el: HTMLElement, v: number): DOMRect | null {
+  const p = domPos(el, v, false);
+  if (!p || p.node.nodeType !== Node.TEXT_NODE) return null;
+  const len = (p.node as Text).data.length;
+  if (p.offset >= len) return null;
+  const range = document.createRange();
+  range.setStart(p.node, p.offset);
+  range.setEnd(p.node, p.offset + 1);
+  const rects = range.getClientRects();
+  return rects.length > 0 ? rects[0] : range.getBoundingClientRect();
+}
+
 /** 選んでいるところを、本文の上に付箋と同じ色で見せる（対応していないブラウザでは見せない） */
 type HighlightCtor = new (...ranges: Range[]) => object;
 const HIGHLIGHT = "hitofumi-pick";

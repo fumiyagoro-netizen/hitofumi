@@ -189,6 +189,62 @@ rt {
 @keyframes mark-flash {
   0%, 35% { background-color: var(--mark); color: var(--on-mark); }
 }
+/* 栞: 続きから開いたときに、読みかけの行（列）の端へ一瞬だけ挟まって、抜ける。本文の字には重ならない */
+.shiori-v,
+.shiori-h {
+  position: absolute;
+  background: var(--mark);
+  pointer-events: none;
+  animation-duration: 2.2s;
+  animation-fill-mode: both;
+}
+/* 縦読み: ページの上の端から垂れる */
+.shiori-v {
+  width: 14px;
+  height: 20px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%);
+  animation-name: shiori-drop;
+}
+/* 横読み: 右の端から差しこまれる */
+.shiori-h {
+  width: 24px;
+  height: 14px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 7px 50%);
+  animation-name: shiori-slide;
+}
+@keyframes shiori-drop {
+  0% { transform: translateY(-100%); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  19% { transform: translateY(0); }
+  82% { transform: translateY(0); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { transform: translateY(-100%); }
+}
+@keyframes shiori-slide {
+  0% { transform: translateX(var(--shiori-from, 100%)); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  19% { transform: translateX(0); }
+  82% { transform: translateX(0); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  100% { transform: translateX(var(--shiori-from, 100%)); }
+}
+@keyframes shiori-fade {
+  0%, 100% { opacity: 0; }
+  15%, 85% { opacity: 1; }
+}
+/* 動きを減らす設定では、すべらせずに、その場で薄く出して消す（下の「動きを止める」決まりより強くする） */
+@media (prefers-reduced-motion: reduce) {
+  .shiori-v,
+  .shiori-h {
+    animation-name: shiori-fade;
+    animation-duration: 2.2s !important;
+  }
+}
+/* 作品ページ: 続きの書き出しの前につける小さな栞 */
+.shiori-mini {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 13px;
+  background: var(--mark);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 4px), 0 100%);
+}
 
 /* ---- Layout ---- */
 .wrap {

@@ -52,9 +52,8 @@ export default function BookshelfView({ allWorks }: Props) {
             {works.map((work) => {
               const progress = getWorkProgress(work.work_id);
               const ratio = progress
-                ? progress.direction === "vertical" && progress.totalPages > 1
-                  ? progress.page / (progress.totalPages - 1)
-                  : progress.scrollRatio ?? 0
+                ? progress.scrollRatio ??
+                  (progress.direction === "vertical" && progress.totalPages > 1 ? progress.page / (progress.totalPages - 1) : 0)
                 : 0;
 
               return (

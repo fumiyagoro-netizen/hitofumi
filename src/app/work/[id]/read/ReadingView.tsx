@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { Work, WorkMeta } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -10,12 +11,23 @@ import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
 import { renderWithRuby } from "@/lib/ruby";
-import { computeBookmarkMarks, computeWorkMarks, mergeMarks, renderMarkedLine, type TextKind } from "@/lib/highlight";
+import { computeBookmarkMarks, computeWorkMarks, mergeMarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
 import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
 import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
-import { getWorkProgress as getWorkProgressDirect, saveReadingProgress as saveProgressDirect } from "@/lib/storage";
+import {
+  getWorkProgress as getWorkProgressDirect,
+  saveReadingProgress as saveProgressDirect,
+  getShiori,
+  saveShiori,
+  removeShiori,
+} from "@/lib/storage";
+import { excerptAt, firstTextAt, leadAt, locateShiori, orderOf, shioriRect, type ShioriPos } from "@/lib/shiori";
+import type { PickPoint } from "@/lib/text-pick";
+
+/** 栞を挟む候補（画面のいちばん上の字） */
+type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; atStart: boolean; ratio: number };
 
 interface Props {
   work: Work;
@@ -42,9 +54,63 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const [fontSize, setFontSize] = useState(FONT_DEFAULT);
   const progressRef = useRef<number>(0);
 
+  // ── 栞 ──
+  /** 横読みで、開いたときに一度だけ開く位置 */
+  const resumeRef = useRef<ShioriPos | null>(null);
+  /** 縦読みで、開いたときに一度だけ開く位置 */
+  const [vResume, setVResume] = useState<ShioriPos | null>(null);
+  /** 栞を挟む候補（画面のいちばん上の字）。読む画面を離れたときに、条件に合えば栞にする */
+  const candidateRef = useRef<Candidate | null>(null);
+  /** 読み終えた画面まで来た */
+  const finishedRef = useRef(false);
+  /** 一覧やバーで飛んだ（飛んだ先で読み進めるまで、栞は動かさない） */
+  const jumpRef = useRef<{
+    at: number;
+    baseY: number | null;
+    /** 飛ぶ前に読んでいたところ（何度か飛んでも、最初に飛ぶ前のところ） */
+    fromRatio: number;
+    fromCand: Candidate | null;
+  } | null>(null);
+  const vAtStartRef = useRef(false);
+  const lastVProgressRef = useRef(-1);
+  const capTimerRef = useRef<number | undefined>(undefined);
+  const captureTopRef = useRef<() => void>(() => {});
+  const persistShioriRef = useRef<() => void>(() => {});
+  /** 一覧やバーで飛んだ */
+  const markJump = useCallback(() => {
+    const prev = jumpRef.current;
+    jumpRef.current = {
+      at: Date.now(),
+      baseY: null,
+      fromRatio: prev ? prev.fromRatio : progressRef.current,
+      fromCand: prev ? prev.fromCand : candidateRef.current,
+    };
+  }, []);
+  /** 横読みで開いたときに見せる栞（本文の右の端） */
+  const [hCue, setHCue] = useState<{ top: number; left: number; width: number; inset: number; key: number } | null>(null);
+  const fromStartRef = useRef<{ id: string; v: boolean } | null>(null);
+
   useEffect(() => {
+    // 作品ページの「はじめから読む」: 栞を外して、最初から（開発中に二度呼ばれても、一度目に読んだことを覚えておく）
+    if (fromStartRef.current?.id !== work.work_id) {
+      fromStartRef.current = { id: work.work_id, v: false };
+      try {
+        const q = new URLSearchParams(window.location.search);
+        if (q.get("from") === "start") {
+          fromStartRef.current.v = true;
+          window.history.replaceState(window.history.state, "", window.location.pathname);
+        }
+      } catch {}
+    }
+    const fromStart = fromStartRef.current.v;
+    if (fromStart) removeShiori(work.work_id);
+    const shiori = fromStart ? undefined : getShiori(work.work_id);
+
     const saved = getWorkProgressDirect(work.work_id);
-    if (saved) {
+    if (saved && fromStart) {
+      setDirection(saved.direction === "vertical" ? "vertical" : "horizontal");
+      progressRef.current = 0;
+    } else if (saved) {
       const dir = saved.direction === "vertical" ? "vertical" : "horizontal";
       setDirection(dir);
       if (saved.direction === "vertical" && saved.scrollRatio != null) {
@@ -58,11 +124,23 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         progressRef.current = saved.scrollRatio ?? 0;
       }
     }
+    // 栞を挟んだときと同じ本文で開き、その位置を探す
+    if (shiori) {
+      const useReadable = shiori.text === "readable" && work.sections.some((sec) => !!sec.readable);
+      if (useReadable) setReadable(true);
+      const kinds = work.sections.map((sec): TextKind => (useReadable && sec.readable ? "readable" : "original"));
+      const lines = work.sections.map((sec, i) => (kinds[i] === "readable" && sec.readable ? sec.readable : sec.original).split("\n"));
+      const target = locateShiori(shiori, kinds, lines);
+      resumeRef.current = target;
+      setVResume(target);
+    }
     try {
       const savedSize = Number(localStorage.getItem(FONT_STORAGE_KEY));
       if (savedSize >= FONT_MIN && savedSize <= FONT_MAX) setFontSize(savedSize);
     } catch {}
     setMounted(true);
+    // 作品が変わったときだけ（work.sections は作品ごとに同じ）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [work.work_id]);
 
   const changeFontSize = useCallback((delta: number) => {
@@ -91,6 +169,13 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         scrollRatio: progress, // Store 0-1 progress directly for reliable restore
         updatedAt: Date.now(),
       });
+      // 栞: 飛んだあとにページをめくったら、読み進めている（測り直しだけで位置が同じなら、めくっていない）
+      vAtStartRef.current = progress <= 0;
+      const j = jumpRef.current;
+      if (j && Date.now() - j.at > 1200 && progress !== lastVProgressRef.current) jumpRef.current = null;
+      lastVProgressRef.current = progress;
+      window.clearTimeout(capTimerRef.current);
+      capTimerRef.current = window.setTimeout(() => captureTopRef.current(), 700);
     },
     [work.work_id, saveReadingProgress],
   );
@@ -126,6 +211,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   }, []);
 
   const handleHorizontalScroll = useCallback(() => {
+    // 別の画面へ移ったときの「いちばん上へ」のスクロールは、読んだところにしない
+    if (!horizontalRef.current?.isConnected) return;
     const docEl = document.documentElement;
     const scrollable = docEl.scrollHeight - docEl.clientHeight;
     if (scrollable > 0) {
@@ -138,6 +225,18 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
 
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(saveHorizontalProgress, 500);
+
+    // 栞: 止まったところの、画面のいちばん上の字を候補にする
+    window.clearTimeout(capTimerRef.current);
+    capTimerRef.current = window.setTimeout(() => {
+      // 飛んだ先から 1 画面ほど読み進めたら、飛んだことは忘れる
+      const j = jumpRef.current;
+      if (j) {
+        if (j.baseY == null) j.baseY = window.scrollY;
+        else if (Math.abs(window.scrollY - j.baseY) > window.innerHeight * 0.8) jumpRef.current = null;
+      }
+      captureTopRef.current();
+    }, 300);
   }, [saveHorizontalProgress, paintHorizontalProgress]);
 
   // Register window scroll listener for horizontal mode
@@ -159,6 +258,10 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   // Track direction in a ref so event handlers have fresh value
   const directionRef = useRef(direction);
   directionRef.current = direction;
+  const readyRef = useRef(false);
+  useEffect(() => {
+    if (mounted) readyRef.current = true;
+  }, [mounted]);
 
   // Save progress on page leave & restore on return
   // PWAs don't always fire beforeunload, so we use multiple events.
@@ -169,7 +272,11 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     let savedRatioOnHide: number | null = null;
 
     const flush = () => {
+      // 保存していた向き・位置を読み終える前には書かない（開発中の二度呼びで、縦読みが横読みに戻っていた）
+      if (!readyRef.current) return;
       if (directionRef.current === "horizontal") flushHorizontalSave();
+      captureTopRef.current();
+      persistShioriRef.current();
     };
 
     const handleVisibility = () => {
@@ -220,20 +327,67 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   // Restore horizontal scroll position (only after client mount)
   useEffect(() => {
     if (!mounted || direction !== "horizontal") return;
-    // Use a small timeout to ensure DOM is fully rendered with content
-    const timer = setTimeout(() => {
-      paintHorizontalProgress(progressRef.current);
-      if (progressRef.current <= 0) return;
+    let cancelled = false;
+    const restoreRatio = () => {
+      if (cancelled || progressRef.current <= 0) return;
       const docEl = document.documentElement;
       const scrollable = docEl.scrollHeight - docEl.clientHeight;
       window.scrollTo(0, progressRef.current * scrollable);
+    };
+    // 栞の行を画面の上へ出して、その行の右の端に栞を一瞬挟む
+    const openAtShiori = (t: ShioriPos) => {
+      const main = horizontalRef.current;
+      const line = sectionLines[t.si]?.[t.li];
+      if (!main || line == null) return false;
+      const ranges = workMarks.marks[t.si]?.get(t.li);
+      const found = shioriRect(main, t, line, ranges);
+      if (!found) return false;
+      const head = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      window.scrollTo(0, Math.max(0, found.rect.top + window.scrollY - head - 28));
+      requestAnimationFrame(() => {
+        const again = shioriRect(main, t, line, ranges);
+        if (cancelled || !again) return;
+        // 本文の右から画面の右の端まで。栞は画面の右の端から差しこまれ、本文の右の余白に止まる
+        const lr = again.lineEl.getBoundingClientRect();
+        const width = document.documentElement.clientWidth - lr.right;
+        if (width < 20) return;
+        setHCue({
+          top: again.rect.top + window.scrollY + again.rect.height / 2 - 7,
+          left: lr.right + window.scrollX,
+          width,
+          inset: width > 48 ? 12 : Math.max(0, width - 24),
+          key: Date.now(),
+        });
+      });
+      return true;
+    };
+    // Use a small timeout to ensure DOM is fully rendered with content
+    const timer = setTimeout(() => {
+      paintHorizontalProgress(progressRef.current);
+      const target = resumeRef.current;
+      resumeRef.current = null;
+      if (!target) return restoreRatio();
+      // 字の形が決まってから測る
+      const go = () => {
+        if (!cancelled && !openAtShiori(target)) restoreRatio();
+      };
+      if (document.fonts?.ready) document.fonts.ready.then(go, go);
+      else go();
     }, 50);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // sectionLines・workMarks は開いたときのものを使う（付箋を貼っても開き直さない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, direction, readable, paintHorizontalProgress]);
 
   // Direction switch handler
   const handleDirectionSwitch = useCallback((newDir: "horizontal" | "vertical") => {
     if (newDir === direction) return;
+    resumeRef.current = null;
+    setVResume(null);
+    setHCue(null);
 
     // Capture current progress before switching
     if (direction === "horizontal") {
@@ -404,6 +558,127 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     for (const si of punchlineLocation.values()) counts[si]++;
     return counts;
   }, [sections, punchlineLocation]);
+
+  // ── 栞: 画面のいちばん上の字を測る・離れるときに挟む ──
+  const linesByKind = useMemo(
+    () => ({
+      readable: sections.map((sec) => (sec.readable || sec.original).split("\n")),
+      original: sections.map((sec) => sec.original.split("\n")),
+    }),
+    [sections],
+  );
+  const totalChars = useMemo(() => sections.reduce((n, sec) => n + sec.original.length, 0), [sections]);
+
+  const captureTop = useCallback(() => {
+    let p: PickPoint | null = null;
+    let atStart = false;
+    if (directionRef.current === "horizontal") {
+      const main = horizontalRef.current;
+      if (!main) return;
+      // 読み終えた画面まで来た
+      const end = main.querySelector("[data-reader-end]")?.getBoundingClientRect();
+      finishedRef.current = !!end && end.top < window.innerHeight * 0.6;
+      if (finishedRef.current) return;
+      const head = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const first = main.querySelector<HTMLElement>("p[data-li]");
+      if (!first) return;
+      // 本文の左の端を、上から順に見る（上の帯に隠れた行は除く）
+      const x = first.getBoundingClientRect().left + 3;
+      const pts: [number, number][] = [];
+      for (let y = head + 6; y < head + 260; y += 8) pts.push([x, y]);
+      p = firstTextAt(pts, (r) => r.top >= head - 2);
+      atStart = window.scrollY < window.innerHeight * 0.6;
+    } else {
+      const vtext = document.querySelector<HTMLElement>(".vtext");
+      const outer = vtext?.parentElement;
+      if (!vtext || !outer) return;
+      finishedRef.current = document.querySelector<HTMLElement>("[data-completion]")?.style.display === "flex";
+      if (finishedRef.current) return;
+      // ページのいちばん右の列から、上から順に見る（見出しや空きの列なら次の列）
+      const o = outer.getBoundingClientRect();
+      const pitch = parseFloat(getComputedStyle(vtext).lineHeight) || fontSize * 2.4;
+      const pts: [number, number][] = [];
+      for (let c = 0; c < 4; c++) for (let y = o.top + 8; y < o.top + 180; y += 12) pts.push([o.right - pitch * (c + 0.5), y]);
+      p = firstTextAt(pts, (r) => r.right <= o.right + 2 && r.left >= o.left - 2);
+      atStart = vAtStartRef.current;
+    }
+    if (!p) return;
+    const line = sectionLines[p.si]?.[p.li];
+    if (line == null) return;
+    const offset = visibleMap(line, workMarks.marks[p.si]?.get(p.li))[p.v] ?? 0;
+    candidateRef.current = {
+      si: p.si,
+      li: p.li,
+      offset,
+      kind: sectionKinds[p.si],
+      excerpt: excerptAt(line, offset),
+      lead: leadAt(line, offset),
+      atStart,
+      ratio: progressRef.current,
+    };
+  }, [sectionLines, sectionKinds, workMarks, fontSize]);
+
+  const persistShiori = useCallback(() => {
+    const cur = getShiori(work.work_id);
+    // 栞を動かさないときは、「読んだところ」も栞のところに戻しておく（作品ページ・ホームの％と、開く場所をそろえる）
+    const keepAt = (ratio: number | undefined) => {
+      if (ratio == null) return;
+      saveProgressDirect({
+        workId: work.work_id,
+        page: 0,
+        totalPages: 1,
+        direction: directionRef.current,
+        scrollRatio: ratio,
+        updatedAt: Date.now(),
+      });
+    };
+    const keep = () => keepAt(cur?.ratio);
+    const save = (c: Candidate) =>
+      saveShiori({
+        workId: work.work_id,
+        text: c.kind,
+        sectionIndex: c.si,
+        line: c.li,
+        offset: c.offset,
+        excerpt: c.excerpt,
+        lead: c.lead,
+        ratio: c.ratio,
+      });
+    const j = jumpRef.current;
+    if (j) {
+      // 飛んだ先で読み進めていない: 栞は動かさず、％も飛ぶ前に読んでいたところへ
+      if (cur) return keep();
+      const before = j.fromCand;
+      if (before && !before.atStart && totalChars >= 600) {
+        save(before);
+        keepAt(before.ratio);
+      } else {
+        keepAt(j.fromRatio);
+      }
+      return;
+    }
+    if (finishedRef.current) {
+      removeShiori(work.work_id); // 読み終えたら外す
+      return;
+    }
+    const c = candidateRef.current;
+    if (!c || totalChars < 600) return; // 1〜2 画面で終わる短い作品には挟まない
+    if (cur) {
+      const here = orderOf(c, linesByKind[c.kind]);
+      const there = orderOf({ si: cur.sectionIndex, li: cur.line, offset: cur.offset }, linesByKind[cur.text]);
+      if (here <= there) return keep(); // 読み返していた: 栞は先へだけ進む
+    } else if (c.atStart) {
+      return; // 最初の画面だけ見て離れた
+    }
+    save(c);
+  }, [work.work_id, linesByKind, totalChars]);
+
+  useEffect(() => {
+    captureTopRef.current = captureTop;
+    persistShioriRef.current = persistShiori;
+  }, [captureTop, persistShiori]);
+  // 離れるとき: 本文が画面から消える前に、いちばん上の字を測っておく（すぐ戻ったときも、離れた場所に挟む）
+  useLayoutEffect(() => () => captureTopRef.current(), []);
 
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
@@ -596,7 +871,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           ))}
 
           {/* 読み終えたら */}
-          <section className="mt-24 border-t border-ink pt-10">
+          <section data-reader-end className="mt-24 border-t border-ink pt-10">
             <p className="text-[13px] text-mute">読み終えました</p>
             <p className="sentence mt-2 text-[30px] font-extrabold leading-[1.4] lg:text-[38px]">『{work.title}』</p>
             <p className="mt-2 text-[14px] text-mute">{work.author}</p>
@@ -646,6 +921,10 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           sameAuthorWorks={sameAuthorWorks}
           sameGenreWorks={sameGenreWorks}
           initialProgress={progressRef.current}
+          resumeAt={vResume}
+          onSeek={() => {
+            markJump();
+          }}
           onProgressChange={handleVerticalProgress}
           bookmarks={workBookmarks}
           jumpToBookmarkId={jumpToBookmarkId}
@@ -773,6 +1052,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           onClose={() => setShowBookmarks(false)}
           onJumpTo={(bookmarkId) => {
             setShowBookmarks(false);
+            markJump();
             if (direction === "vertical") {
               setJumpToBookmarkId(bookmarkId);
             } else {
@@ -802,6 +1082,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           onClose={() => setShowPunchlines(false)}
           onJumpTo={(punchlineId) => {
             setShowPunchlines(false);
+            markJump();
             const sectionIndex = punchlineLocation.get(punchlineId);
             if (sectionIndex == null) return;
 
@@ -840,6 +1121,25 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           }}
         />
       )}
+
+      {/* 栞: 続きから開いたときに、読みかけの行の右の端へ一瞬だけ挟まる */}
+      {hCue &&
+        direction === "horizontal" &&
+        createPortal(
+          <div
+            aria-hidden
+            className="pointer-events-none absolute z-20 overflow-hidden"
+            style={{ top: hCue.top, left: hCue.left, width: hCue.width, height: 14 }}
+          >
+            <div
+              key={hCue.key}
+              className="shiori-h"
+              style={{ left: hCue.inset, top: 0, ["--shiori-from" as string]: `${hCue.width - hCue.inset}px`, animationDelay: "120ms" }}
+              onAnimationEnd={() => setHCue(null)}
+            />
+          </div>,
+          document.body,
+        )}
 
       {/* シェアの結果 */}
       {shareToast && (
