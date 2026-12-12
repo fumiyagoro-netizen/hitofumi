@@ -10,7 +10,8 @@ import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
 import { renderWithRuby } from "@/lib/ruby";
-import { computeWorkMarks, mergeMarks, renderMarkedLine } from "@/lib/highlight";
+import { computeBookmarkMarks, computeWorkMarks, mergeMarks, renderMarkedLine, type TextKind } from "@/lib/highlight";
+import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
 import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
@@ -265,91 +266,33 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const [showBookmarks, setShowBookmarks] = useState(false);
   const [showPunchlines, setShowPunchlines] = useState(false);
 
-  // ── Bookmark mode: tap anywhere to place a bookmark ──
+  // ── 付箋: 「付箋を貼る」を押してから、文をタップするか、なぞって貼る ──
   const [bookmarkMode, setBookmarkMode] = useState(false);
-  const [bookmarkPopup, setBookmarkPopup] = useState<{
-    x: number;
-    y: number;
-    excerpt: string;
-    sectionIndex: number;
-    charOffset: number;
-  } | null>(null);
+  /** 貼ったばかりの付箋（下に「メモを書く・取り消す」を出す） */
+  const [pasted, setPasted] = useState<{ id: string; excerpt: string } | null>(null);
+  /** メモを書いている付箋 */
+  const [memoFor, setMemoFor] = useState<{ id: string; excerpt: string } | null>(null);
   const [bookmarkNote, setBookmarkNote] = useState("");
   const [shareToast, setShareToast] = useState<string | null>(null);
 
-  // Find text at a given screen coordinate
-  const getTextAtPoint = useCallback((clientX: number, clientY: number) => {
-    let textNode: Node | null = null;
-    let offset = 0;
+  // メモを保存する
+  const handleSaveMemo = useCallback(() => {
+    if (!memoFor) return;
+    updateBookmarkNote(memoFor.id, bookmarkNote.trim());
+    setMemoFor(null);
+  }, [memoFor, bookmarkNote, updateBookmarkNote]);
 
-    if (document.caretRangeFromPoint) {
-      const range = document.caretRangeFromPoint(clientX, clientY);
-      if (range) {
-        textNode = range.startContainer;
-        offset = range.startOffset;
-      }
-    }
-
-    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return null;
-
-    const fullText = textNode.textContent || "";
-    const start = Math.max(0, offset - 15);
-    const end = Math.min(fullText.length, offset + 15);
-    const excerpt = fullText.slice(start, end).trim();
-    if (excerpt.length < 1) return null;
-
-    let el: Node | null = textNode;
-    while (el && !(el instanceof HTMLElement && el.dataset.sectionIndex)) {
-      el = el.parentNode;
-    }
-    const sectionIndex = el instanceof HTMLElement ? parseInt(el.dataset.sectionIndex || "0", 10) : 0;
-
-    return { excerpt, sectionIndex, charOffset: offset };
-  }, []);
-
-  // Bookmark mode tap handler
-  const handleBookmarkTap = useCallback((e: React.MouseEvent | React.TouchEvent) => {
-    if (!bookmarkMode) return;
-    e.preventDefault();
-    e.stopPropagation();
-
-    const clientX = "touches" in e ? e.changedTouches[0].clientX : e.clientX;
-    const clientY = "touches" in e ? e.changedTouches[0].clientY : e.clientY;
-
-    const info = getTextAtPoint(clientX, clientY);
-    if (info) {
-      if (navigator.vibrate) navigator.vibrate(20);
-      setBookmarkPopup({ x: clientX, y: clientY, ...info });
-      setBookmarkNote("");
-    }
-  }, [bookmarkMode, getTextAtPoint]);
-
-  // Save bookmark from popup
-  const handleSaveBookmark = useCallback(() => {
-    if (!bookmarkPopup) return;
-    addBookmark({
-      workId: work.work_id,
-      sectionIndex: bookmarkPopup.sectionIndex,
-      charOffset: bookmarkPopup.charOffset,
-      excerpt: bookmarkPopup.excerpt,
-      note: bookmarkNote,
-    });
-    setBookmarkPopup(null);
-    setBookmarkNote("");
-  }, [bookmarkPopup, bookmarkNote, work.work_id, addBookmark]);
-
-  // Share excerpt from bookmark popup
+  // 付箋の文をシェアする
   const handleShareExcerpt = useCallback(async () => {
-    if (!bookmarkPopup) return;
+    if (!memoFor) return;
     const url = typeof window !== "undefined"
       ? `${window.location.origin}/work/${work.work_id}`
       : "";
-    const text = `「${bookmarkPopup.excerpt}」\n── ${work.author}『${work.title}』\n\n#ひとふみ #文学`;
+    const text = `「${memoFor.excerpt}」\n── ${work.author}『${work.title}』\n\n#ひとふみ #文学`;
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ text, url });
-        setBookmarkPopup(null);
         return;
       } catch {
         // User cancelled or not supported
@@ -359,12 +302,11 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       await navigator.clipboard.writeText(`${text}\n${url}`);
       setShareToast("コピーしました");
       setTimeout(() => setShareToast(null), 2000);
-      setBookmarkPopup(null);
     } catch {
       setShareToast("コピーできませんでした");
       setTimeout(() => setShareToast(null), 2000);
     }
-  }, [bookmarkPopup, work]);
+  }, [memoFor, work]);
 
   const workBookmarks = useMemo(() => getWorkBookmarks(work.work_id), [getWorkBookmarks, work.work_id]);
   const [jumpToBookmarkId, setJumpToBookmarkId] = useState<string | null>(null);
@@ -389,20 +331,23 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     () => sections.map((s) => (readable && s.readable ? s.readable : s.original)),
     [sections, readable],
   );
+  const sectionKinds = useMemo<TextKind[]>(
+    () => sections.map((s) => (readable && s.readable ? "readable" : "original")),
+    [sections, readable],
+  );
   // 一文の印（原文では読みやすく版と突き合わせるので重め）と付箋の印は別に求めて重ねる
   const punchlineMarks = useMemo(
     () =>
       computeWorkMarks(
         sectionTexts,
         work.punchlines,
-        [],
         readable ? undefined : sections.map((s) => s.readable),
       ),
     [sectionTexts, work.punchlines, readable, sections],
   );
   const bookmarkMarks = useMemo(
-    () => computeWorkMarks(sectionTexts, [], workBookmarks).marks,
-    [sectionTexts, workBookmarks],
+    () => computeBookmarkMarks(sectionTexts, sectionKinds, workBookmarks),
+    [sectionTexts, sectionKinds, workBookmarks],
   );
   const workMarks = useMemo(
     () => ({
@@ -411,6 +356,40 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     }),
     [punchlineMarks, bookmarkMarks],
   );
+  // ── 付箋を貼る範囲を選ぶ（タップでその一文、なぞるとなぞった字だけ）──
+  const sectionLines = useMemo(() => sectionTexts.map((t) => t.split("\n")), [sectionTexts]);
+  const getPickLines = useCallback((si: number) => sectionLines[si], [sectionLines]);
+  const getPickRanges = useCallback((si: number, li: number) => workMarks.marks[si]?.get(li), [workMarks]);
+  const pastedTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(pastedTimerRef.current), []);
+  const handlePick = useCallback(
+    (p: PickedRange) => {
+      const bm = addBookmark({
+        workId: work.work_id,
+        sectionIndex: p.sectionIndex,
+        charOffset: p.start,
+        excerpt: p.excerpt,
+        note: "",
+        range: { text: sectionKinds[p.sectionIndex], startLine: p.startLine, start: p.start, endLine: p.endLine, end: p.end },
+      });
+      if (!bm) return;
+      if (navigator.vibrate) navigator.vibrate(20);
+      setBookmarkMode(false);
+      setPasted({ id: bm.id, excerpt: bm.excerpt });
+      window.clearTimeout(pastedTimerRef.current);
+      pastedTimerRef.current = window.setTimeout(() => setPasted(null), 6000);
+    },
+    [addBookmark, work.work_id, sectionKinds],
+  );
+  const picker = useBookmarkPicker({ getLines: getPickLines, getRanges: getPickRanges, onPick: handlePick });
+  // 貼ったばかりの付箋を取り消して、選び直せるようにする
+  const undoPaste = () => {
+    if (!pasted) return;
+    removeBookmark(pasted.id);
+    setPasted(null);
+    setBookmarkMode(true);
+  };
+
   // 一文がある章: 本文の中で見つかればその章、見つからなければデータの割り当て
   const punchlineLocation = useMemo(() => {
     const map = new Map<string, number>();
@@ -484,7 +463,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         type="button"
         onClick={() => {
           setBookmarkMode(!bookmarkMode);
-          setBookmarkPopup(null);
+          setPasted(null);
+          picker.cancel();
         }}
         aria-pressed={bookmarkMode}
         aria-label={bookmarkMode ? "付箋を貼るのをやめる" : "付箋を貼る"}
@@ -556,9 +536,24 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       {direction === "horizontal" && (
         <main
           ref={horizontalRef}
-          onClick={bookmarkMode ? handleBookmarkTap : undefined}
-          className={`mx-auto w-full max-w-[720px] px-6 pt-10 pb-40 lg:px-10 lg:pt-16 ${bookmarkMode ? "cursor-crosshair select-none" : ""}`}
-          style={bookmarkMode ? { WebkitTouchCallout: "none", WebkitUserSelect: "none" } : undefined}
+          onPointerDown={
+            bookmarkMode
+              ? (e) => {
+                  if (e.button !== 0) return;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // つかめなくても、なぞるのはそのまま続ける
+                  }
+                  picker.start(e.clientX, e.clientY);
+                }
+              : undefined
+          }
+          onPointerMove={bookmarkMode ? (e) => picker.move(e.clientX, e.clientY) : undefined}
+          onPointerUp={bookmarkMode ? () => picker.end() : undefined}
+          onPointerCancel={bookmarkMode ? () => picker.cancel() : undefined}
+          className={`mx-auto w-full max-w-[720px] px-6 pt-10 pb-40 lg:px-10 lg:pt-16 ${bookmarkMode ? "cursor-text select-none" : ""}`}
+          style={bookmarkMode ? { WebkitTouchCallout: "none", WebkitUserSelect: "none", touchAction: "none" } : undefined}
         >
           {sections.map((sec, si) => (
             <section key={sec.section_id} data-section-index={si} className="mb-16 scroll-mt-[124px]">
@@ -591,7 +586,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                     );
                   }
                   return (
-                    <p key={li} className="mb-[0.55em]">
+                    <p key={li} data-si={si} data-li={li} className="mb-[0.55em]">
                       {renderMarkedLine(line, workMarks.marks[si]?.get(li))}
                     </p>
                   );
@@ -659,26 +654,24 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           punchlineCounts={punchlineCountBySection}
           sectionMarks={workMarks.marks}
           controls={readerControls}
-          onBookmarkTap={(clientX, clientY) => {
-            const info = getTextAtPoint(clientX, clientY);
-            if (info) {
-              if (navigator.vibrate) navigator.vibrate(20);
-              setBookmarkPopup({ x: clientX, y: clientY, ...info });
-              setBookmarkNote("");
-            }
+          onBookmarkPointer={(phase, x, y) => {
+            if (phase === "start") picker.start(x, y);
+            else if (phase === "move") picker.move(x, y);
+            else if (phase === "end") picker.end();
+            else picker.cancel();
           }}
         />
       )}
 
       {/* ── 付箋を貼るときの案内 ── */}
-      {bookmarkMode && !bookmarkPopup && (
+      {bookmarkMode && (
         <div
           className="animate-fade-in pointer-events-none fixed inset-x-0 z-40 flex justify-center"
           style={{
             bottom: direction === "vertical" ? "calc(132px + env(safe-area-inset-bottom, 0px))" : "calc(76px + env(safe-area-inset-bottom, 0px))",
           }}
         >
-          <p className="rounded-full bg-ink px-4 py-2 text-[13px] font-bold text-on-ink">文字をタップして付箋を貼る</p>
+          <p className="rounded-full bg-ink px-4 py-2 text-[13px] font-bold text-on-ink">文をタップするか、なぞって貼る</p>
         </div>
       )}
 
@@ -700,43 +693,70 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         </div>
       )}
 
-      {/* ── 付箋を貼る（タップした位置の文） ── */}
-      {bookmarkPopup && (
+      {/* ── 貼ったあと: メモを書く・取り消す ── */}
+      {pasted && !memoFor && (
+        <div
+          className="animate-fade-in fixed inset-x-0 z-50 flex justify-center px-4"
+          style={{
+            bottom: direction === "vertical" ? "calc(132px + env(safe-area-inset-bottom, 0px))" : "calc(76px + env(safe-area-inset-bottom, 0px))",
+          }}
+        >
+          <div role="status" className="flex items-center gap-1 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-[13px] font-bold text-on-ink">
+            <span className="mr-2">付箋を貼りました</span>
+            <button
+              type="button"
+              onClick={() => {
+                setMemoFor(pasted);
+                setBookmarkNote("");
+                setPasted(null);
+              }}
+              className="press h-8 rounded-full bg-mark px-3 text-on-mark"
+            >
+              メモを書く
+            </button>
+            <button type="button" onClick={undoPaste} className="press h-8 rounded-full px-3">
+              取り消す
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── 付箋のメモ ── */}
+      {memoFor && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="付箋を貼る"
+          aria-label="付箋のメモ"
           className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5"
-          onClick={() => setBookmarkPopup(null)}
+          onClick={() => setMemoFor(null)}
         >
           <div
             className="w-full max-w-[360px] rounded-3xl bg-ground p-5 text-ink shadow-[0_0_0_1px_var(--line)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="font-mincho text-[15px] font-medium leading-[1.9]">
-              <span className="bm-highlight">「{bookmarkPopup.excerpt}」</span>
+            <p className="max-h-[30vh] overflow-y-auto font-mincho text-[15px] font-medium leading-[1.9]">
+              <span className="bm-highlight">「{memoFor.excerpt}」</span>
             </p>
 
             <textarea
               autoFocus
               value={bookmarkNote}
               onChange={(e) => setBookmarkNote(e.target.value)}
-              placeholder="メモ（なくても貼れます）"
+              placeholder="メモ"
               aria-label="メモ"
               className="mt-4 min-h-[76px] w-full resize-none rounded-2xl border-none bg-surface px-3.5 py-3 text-[16px] leading-[1.7] text-ink outline-none placeholder:text-mute focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
             />
 
             <div className="mt-4 flex items-center gap-2">
-              <button type="button" onClick={() => setBookmarkPopup(null)} className="btn btn-quiet btn-sm">
+              <button type="button" onClick={() => setMemoFor(null)} className="btn btn-quiet btn-sm">
                 やめる
               </button>
               <button type="button" onClick={handleShareExcerpt} className="btn btn-line btn-sm ml-auto">
                 <Icon name="share" size={15} />
                 シェア
               </button>
-              <button type="button" onClick={handleSaveBookmark} className="btn btn-solid btn-sm">
-                <Icon name="bookmark" size={15} />
-                貼る
+              <button type="button" onClick={handleSaveMemo} className="btn btn-solid btn-sm">
+                保存する
               </button>
             </div>
           </div>

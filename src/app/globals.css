@@ -177,6 +177,11 @@ rt {
   box-decoration-break: clone;
   transition: background-color 0.3s ease;
 }
+/* 付箋を貼る文を選んでいるあいだ（指を離すと、この色の付箋になる） */
+::highlight(hitofumi-pick) {
+  background-color: var(--bm-bg);
+  color: var(--bm-ink);
+}
 /* 一覧から一文・付箋へ飛んだときに、その文を一瞬だけ光らせる（あとに印は残さない） */
 .mark-flash {
   animation: mark-flash 1.4s ease-out;

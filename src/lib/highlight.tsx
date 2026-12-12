@@ -1,9 +1,11 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
-import { renderWithRuby } from "@/lib/ruby";
+import { renderWithRuby, rubyGroups, stripRuby, visibleIndices } from "@/lib/ruby";
 
 /**
  * 本文の印: 読者が貼った付箋（黄色い下地）と、作品の一文の位置。
+ * 付箋は貼った位置（行と行の中の位置）を持っているので、そこに置く。位置のない古い付箋や、
+ * 貼ったときと違う本文（読みやすく／原文）で読んでいるときは、付箋の文を本文から探して最初の1か所に置く。
  * 一文は本文に線を引かず、一覧から飛ぶときの行き先として位置だけを持つ（飛んだときに一瞬光らせる）。
  * 一文は「読みやすく」の文から選ばれているので、空白・記号・ルビの違いを無視して探す。
  * 原文で読んでいてそのままでは見つからない一文は、「読みやすく」の同じ行に当たる原文の行から、
@@ -17,6 +19,8 @@ export interface MarkRange {
   end: number;
   kind: MarkKind;
   id: string;
+  /** 行をまたぐ印の 2 行目から（飛ぶ先の目印はつけない） */
+  cont?: boolean;
 }
 
 /** 行ごとの印（行の番号 → 印） */
@@ -97,8 +101,16 @@ function joinLines(lines: string[]): JoinedText {
 /** 一文が行をまたぐときに、印をつけてよい行の数の上限 */
 const MAX_SPAN_LINES = 12;
 
-/** 行をまたいで見つかった一文に、行ごとの印をつける */
-function markAcrossLines(marks: LineMarks, lines: string[], joined: JoinedText, idx: number, length: number, id: string) {
+/** 行をまたいで見つかった一文・付箋に、行ごとの印をつける */
+function markAcrossLines(
+  marks: LineMarks,
+  lines: string[],
+  joined: JoinedText,
+  idx: number,
+  length: number,
+  id: string,
+  kind: MarkKind = "pl",
+) {
   const first = joined.lineOf[idx];
   const last = joined.lineOf[idx + length - 1];
   for (let li = first; li <= last; li++) {
@@ -109,7 +121,7 @@ function markAcrossLines(marks: LineMarks, lines: string[], joined: JoinedText, 
     // 行頭の字下げは含めない
     while (start < end && /[\s　]/.test(line[start])) start++;
     if (start >= end) continue;
-    pushMark(marks, li, { ...widen(line, start, end, true), kind: "pl", id });
+    pushMark(marks, li, { ...widen(line, start, end, true), kind, id, cont: li !== first || undefined });
   }
 }
 
@@ -211,13 +223,12 @@ function pushMark(marks: LineMarks, li: number, mark: MarkRange) {
 }
 
 /**
- * 作品の全部の章について、一文と付箋の位置を探す。
+ * 作品の全部の章について、一文の位置を探す。
  * 一文は作品の中で最初に見つかった1か所だけ（章の割り当ては当てにならないので全章を探す）。
  */
 export function computeWorkMarks(
   texts: string[],
   punchlines: { id: string; text: string }[],
-  bookmarks: Bookmark[],
   /** 原文で読んでいるときの「読みやすく」の本文（章ごと）。一文を原文に当てるのに使う */
   alignTexts?: (string | undefined)[],
 ): { marks: LineMarks[]; punchlineSection: Map<string, number> } {
@@ -230,7 +241,6 @@ export function computeWorkMarks(
   const marks = texts.map((text, si) => {
     const lineMarks: LineMarks = new Map();
     const lines = text.split("\n");
-    const sectionBookmarks = bookmarks.filter((b) => b.sectionIndex === si);
 
     lines.forEach((line, li) => {
       if (!line) return;
@@ -244,13 +254,6 @@ export function computeWorkMarks(
             punchlineSection.set(p.id, si);
             pushMark(lineMarks, li, { ...r, kind: "pl", id: p.id });
           }
-        }
-      }
-      if (sectionBookmarks.length > 0) {
-        const strict = normalizeWithMap(line, false);
-        for (const b of sectionBookmarks) {
-          const r = locate(line, strict, normalize(b.excerpt, false), false);
-          if (r) pushMark(lineMarks, li, { ...r, kind: "bm", id: b.id });
         }
       }
     });
@@ -314,6 +317,119 @@ export function computeWorkMarks(
   return { marks, punchlineSection };
 }
 
+/** 本文のどちらを表示しているか */
+export type TextKind = "readable" | "original";
+
+/** 行をまたぐ付箋の 2 行目から: 行頭の字下げを飛ばした位置 */
+function contStart(line: string): number {
+  let i = 0;
+  while (i < line.length && /[\s　]/.test(line[i])) i++;
+  return i;
+}
+
+/** 付箋の範囲（行と、行の中の位置）が指す、画面に見えている字。行をまたぐときは「　」でつなぐ */
+export function excerptOf(lines: string[], r: NonNullable<Bookmark["range"]>): string | null {
+  if (r.startLine < 0 || r.endLine >= lines.length || r.startLine > r.endLine) return null;
+  const parts: string[] = [];
+  for (let li = r.startLine; li <= r.endLine; li++) {
+    const line = lines[li];
+    const a = li === r.startLine ? r.start : contStart(line);
+    const b = li === r.endLine ? r.end : line.length;
+    if (a < 0 || b > line.length || a > b) return null;
+    const part = stripRuby(line.slice(a, b)).trimEnd();
+    if (part) parts.push(part);
+  }
+  return parts.join("　");
+}
+
+/**
+ * 付箋の印。貼った位置があって、いまの本文でもそこに同じ文があれば、その位置に置く。
+ * そうでなければ、付箋の文を章の中から探して最初の 1 か所に置く。
+ */
+export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmarks: Bookmark[]): LineMarks[] {
+  const marks: LineMarks[] = texts.map(() => new Map());
+  const linesOf = new Map<number, string[]>();
+  const getLines = (si: number) => {
+    let l = linesOf.get(si);
+    if (!l) {
+      l = (texts[si] ?? "").split("\n");
+      linesOf.set(si, l);
+    }
+    return l;
+  };
+
+  for (const b of bookmarks) {
+    const si = b.sectionIndex;
+    if (si < 0 || si >= texts.length) continue;
+    const lines = getLines(si);
+    const r = b.range;
+    if (r && r.text === kinds[si] && excerptOf(lines, r) === b.excerpt) {
+      for (let li = r.startLine; li <= r.endLine; li++) {
+        const start = li === r.startLine ? r.start : contStart(lines[li]);
+        const end = li === r.endLine ? r.end : lines[li].length;
+        if (start < end) pushMark(marks[si], li, { start, end, kind: "bm", id: b.id, cont: li !== r.startLine || undefined });
+      }
+      continue;
+    }
+    // 位置で置けないときは探す: まず 1 行の中、なければ行をつないで
+    const needle = normalize(b.excerpt, false);
+    let placed = false;
+    for (let li = 0; li < lines.length && !placed; li++) {
+      if (!lines[li]) continue;
+      const hit = locate(lines[li], normalizeWithMap(lines[li], false), needle, false);
+      if (hit) {
+        pushMark(marks[si], li, { ...hit, kind: "bm", id: b.id });
+        placed = true;
+      }
+    }
+    if (placed) continue;
+    const loose = normalize(b.excerpt, true);
+    if (loose.length < 2) continue;
+    const joined = joinLines(lines);
+    const idx = joined.text.indexOf(loose);
+    if (idx >= 0 && joined.lineOf[idx + loose.length - 1] - joined.lineOf[idx] < MAX_SPAN_LINES) {
+      markAcrossLines(marks[si], lines, joined, idx, loose.length, b.id, "bm");
+    }
+  }
+  return marks;
+}
+
+/** 行を描くときの区切り（印の端）。renderMarkedLine と visibleMap で同じものを使う */
+function segmentCuts(line: string, ranges: MarkRange[]): number[] {
+  const cuts = new Set<number>([0, line.length]);
+  for (const r of ranges) {
+    cuts.add(r.start);
+    cuts.add(r.end);
+  }
+  return Array.from(cuts).sort((a, b) => a - b);
+}
+
+/**
+ * 描いた行の、画面に見えている字（ルビの読みを除く）が元の行のどこにあるか。
+ * renderMarkedLine は印の端で行を区切ってからルビを付けるので、同じ区切り方で数える。
+ */
+export function visibleMap(line: string, ranges: MarkRange[] | undefined): number[] {
+  if (!ranges || ranges.length === 0) return visibleIndices(line);
+  const points = segmentCuts(line, ranges);
+  const out: number[] = [];
+  for (let k = 0; k < points.length - 1; k++) {
+    const a = points[k];
+    const b = points[k + 1];
+    if (a >= b) continue;
+    out.push(...visibleIndices(line.slice(a, b), a));
+  }
+  return out;
+}
+
+/** 範囲の端がルビの組の途中にあれば、組の外まで広げる（漢字と読みを離さない） */
+export function snapToRuby(line: string, start: number, end: number): { start: number; end: number } {
+  for (const g of rubyGroups(line)) {
+    if (start > g.start && start < g.end) start = g.start;
+    if (end > g.start && end < g.end) end = g.end;
+  }
+  return { start, end };
+}
+
 /** 2 組の印を章・行ごとに重ねる */
 export function mergeMarks(a: LineMarks[], b: LineMarks[]): LineMarks[] {
   return a.map((lineMarks, si) => {
@@ -330,12 +446,7 @@ export function mergeMarks(a: LineMarks[], b: LineMarks[]): LineMarks[] {
 export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined): React.ReactNode[] {
   if (!ranges || ranges.length === 0) return renderWithRuby(line);
 
-  const cuts = new Set<number>([0, line.length]);
-  for (const r of ranges) {
-    cuts.add(r.start);
-    cuts.add(r.end);
-  }
-  const points = Array.from(cuts).sort((a, b) => a - b);
+  const points = segmentCuts(line, ranges);
   const seenBookmarks = new Set<string>();
   const seenPunchlines = new Set<string>();
   const out: React.ReactNode[] = [];
@@ -353,7 +464,7 @@ export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined):
     const pl = covering.find((r) => r.kind === "pl");
     const bm = covering.find((r) => r.kind === "bm");
     // 付箋・一文へ飛ぶときの目印は、その印の最初の部分に
-    const bmId = bm && !seenBookmarks.has(bm.id) ? `bookmark-${bm.id}` : undefined;
+    const bmId = bm && !bm.cont && !seenBookmarks.has(bm.id) ? `bookmark-${bm.id}` : undefined;
     if (bm) seenBookmarks.add(bm.id);
     const plFirst = pl && !seenPunchlines.has(pl.id) ? pl.id : undefined;
     if (pl) seenPunchlines.add(pl.id);

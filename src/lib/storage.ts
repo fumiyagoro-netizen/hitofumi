@@ -124,6 +124,17 @@ export interface Bookmark {
   charOffset: number;
   /** Short excerpt of the bookmarked text */
   excerpt: string;
+  /**
+   * 貼った位置（2026-12 からの付箋）。貼ったときに表示していた本文（読みやすく／原文）の、
+   * 行の番号と行の中の位置（ルビの読みも数えた元の文字列での位置）。end は含まない
+   */
+  range?: {
+    text: "readable" | "original";
+    startLine: number;
+    start: number;
+    endLine: number;
+    end: number;
+  };
   /** User's note */
   note: string;
   createdAt: number;

@@ -23,7 +23,7 @@ interface UserData {
   /** Re-read readingProgress from localStorage (picks up direct writes) */
   syncReadingProgress: () => void;
   getWorkBookmarks: (workId: string) => Bookmark[];
-  addBookmark: (bookmark: Omit<Bookmark, "id" | "createdAt">) => void;
+  addBookmark: (bookmark: Omit<Bookmark, "id" | "createdAt">) => Bookmark | null;
   updateBookmarkNote: (id: string, note: string) => void;
   removeBookmark: (id: string) => void;
   isInBookshelf: (workId: string) => boolean;
@@ -46,7 +46,7 @@ const UserDataContext = createContext<UserData>({
   saveReadingProgress: () => {},
   syncReadingProgress: () => {},
   getWorkBookmarks: () => [],
-  addBookmark: () => {},
+  addBookmark: () => null,
   updateBookmarkNote: () => {},
   removeBookmark: () => {},
   isInBookshelf: () => false,
@@ -122,6 +122,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
   const addBookmarkCb = useCallback((bookmark: Omit<Bookmark, "id" | "createdAt">) => {
     const next = storage.addBookmark(bookmark);
     setBookmarks(next);
+    return next[0] ?? null;
   }, []);
 
   const updateBookmarkNoteCb = useCallback((id: string, note: string) => {

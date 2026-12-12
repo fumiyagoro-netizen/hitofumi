@@ -27,7 +27,8 @@ interface Props {
   jumpToBookmarkId?: string | null;
   onJumpComplete?: () => void;
   bookmarkMode?: boolean;
-  onBookmarkTap?: (clientX: number, clientY: number) => void;
+  /** 付箋を貼るとき: 本文の上の指・マウスの動き（ページはめくらない） */
+  onBookmarkPointer?: (phase: "start" | "move" | "end" | "cancel", x: number, y: number) => void;
   /** 章ごとの一文の数 */
   punchlineCounts?: number[];
   /** 章ごとの、行ごとの印（付箋の下地と、一文へ飛ぶ先の目印） */
@@ -108,7 +109,7 @@ export default function VerticalReader({
   jumpToBookmarkId,
   onJumpComplete,
   bookmarkMode,
-  onBookmarkTap,
+  onBookmarkPointer,
   punchlineCounts,
   sectionMarks,
   controls,
@@ -587,19 +588,14 @@ export default function VerticalReader({
 
       endDrag();
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) {
-        if (bookmarkMode && onBookmarkTap) {
-          onBookmarkTap(x, y);
-          updateTransform(true);
-        } else {
-          // 左半分で次へ、右半分で前へ
-          const rect = cardRef.current?.getBoundingClientRect();
-          if (rect) setPageAndUpdate(pageRef.current + (x - rect.left < rect.width / 2 ? 1 : -1));
-        }
+        // 左半分で次へ、右半分で前へ
+        const rect = cardRef.current?.getBoundingClientRect();
+        if (rect) setPageAndUpdate(pageRef.current + (x - rect.left < rect.width / 2 ? 1 : -1));
       } else {
         updateTransform(true);
       }
     },
-    [setPageAndUpdate, updateTransform, endDrag, bookmarkMode, onBookmarkTap],
+    [setPageAndUpdate, updateTransform, endDrag],
   );
 
   const handleCancel = useCallback(() => {
@@ -768,6 +764,13 @@ export default function VerticalReader({
     return out;
   }, [sections, sectionMarks, readable, sectionCharInfo]);
 
+  // 付箋を貼るときは、指の動きをページめくりに使わずに渡す（渡したら true）
+  const pick = (phase: "start" | "move" | "end" | "cancel", x: number, y: number) => {
+    if (!bookmarkMode || !onBookmarkPointer || showCompletionRef.current) return false;
+    onBookmarkPointer(phase, x, y);
+    return true;
+  };
+
   // いまの章
   const currentSection = sections[currentSectionIndex];
   const currentText = currentSection ? (readable && currentSection.readable ? currentSection.readable : currentSection.original) : "";
@@ -805,34 +808,39 @@ export default function VerticalReader({
         style={{ padding: "24px 20px", touchAction: "none" }}
         onTouchStart={(e) => {
           isTouchRef.current = true;
-          handleStart(e.touches[0].clientX, e.touches[0].clientY);
+          const t = e.touches[0];
+          if (!pick("start", t.clientX, t.clientY)) handleStart(t.clientX, t.clientY);
         }}
-        onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchMove={(e) => {
+          const t = e.touches[0];
+          if (!pick("move", t.clientX, t.clientY)) handleMove(t.clientX, t.clientY);
+        }}
         onTouchEnd={(e) => {
           // 読み終えた画面ではリンクを押せるように、タップを止めない
           if (!showCompletionRef.current) e.preventDefault();
-          handleEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+          const t = e.changedTouches[0];
+          if (!pick("end", t.clientX, t.clientY)) handleEnd(t.clientX, t.clientY);
           isTouchRef.current = false;
         }}
         onTouchCancel={() => {
-          handleCancel();
+          if (!pick("cancel", 0, 0)) handleCancel();
           isTouchRef.current = false;
         }}
         onMouseDown={(e) => {
           if (isTouchRef.current) return;
-          handleStart(e.clientX, e.clientY);
+          if (!pick("start", e.clientX, e.clientY)) handleStart(e.clientX, e.clientY);
         }}
         onMouseMove={(e) => {
           if (isTouchRef.current) return;
-          handleMove(e.clientX, e.clientY);
+          if (!pick("move", e.clientX, e.clientY)) handleMove(e.clientX, e.clientY);
         }}
         onMouseUp={(e) => {
           if (isTouchRef.current) return;
-          handleEnd(e.clientX, e.clientY);
+          if (!pick("end", e.clientX, e.clientY)) handleEnd(e.clientX, e.clientY);
         }}
         onMouseLeave={() => {
           if (isTouchRef.current) return;
-          handleCancel();
+          if (!pick("cancel", 0, 0)) handleCancel();
         }}
       >
         {/* 本文（いまの章だけ描く）。見せる幅は行の間隔の倍数にして、まん中に置く */}
@@ -887,7 +895,9 @@ export default function VerticalReader({
                   return (
                     <React.Fragment key={li}>
                       {li > 0 && "\n"}
-                      {renderMarkedLine(line, currentMarks?.get(li))}
+                      <span data-si={currentSectionIndex} data-li={li}>
+                        {renderMarkedLine(line, currentMarks?.get(li))}
+                      </span>
                     </React.Fragment>
                   );
                 })}
