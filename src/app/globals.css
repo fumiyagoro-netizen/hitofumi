@@ -19,9 +19,7 @@
   --on-ink: #ffffff;   /* 文字色の面に乗る文字 */
   --on-mark: #111111;  /* マーカーに乗る文字 */
   --mark-soft: color-mix(in srgb, var(--mark) 40%, transparent); /* 一瞬だけ目印をつけるときの下地 */
-  /* 本文の印: 一文は蛍光ペンの線、付箋は黄色い下地 */
-  --pl-band: var(--mark);
-  --pl-ink: currentColor;
+  /* 本文の印: 読者が貼った付箋は黄色い下地 */
   --bm-bg: color-mix(in srgb, var(--mark) 72%, transparent);
   --bm-ink: currentColor;
 
@@ -42,9 +40,7 @@
     --on-ink: #0f0f0e;
     --on-mark: #111111;
     --mark-soft: color-mix(in srgb, var(--mark) 24%, transparent);
-  /* 黒い画面では、一文は黄色い字、付箋は黄色い紙に黒い字 */
-  --pl-band: transparent;
-  --pl-ink: var(--mark);
+  /* 黒い画面では、付箋は黄色い紙に黒い字 */
   --bm-bg: var(--mark);
   --bm-ink: var(--on-mark);
     color-scheme: dark;
@@ -61,9 +57,7 @@
   --on-ink: #0f0f0e;
   --on-mark: #111111;
   --mark-soft: color-mix(in srgb, var(--mark) 24%, transparent);
-  /* 黒い画面では、一文は黄色い字、付箋は黄色い紙に黒い字 */
-  --pl-band: transparent;
-  --pl-ink: var(--mark);
+  /* 黒い画面では、付箋は黄色い紙に黒い字 */
   --bm-bg: var(--mark);
   --bm-ink: var(--on-mark);
   color-scheme: dark;
@@ -174,18 +168,6 @@ rt {
   box-decoration-break: clone;
 }
 
-/* 本文の中の作品の一文: 太くして、字の下半分に蛍光ペンの線（縦書きでは字の左半分） */
-.pl-mark {
-  font-weight: 700;
-  color: var(--pl-ink);
-  background-image: linear-gradient(transparent 52%, var(--pl-band) 52%, var(--pl-band) 94%, transparent 94%);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-.vtext .pl-mark {
-  background-image: linear-gradient(to left, transparent 50%, var(--pl-band) 50%, var(--pl-band) 92%, transparent 92%);
-}
-
 /* 付箋を貼った文: 黄色い下地（黒い画面では黄色い紙に黒い字） */
 .bm-highlight {
   background-color: var(--bm-bg);
@@ -195,11 +177,7 @@ rt {
   box-decoration-break: clone;
   transition: background-color 0.3s ease;
 }
-/* 一文に付箋を貼ったところは、下地を優先 */
-.pl-mark.bm-highlight {
-  background-image: none;
-}
-/* 飛んできたときに一瞬濃くする */
+/* 一覧から一文・付箋へ飛んだときに、その文を一瞬だけ光らせる（あとに印は残さない） */
 .mark-flash {
   animation: mark-flash 1.4s ease-out;
 }

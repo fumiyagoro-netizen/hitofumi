@@ -384,7 +384,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     return map;
   }, [sections]);
 
-  // ── 本文の印（作品の一文・付箋）──
+  // ── 本文の印（付箋の下地と、一文へ飛ぶ先の目印）──
   const sectionTexts = useMemo(
     () => sections.map((s) => (readable && s.readable ? s.readable : s.original)),
     [sections, readable],
@@ -464,7 +464,6 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           className={`${pill} bg-ground text-ink shadow-[inset_0_0_0_1px_var(--line)]`}
           aria-label={`この作品の一文 ${work.punchlines.length}件`}
         >
-          <MarkSwatch />
           一文 <span className="num">{work.punchlines.length}</span>
         </button>
       )}
@@ -570,8 +569,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 <span className="num shrink-0 text-[13px] text-mute">{si + 1}</span>
                 <h2 className="min-w-0 font-mincho text-[17px] font-bold leading-[1.5]">{sec.title}</h2>
                 {punchlineCountBySection[si] > 0 && (
-                  <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[12px] font-bold" title="この章にある一文の数">
-                    <MarkSwatch />
+                  <span className="ml-auto shrink-0 text-[12px] font-bold text-mute" title="この章にある一文の数">
                     一文 <span className="num">{punchlineCountBySection[si]}</span>
                   </span>
                 )}
@@ -658,7 +656,6 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           jumpToBookmarkId={jumpToBookmarkId}
           onJumpComplete={() => setJumpToBookmarkId(null)}
           bookmarkMode={bookmarkMode}
-          punchlineSectionMap={punchlineLocation}
           punchlineCounts={punchlineCountBySection}
           sectionMarks={workMarks.marks}
           controls={readerControls}
@@ -844,11 +841,6 @@ function flashMark(el: HTMLElement) {
   void el.offsetWidth;
   el.classList.add("mark-flash");
   setTimeout(() => el.classList.remove("mark-flash"), 1500);
-}
-
-/** 一文の印の見本（蛍光ペンの線） */
-function MarkSwatch() {
-  return <span aria-hidden className="inline-block h-[11px] w-[13px] bg-[linear-gradient(transparent_45%,var(--mark)_45%)]" />;
 }
 
 /** 読書画面の上の帯: もどる・題名・ホーム・白黒。下の段に読み方の操作 */

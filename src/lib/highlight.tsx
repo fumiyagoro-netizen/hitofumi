@@ -3,7 +3,8 @@ import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
 
 /**
- * 本文に印をつける: 作品の一文（蛍光ペンの線）と、読者が貼った付箋（黄色い下地）。
+ * 本文の印: 読者が貼った付箋（黄色い下地）と、作品の一文の位置。
+ * 一文は本文に線を引かず、一覧から飛ぶときの行き先として位置だけを持つ（飛んだときに一瞬光らせる）。
  * 一文は「読みやすく」の文から選ばれているので、空白・記号・ルビの違いを無視して探す。
  * 原文で読んでいてそのままでは見つからない一文は、「読みやすく」の同じ行に当たる原文の行から、
  * 句読点で区切ったまとまりのうち一文にいちばん似ている部分に印をつける（似ていなければつけない）。
@@ -325,7 +326,7 @@ export function mergeMarks(a: LineMarks[], b: LineMarks[]): LineMarks[] {
   });
 }
 
-/** 行を印つきで描く（重なった印は、区切った部分ごとに両方の印をつける） */
+/** 行を印つきで描く（付箋は下地をつけ、一文は飛ぶ先の目印だけを置く） */
 export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined): React.ReactNode[] {
   if (!ranges || ranges.length === 0) return renderWithRuby(line);
 
@@ -356,9 +357,9 @@ export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined):
     if (bm) seenBookmarks.add(bm.id);
     const plFirst = pl && !seenPunchlines.has(pl.id) ? pl.id : undefined;
     if (pl) seenPunchlines.add(pl.id);
-    const cls = [pl ? "pl-mark" : "", bm ? "bm-highlight" : ""].filter(Boolean).join(" ");
+    // 一文には線を引かない（読者が引いた線ではないので）。一覧から飛ぶときの行き先の目印だけ持つ
     out.push(
-      <span key={`m${a}`} id={bmId} data-pl={plFirst} className={cls}>
+      <span key={`m${a}`} id={bmId} data-pl={plFirst} className={bm ? "bm-highlight" : undefined}>
         {renderWithRuby(seg)}
       </span>,
     );

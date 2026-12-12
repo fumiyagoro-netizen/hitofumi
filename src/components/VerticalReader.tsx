@@ -28,11 +28,9 @@ interface Props {
   onJumpComplete?: () => void;
   bookmarkMode?: boolean;
   onBookmarkTap?: (clientX: number, clientY: number) => void;
-  /** 一文 → 章 */
-  punchlineSectionMap?: Map<string, number>;
   /** 章ごとの一文の数 */
   punchlineCounts?: number[];
-  /** 章ごとの、行ごとの印（一文・付箋） */
+  /** 章ごとの、行ごとの印（付箋の下地と、一文へ飛ぶ先の目印） */
   sectionMarks?: LineMarks[];
   /** 下の段の右に置くボタン（付箋・一文など） */
   controls?: React.ReactNode;
@@ -111,7 +109,6 @@ export default function VerticalReader({
   onJumpComplete,
   bookmarkMode,
   onBookmarkTap,
-  punchlineSectionMap,
   punchlineCounts,
   sectionMarks,
   controls,
@@ -752,11 +749,10 @@ export default function VerticalReader({
     jumpToAnchor(bm.sectionIndex, `#${CSS.escape(`bookmark-${bm.id}`)}`, null);
   }, [jumpToBookmarkId, bookmarks, onJumpComplete, jumpToAnchor]);
 
-  // ── バーの上の印（一文は黄色、付箋は黒） ──
+  // ── バーの上の印: 読者が貼った付箋の位置だけ ──
   const barMarks = useMemo(() => {
-    const out: { ratio: number; kind: "pl" | "bm" }[] = [];
+    const out: number[] = [];
     if (sectionCharInfo.total === 0) return out;
-    const placed = new Set<string>();
     sections.forEach((sec, si) => {
       const marks = sectionMarks?.[si];
       if (!marks || marks.size === 0) return;
@@ -764,20 +760,13 @@ export default function VerticalReader({
       let offset = 0;
       text.split("\n").forEach((line, li) => {
         for (const m of marks.get(li) ?? []) {
-          // 行をまたぐ一文は、はじめの行にだけ目印を置く
-          if (m.kind === "pl" && placed.has(m.id)) continue;
-          out.push({ ratio: (sectionCharInfo.starts[si] + offset + m.start) / sectionCharInfo.total, kind: m.kind });
-          if (m.kind === "pl") placed.add(m.id);
+          if (m.kind === "bm") out.push((sectionCharInfo.starts[si] + offset + m.start) / sectionCharInfo.total);
         }
         offset += line.length + 1;
       });
     });
-    // 本文で見つからなかった一文は、章のはじめに
-    punchlineSectionMap?.forEach((si, id) => {
-      if (!placed.has(id)) out.push({ ratio: sectionCharInfo.starts[si] / sectionCharInfo.total, kind: "pl" });
-    });
     return out;
-  }, [sections, sectionMarks, readable, sectionCharInfo, punchlineSectionMap]);
+  }, [sections, sectionMarks, readable, sectionCharInfo]);
 
   // いまの章
   const currentSection = sections[currentSectionIndex];
@@ -800,8 +789,7 @@ export default function VerticalReader({
         <p className="mb-1 flex items-center justify-center gap-2 truncate px-5 text-[13px] text-mute">
           <span className="truncate font-mincho font-bold">{currentSection.title}</span>
           {currentCount > 0 && (
-            <span className="flex shrink-0 items-center gap-1 font-bold text-ink">
-              <span aria-hidden className="inline-block h-[10px] w-[12px] bg-[linear-gradient(transparent_45%,var(--mark)_45%)]" />
+            <span className="shrink-0 font-bold">
               一文 <span className="num">{currentCount}</span>
             </span>
           )}
@@ -974,16 +962,12 @@ export default function VerticalReader({
             <div className="pointer-events-none mt-[9px] h-[2px] w-full overflow-hidden rounded-full bg-line">
               <div ref={progressFillRef} className="h-full rounded-full bg-ink" style={{ width: "0%", transition: "width 0.3s ease" }} />
             </div>
-            {/* 一文（黄）と付箋（黒）の位置 */}
-            {barMarks.map((m, i) => (
+            {/* 貼った付箋の位置 */}
+            {barMarks.map((ratio, i) => (
               <span
                 key={i}
-                className={`pointer-events-none absolute ${
-                  m.kind === "pl"
-                    ? "top-[6px] h-[8px] w-[8px] rounded-full bg-mark shadow-[0_0_0_1px_var(--ink)]"
-                    : "top-[3px] h-[14px] w-[3px] rounded-full bg-ink"
-                }`}
-                style={{ right: `${m.ratio * 100}%`, transform: "translateX(50%)" }}
+                className="pointer-events-none absolute top-[3px] h-[14px] w-[3px] rounded-full bg-ink"
+                style={{ right: `${ratio * 100}%`, transform: "translateX(50%)" }}
               />
             ))}
           </div>
