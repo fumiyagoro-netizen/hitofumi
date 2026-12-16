@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
-import type { WorkMeta, AuthorInfo } from "@/types/content";
+import type { WorkBrief, AuthorInfo } from "@/types/content";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import AuthorImage from "@/components/AuthorImage";
@@ -12,7 +12,7 @@ type SortKey = "kana" | "count";
 interface AuthorEntry {
   name: string;
   info: AuthorInfo | undefined;
-  works: WorkMeta[];
+  works: WorkBrief[];
 }
 
 interface Props {

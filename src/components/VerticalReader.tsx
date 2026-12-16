@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import type { Section, Work, WorkMeta } from "@/types/content";
+import type { Section, Work, WorkBrief } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { renderWithRuby } from "@/lib/ruby";
 import { renderMarkedLine, visibleMap, type LineMarks } from "@/lib/highlight";
@@ -17,10 +17,10 @@ interface Props {
   readable: boolean;
   fontSize: number;
   work: Work;
-  allWorks: WorkMeta[];
-  otherWorks: WorkMeta[];
-  sameAuthorWorks?: WorkMeta[];
-  sameGenreWorks?: WorkMeta[];
+  allWorks: WorkBrief[];
+  otherWorks: WorkBrief[];
+  sameAuthorWorks?: WorkBrief[];
+  sameGenreWorks?: WorkBrief[];
   /** 0-1 progress ratio through the work */
   initialProgress?: number;
   /** 栞の位置（開いたときに一度だけ、そのページを開いて栞を見せる） */
@@ -855,7 +855,7 @@ export default function VerticalReader({
   const currentMarks = sectionMarks?.[currentSectionIndex];
   const currentCount = punchlineCounts?.[currentSectionIndex] ?? currentSection?.punchline_ids.length ?? 0;
 
-  const nextLists: { key: string; title: string; works: WorkMeta[] }[] = [
+  const nextLists: { key: string; title: string; works: WorkBrief[] }[] = [
     ...(sameAuthorWorks.length > 0 ? [{ key: "author", title: `${work.author}のほかの作品`, works: sameAuthorWorks }] : []),
     ...(sameGenreWorks.length > 0 ? [{ key: "genre", title: `${work.genre}のほかの作品`, works: sameGenreWorks }] : []),
     ...(sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && recommendedWorks.length > 0

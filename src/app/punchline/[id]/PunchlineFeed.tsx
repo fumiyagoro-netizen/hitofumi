@@ -11,7 +11,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBrief, WorkBrief } from "@/types/content";
 import Icon from "@/components/Icon";
 import Phrases from "@/components/Phrases";
 import { useToast } from "@/components/Toast";
@@ -27,8 +27,8 @@ const BATCH_SIZE = 20;
 const VIEWED_THRESHOLD_MS = 3000;
 
 interface FeedPunchline {
-  punchline: Punchline;
-  work: WorkMeta;
+  punchline: PunchlineBrief;
+  work: WorkBrief;
 }
 
 interface Props {

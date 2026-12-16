@@ -1,5 +1,15 @@
 import "server-only";
-import type { Work, WorkMeta, Punchline, Shelf, AuthorInfo, AutoShelf } from "@/types/content";
+import type {
+  Work,
+  WorkMeta,
+  WorkBrief,
+  Punchline,
+  PunchlineBriefWithWork,
+  BriefShelf,
+  Shelf,
+  AuthorInfo,
+  AutoShelf,
+} from "@/types/content";
 import authorsData from "@/data/authors.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
@@ -373,10 +383,18 @@ const works: Work[] = [
   riryoData as unknown as Work,
 ];
 
-/** sectionsを除外した軽量Work */
+/**
+ * sectionsを除外した軽量Work。
+ * 作品ごとに1つだけ作って使い回す。同じオブジェクトならページに埋め込むときに
+ * 1回分にまとめられるので、同じ作品データが何重にも送られない。
+ */
+const metaCache = new Map<string, WorkMeta>();
 function stripSections(w: Work): WorkMeta {
+  const cached = metaCache.get(w.work_id);
+  if (cached) return cached;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { sections, ...meta } = w;
+  metaCache.set(w.work_id, meta);
   return meta;
 }
 
@@ -407,14 +425,66 @@ export function getPunchline(punchlineId: string): (Punchline & { work: WorkMeta
   return undefined;
 }
 
-/** 全パンチラインを取得（書きだしパンチライン含む） */
+/** 全パンチラインを取得（書きだしパンチライン含む）。中身は使い回し、配列だけ毎回新しくする */
+let allPunchlinesCache: (Punchline & { work: WorkMeta })[] | null = null;
 export function getAllPunchlines(): (Punchline & { work: WorkMeta })[] {
-  const regular = works.flatMap((work) => {
-    const meta = stripSections(work);
-    return work.punchlines.map((pl) => ({ ...pl, work: meta }));
-  });
-  const openings = getOpeningSentences();
-  return [...regular, ...openings];
+  if (!allPunchlinesCache) {
+    const regular = works.flatMap((work) => {
+      const meta = stripSections(work);
+      return work.punchlines.map((pl) => ({ ...pl, work: meta }));
+    });
+    allPunchlinesCache = [...regular, ...getOpeningSentences()];
+  }
+  return [...allPunchlinesCache];
+}
+
+// ---------------------------------------------------------------------------
+// 一覧・フィード用の軽いデータ
+// 全作品・全一文をまとめて画面に渡すページ（トップ・一文・検索・作品一覧など）で使う。
+// あらすじ・一文の背景などの長い文は、それを見せるページでだけ読む。
+// ---------------------------------------------------------------------------
+
+const briefCache = new Map<string, WorkBrief>();
+function toWorkBrief(w: WorkMeta): WorkBrief {
+  const cached = briefCache.get(w.work_id);
+  if (cached) return cached;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { summary, punchlines, ...brief } = w;
+  // Work が来ても本文を持ち込まない
+  delete (brief as Partial<Work>).sections;
+  briefCache.set(w.work_id, brief);
+  return brief;
+}
+
+function toPunchlineBrief(p: Punchline & { work: WorkMeta }): PunchlineBriefWithWork {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { explanation, hook, context_hint, work, ...brief } = p;
+  return { ...brief, work: toWorkBrief(work) };
+}
+
+/** 全作品（軽いデータ） */
+export function getAllWorkBriefs(): WorkBrief[] {
+  return works.map((w) => toWorkBrief(stripSections(w)));
+}
+
+/** 全一文（書きだし含む・軽いデータ）。中身は使い回し、配列だけ毎回新しくする */
+let punchlineBriefsCache: PunchlineBriefWithWork[] | null = null;
+export function getAllPunchlineBriefs(): PunchlineBriefWithWork[] {
+  if (!punchlineBriefsCache) punchlineBriefsCache = getAllPunchlines().map(toPunchlineBrief);
+  return [...punchlineBriefsCache];
+}
+
+/**
+ * 書きだしの一文（軽いデータ）。getOpeningSentences() と同じ、各作品の最初の一文だけ。
+ * position が「冒頭」の通常の一文は入れない。
+ */
+export function getOpeningBriefs(): PunchlineBriefWithWork[] {
+  return getAllPunchlineBriefs().filter((p) => p.id.endsWith("-opening"));
+}
+
+/** 作家ごとの作品（軽いデータ） */
+export function getAllAuthorBriefs(): { name: string; info: AuthorInfo | undefined; works: WorkBrief[] }[] {
+  return getAllAuthors().map((a) => ({ ...a, works: a.works.map(toWorkBrief) }));
 }
 
 /** 指定パンチラインの前後を取得（フィード順） */
@@ -520,8 +590,14 @@ export function getWorksByAuthor(): { author: string; works: WorkMeta[] }[] {
     .sort((a, b) => b.works.length - a.works.length);
 }
 
-/** 各作品の書き出しの一文を抽出 */
+/** 各作品の書き出しの一文を抽出（中身は使い回し、配列だけ毎回新しくする） */
+let openingsCache: (Punchline & { work: WorkMeta })[] | null = null;
 export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
+  if (!openingsCache) openingsCache = buildOpeningSentences();
+  return [...openingsCache];
+}
+
+function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   return works.map((work) => {
     const firstSection = work.sections[0];
     if (!firstSection) return null;
@@ -585,7 +661,7 @@ export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
  * 1. 対象のひとふみのJSONに tags: ["新テーマ"] を追加（または既存フィールドからのマッピングを下に追加）
  * 2. SHELF_DEFINITIONS に { title: "棚名", tag: "新テーマ" } を追加
  */
-function resolveTags(p: Punchline): string[] {
+function resolveTags(p: Pick<Punchline, "tags" | "impact_type" | "position">): string[] {
   // 明示的タグをベースにしつつ、棚用タグは常に自動付与する
   const tags: string[] = p.tags && p.tags.length > 0 ? [...p.tags] : [];
   // impact_type からタグを生成
@@ -624,5 +700,17 @@ export function getAutoShelves(): AutoShelf[] {
   return SHELF_DEFINITIONS.map((def) => ({
     title: def.title,
     punchlines: def.tag ? all.filter((p) => resolveTags(p).includes(def.tag!)) : all,
+  }));
+}
+
+/**
+ * トップの一文の棚（軽いデータ）。テーマのある棚だけを返す。
+ * 「今日のひとふみ」は全一文なので、トップでは別に渡している全一文から選ぶ。
+ */
+export function getThemeShelfBriefs(): BriefShelf[] {
+  const all = getAllPunchlineBriefs().filter((p) => p.position !== "冒頭");
+  return SHELF_DEFINITIONS.filter((def) => def.tag).map((def) => ({
+    title: def.title,
+    punchlines: all.filter((p) => resolveTags(p).includes(def.tag!)),
   }));
 }

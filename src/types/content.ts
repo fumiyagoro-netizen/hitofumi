@@ -47,6 +47,24 @@ export interface Work extends WorkMeta {
   sections: Section[];
 }
 
+/**
+ * 一覧・フィード用の軽い作品データ（あらすじと一文の一覧を持たない）。
+ * 全作品をまとめて画面に渡すときはこちらを使う。ページが重くなりすぎるため。
+ */
+export type WorkBrief = Omit<WorkMeta, "summary" | "punchlines">;
+
+/** 一覧・フィード用の軽い一文（一文の背景・フック・場面の説明を持たない） */
+export type PunchlineBrief = Omit<Punchline, "explanation" | "hook" | "context_hint">;
+
+/** 作品つきの軽い一文 */
+export type PunchlineBriefWithWork = PunchlineBrief & { work: WorkBrief };
+
+/** トップの一文の棚（軽いデータ） */
+export interface BriefShelf {
+  title: string;
+  punchlines: PunchlineBriefWithWork[];
+}
+
 /** フィード用の棚 */
 export interface Shelf {
   title: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useSyncExternalStore } from "react";
-import type { WorkMeta, Genre } from "@/types/content";
+import type { WorkBrief, Genre } from "@/types/content";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import GenreTag from "@/components/GenreTag";
@@ -13,7 +13,7 @@ type SortKey = "author" | "year" | "time" | "new";
 const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
 
 interface Props {
-  works: WorkMeta[];
+  works: WorkBrief[];
 }
 
 const noopSubscribe = () => () => {};
@@ -164,7 +164,7 @@ export default function WorksListView({ works }: Props) {
  * 作品の行（一覧用）: 題名（明朝）・作者・ジャンル・発表年・ひとこと・読む時間。
  * 行全体が作品ページへのリンク。作者名だけは作家ページへ。
  */
-export function WorkListRow({ work, showAuthor = true }: { work: WorkMeta; showAuthor?: boolean }) {
+export function WorkListRow({ work, showAuthor = true }: { work: WorkBrief; showAuthor?: boolean }) {
   const t = readingTime(work.reading_time_min);
   return (
     <div className="press group relative flex gap-4 border-t border-line py-5 lg:py-6">

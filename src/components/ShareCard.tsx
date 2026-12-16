@@ -2,12 +2,16 @@
 
 import { useRef, useEffect } from "react";
 import type { Punchline, WorkMeta } from "@/types/content";
+
+/** シェアに使うのは一文の本文と作品名・作者名だけ */
+type SharePunchline = Pick<Punchline, "id" | "text">;
+type ShareWork = Pick<WorkMeta, "title" | "author">;
 import { splitPhrases } from "@/lib/phrases";
 import { LOGO_HEIGHT, LOGO_PATH, LOGO_WIDTH } from "@/lib/logo";
 
 interface ShareCardProps {
-  punchline: Punchline;
-  work: WorkMeta;
+  punchline: SharePunchline;
+  work: ShareWork;
   onReady?: (canvas: HTMLCanvasElement) => void;
 }
 
@@ -21,8 +25,8 @@ function fontFamily(varName: string, fallback: string): string {
 /** 白地に黒の明朝で一文を組む。左揃え、文節で改行（サイトの一文と同じ組み） */
 function drawShareCard(
   canvas: HTMLCanvasElement,
-  punchline: Punchline,
-  work: WorkMeta,
+  punchline: SharePunchline,
+  work: ShareWork,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -132,8 +136,8 @@ export default function ShareCard({ punchline, work, onReady }: ShareCardProps) 
 
 export async function shareAsImage(
   canvas: HTMLCanvasElement,
-  punchline: Punchline,
-  work: WorkMeta
+  punchline: SharePunchline,
+  work: ShareWork
 ): Promise<"shared" | "downloaded" | "error"> {
   return new Promise((resolve) => {
     canvas.toBlob(async (blob) => {

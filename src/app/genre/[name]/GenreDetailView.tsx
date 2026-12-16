@@ -1,13 +1,13 @@
 "use client";
 
-import type { WorkMeta } from "@/types/content";
+import type { WorkBrief } from "@/types/content";
 import SiteHeader from "@/components/SiteHeader";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { WorkListRow } from "@/app/works/WorksListView";
 
 interface Props {
   genre: string;
-  works: WorkMeta[];
+  works: WorkBrief[];
   color: string;
 }
 

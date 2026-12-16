@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllAuthors } from "@/lib/data";
+import { getAllAuthorBriefs } from "@/lib/data";
 import AuthorsListView from "./AuthorsListView";
 import JsonLd from "@/components/JsonLd";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function AuthorsPage() {
-  const authors = getAllAuthors();
+  const authors = getAllAuthorBriefs();
 
   const collectionJsonLd = {
     "@context": "https://schema.org",

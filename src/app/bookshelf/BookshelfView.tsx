@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { WorkMeta } from "@/types/content";
+import type { WorkBrief } from "@/types/content";
 import SiteHeader from "@/components/SiteHeader";
 import WorkRow from "@/components/WorkRow";
 import Icon from "@/components/Icon";
@@ -10,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import Link from "next/link";
 
 interface Props {
-  allWorks: WorkMeta[];
+  allWorks: WorkBrief[];
 }
 
 export default function BookshelfView({ allWorks }: Props) {
@@ -21,7 +21,7 @@ export default function BookshelfView({ allWorks }: Props) {
 
   const works = bookshelf
     .map((id) => workMap.get(id))
-    .filter(Boolean) as WorkMeta[];
+    .filter(Boolean) as WorkBrief[];
 
   return (
     <div className="min-h-dvh pb-nav">

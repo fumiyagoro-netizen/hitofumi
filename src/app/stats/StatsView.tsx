@@ -5,7 +5,7 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import WorkRow from "@/components/WorkRow";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
 import type { ReadingProgress } from "@/lib/storage";
 
 // ---------------------------------------------------------------------------
@@ -57,8 +57,8 @@ function dayLabel(dateStr: string): string {
 // ---------------------------------------------------------------------------
 
 interface Props {
-  allPunchlines: (Punchline & { work: WorkMeta })[];
-  allWorks: WorkMeta[];
+  allPunchlines: PunchlineBriefWithWork[];
+  allWorks: WorkBrief[];
 }
 
 export default function StatsView({ allPunchlines, allWorks }: Props) {

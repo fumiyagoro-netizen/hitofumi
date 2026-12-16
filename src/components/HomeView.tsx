@@ -1,8 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import type { WorkMeta, Punchline, AuthorInfo, Genre } from "@/types/content";
-import type { AutoShelf } from "@/types/content";
+import type { WorkBrief, PunchlineBriefWithWork, AuthorInfo, Genre, BriefShelf } from "@/types/content";
 import FeedbackModal from "@/components/FeedbackModal";
 import WorkRequestModal from "@/components/WorkRequestModal";
 import AuthorImage from "@/components/AuthorImage";
@@ -37,20 +36,21 @@ function uniqueByAuthor<T extends { work: { author: string } }>(items: T[], limi
 interface AuthorGroup {
   name: string;
   info: AuthorInfo | undefined;
-  works: WorkMeta[];
+  works: WorkBrief[];
 }
 
 interface Props {
-  shelves: AutoShelf[];
-  works: WorkMeta[];
-  allPunchlines: (Punchline & { work: WorkMeta })[];
+  /** テーマのある棚（ハッとする・考えたくなる・クライマックス） */
+  shelves: BriefShelf[];
+  works: WorkBrief[];
+  allPunchlines: PunchlineBriefWithWork[];
   authors: AuthorGroup[];
-  openings: (Punchline & { work: WorkMeta })[];
-  defaultToday: (Punchline & { work: WorkMeta })[];
-  defaultOpenings: (Punchline & { work: WorkMeta })[];
+  openings: PunchlineBriefWithWork[];
+  defaultToday: PunchlineBriefWithWork[];
+  defaultOpenings: PunchlineBriefWithWork[];
 }
 
-type PL = Punchline & { work: WorkMeta };
+type PL = PunchlineBriefWithWork;
 
 const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
 
@@ -187,11 +187,11 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
 
   // 読む時間ごとの作品（日替わりシャッフル、著者重複なし）
   const worksByTime = useMemo(() => {
-    const groups = new Map<TimeTabKey, WorkMeta[]>();
+    const groups = new Map<TimeTabKey, WorkBrief[]>();
     TIME_TABS.forEach((tab, i) => {
       const min = i === 0 ? 0 : TIME_TABS[i - 1].max;
       const inRange = works.filter((w) => w.reading_time_min > min && w.reading_time_min <= tab.max);
-      const result: WorkMeta[] = [];
+      const result: WorkBrief[] = [];
       const usedAuthors = new Set<string>();
       for (const w of seededShuffle(inRange, clientSeed + 41 + i * 12)) {
         if (usedAuthors.has(w.author)) continue;
@@ -207,7 +207,7 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
 
   // ハッとする・考えたくなる・クライマックスの3棚（毎回ランダム）
   const randomizedShelves = useMemo(() => {
-    return shelves.slice(1).map((shelf) => ({
+    return shelves.map((shelf) => ({
       ...shelf,
       punchlines: uniqueByAuthor(randomShuffle(shelf.punchlines), 8),
     }));

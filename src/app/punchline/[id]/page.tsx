@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getPunchline, getAllPunchlines, getWork } from "@/lib/data";
+import { getPunchline, getAllPunchlines, getAllPunchlineBriefs, getWork } from "@/lib/data";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
 
@@ -62,22 +62,8 @@ export default async function PunchlinePage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const all = getAllPunchlines().map((p) => ({
-    punchline: {
-      id: p.id,
-      text: p.text,
-      emotion: p.emotion,
-      situation: p.situation,
-      impact_type: p.impact_type,
-      position: p.position,
-      context_hint: p.context_hint,
-      explanation: p.explanation,
-      hook: p.hook,
-      gradient: p.gradient,
-      tags: p.tags,
-    },
-    work: p.work,
-  }));
+  // フィードの全一文を渡すので、一文の背景・あらすじなどの長い文を省いた軽いデータを使う
+  const all = getAllPunchlineBriefs().map(({ work, ...punchline }) => ({ punchline, work }));
 
   const initial = all.find((p) => p.punchline.id === id)!;
 

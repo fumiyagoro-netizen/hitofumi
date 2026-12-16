@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getWorksByGenre, getGenreSummary } from "@/lib/data";
+import { getWorksByGenre, getGenreSummary, getAllWorkBriefs } from "@/lib/data";
 import GenreDetailView from "./GenreDetailView";
 import JsonLd from "@/components/JsonLd";
 
@@ -64,7 +64,7 @@ export default async function GenreDetailPage({
   return (
     <>
       <JsonLd data={jsonLd} />
-      <GenreDetailView genre={genre} works={works} color={color} />
+      <GenreDetailView genre={genre} works={getAllWorkBriefs().filter((w) => w.genre === genre)} color={color} />
     </>
   );
 }

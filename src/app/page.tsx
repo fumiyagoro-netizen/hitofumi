@@ -1,17 +1,18 @@
-import { getAutoShelves, getAllWorks, getAllAuthors, getOpeningSentences, getAllPunchlines } from "@/lib/data";
+import { getThemeShelfBriefs, getAllWorkBriefs, getAllAuthorBriefs, getOpeningBriefs, getAllPunchlineBriefs } from "@/lib/data";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
 import HomeView from "@/components/HomeView";
 import JsonLd from "@/components/JsonLd";
 
 export default function Home() {
-  const shelves = getAutoShelves();
-  const works = getAllWorks();
-  const authors = getAllAuthors();
-  const openings = getOpeningSentences();
+  // 全作品・全一文を画面に渡すので、あらすじ・一文の背景などの長い文を省いた軽いデータを使う
+  const shelves = getThemeShelfBriefs();
+  const works = getAllWorkBriefs();
+  const authors = getAllAuthorBriefs();
+  const openings = getOpeningBriefs();
 
   // Pre-compute default "today" punchlines server-side (for no-history users)
   const seed = dateSeed();
-  const allPunchlines = getAllPunchlines();
+  const allPunchlines = getAllPunchlineBriefs();
   // 書きだしのひとふみは「今日のひとふみ」（ヒーロー含む）から除外
   const nonOpenings = allPunchlines.filter(pl => pl.position !== "冒頭");
   const shuffled = seededShuffle(nonOpenings, seed);

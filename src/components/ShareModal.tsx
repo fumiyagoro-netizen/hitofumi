@@ -3,12 +3,16 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Punchline, WorkMeta } from "@/types/content";
+
+/** シェアに使うのは一文の本文と作品名・作者名だけ */
+type SharePunchline = Pick<Punchline, "id" | "text">;
+type ShareWork = Pick<WorkMeta, "title" | "author">;
 import ShareCard, { shareAsImage } from "./ShareCard";
 import Icon from "@/components/Icon";
 
 interface ShareModalProps {
-  punchline: Punchline;
-  work: WorkMeta;
+  punchline: SharePunchline;
+  work: ShareWork;
   onClose: () => void;
 }
 

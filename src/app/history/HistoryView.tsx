@@ -2,14 +2,14 @@
 
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
 import SiteHeader from "@/components/SiteHeader";
 import Phrases from "@/components/Phrases";
 import Link from "next/link";
 
 interface Props {
-  allPunchlines: (Punchline & { work: WorkMeta })[];
-  allWorks: WorkMeta[];
+  allPunchlines: PunchlineBriefWithWork[];
+  allWorks: WorkBrief[];
 }
 
 export default function HistoryView({ allPunchlines, allWorks }: Props) {
@@ -29,8 +29,8 @@ export default function HistoryView({ allPunchlines, allWorks }: Props) {
       punchlineId: string;
       workId: string;
       timestamp: number;
-      punchline: Punchline & { work: WorkMeta };
-      work: WorkMeta;
+      punchline: PunchlineBriefWithWork;
+      work: WorkBrief;
     }>[];
 
   const formatTime = (ts: number) => {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllWorks } from "@/lib/data";
+import { getAllWorkBriefs } from "@/lib/data";
 import WorksListView from "./WorksListView";
 import JsonLd from "@/components/JsonLd";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default function WorksPage() {
-  const works = getAllWorks();
+  const works = getAllWorkBriefs();
 
   const collectionJsonLd = {
     "@context": "https://schema.org",

@@ -2,13 +2,13 @@
 
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBriefWithWork } from "@/types/content";
 import SiteHeader from "@/components/SiteHeader";
 import SentenceItem from "@/components/SentenceItem";
 import Link from "next/link";
 
 interface Props {
-  allPunchlines: (Punchline & { work: WorkMeta })[];
+  allPunchlines: PunchlineBriefWithWork[];
 }
 
 export default function FavoritesView({ allPunchlines }: Props) {
@@ -18,7 +18,7 @@ export default function FavoritesView({ allPunchlines }: Props) {
 
   const items = favorites
     .map((id) => plMap.get(id))
-    .filter(Boolean) as (Punchline & { work: WorkMeta })[];
+    .filter(Boolean) as PunchlineBriefWithWork[];
 
   return (
     <div className="min-h-dvh pb-nav">

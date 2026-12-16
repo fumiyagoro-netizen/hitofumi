@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { Work, WorkMeta } from "@/types/content";
+import type { Work, WorkBrief } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "@/components/Icon";
@@ -31,10 +31,10 @@ type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; at
 
 interface Props {
   work: Work;
-  allWorks: WorkMeta[];
-  otherWorks: WorkMeta[];
-  sameAuthorWorks: WorkMeta[];
-  sameGenreWorks: WorkMeta[];
+  allWorks: WorkBrief[];
+  otherWorks: WorkBrief[];
+  sameAuthorWorks: WorkBrief[];
+  sameGenreWorks: WorkBrief[];
 }
 
 /** 本文の字の大きさ（px）。端末に覚えておく */
@@ -695,7 +695,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     );
   }
 
-  const otherLists: { key: string; title: string; href?: string; works: WorkMeta[] }[] = [
+  const otherLists: { key: string; title: string; href?: string; works: WorkBrief[] }[] = [
     ...(sameAuthorWorks.length > 0
       ? [{ key: "author", title: `${work.author}のほかの作品`, href: `/author/${encodeURIComponent(work.author)}`, works: sameAuthorWorks }]
       : []),

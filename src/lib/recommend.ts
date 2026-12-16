@@ -1,4 +1,4 @@
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
 import type { HistoryEntry } from "@/lib/storage";
 
 /**
@@ -8,7 +8,7 @@ import type { HistoryEntry } from "@/lib/storage";
  * 夜（17-23時）: 長い作品・深い感情を優先
  * 深夜（23-5時）: 短い作品を優先
  */
-function getTimeBonus(work: WorkMeta, emotion: string): number {
+function getTimeBonus(work: WorkBrief, emotion: string): number {
   const hour = new Date().getHours();
   let bonus = 0;
 
@@ -39,13 +39,13 @@ function getTimeBonus(work: WorkMeta, emotion: string): number {
  * 今日のひとふみをユーザー履歴ベースでレコメンドする。
  * 各作品から最大1つに制限して多様性を確保。
  */
-export function getRecommendedToday(
-  allPunchlines: (Punchline & { work: WorkMeta })[],
+export function getRecommendedToday<T extends PunchlineBriefWithWork>(
+  allPunchlines: T[],
   favorites: string[],
   history: HistoryEntry[],
   readWorks: string[],
   count: number = 8,
-): (Punchline & { work: WorkMeta })[] {
+): T[] {
   if (favorites.length === 0 && history.length === 0) {
     return []; // caller will fall back to shuffled display
   }
@@ -86,7 +86,7 @@ export function getRecommendedToday(
   // 各作品・各著者から最大1つ（多様性確保）
   const seenWork = new Set<string>();
   const seenAuthor = new Set<string>();
-  const result: (Punchline & { work: WorkMeta })[] = [];
+  const result: T[] = [];
   for (const { pl } of scored) {
     if (seenWork.has(pl.work.work_id)) continue;
     if (seenAuthor.has(pl.work.author)) continue;
@@ -101,14 +101,14 @@ export function getRecommendedToday(
 /**
  * 書きだしのひとふみをユーザー履歴ベースでレコメンドする。
  */
-export function getRecommendedOpenings(
-  openings: (Punchline & { work: WorkMeta })[],
-  allPunchlines: (Punchline & { work: WorkMeta })[],
+export function getRecommendedOpenings<T extends PunchlineBriefWithWork>(
+  openings: T[],
+  allPunchlines: T[],
   favorites: string[],
   history: HistoryEntry[],
   readWorks: string[],
   count: number = 8,
-): (Punchline & { work: WorkMeta })[] {
+): T[] {
   if (favorites.length === 0 && history.length === 0) {
     return openings; // caller will shuffle
   }
@@ -143,7 +143,7 @@ export function getRecommendedOpenings(
   scored.sort((a, b) => b.score - a.score);
   // 著者が重複しないように選択（多様性確保）
   const seenAuthor = new Set<string>();
-  const result: (Punchline & { work: WorkMeta })[] = [];
+  const result: T[] = [];
   for (const { op } of scored) {
     if (seenAuthor.has(op.work.author)) continue;
     seenAuthor.add(op.work.author);
@@ -156,10 +156,10 @@ export function getRecommendedOpenings(
 /**
  * 読書中の作品を「続きを読む」として返す
  */
-export function getContinueReading(
+export function getContinueReading<W extends WorkBrief>(
   readingProgress: { workId: string; page: number; totalPages: number; direction: string; scrollRatio?: number }[],
-  allWorks: WorkMeta[],
-): WorkMeta[] {
+  allWorks: W[],
+): W[] {
   return readingProgress
     .filter((p) => {
       const ratio = p.scrollRatio ?? 0;
@@ -168,19 +168,19 @@ export function getContinueReading(
       return true;
     })
     .map((p) => allWorks.find((w) => w.work_id === p.workId))
-    .filter(Boolean) as WorkMeta[];
+    .filter(Boolean) as W[];
 }
 
 /**
  * 完成した作品に基づいて関連作品をスコアリングして返す
  */
-export function getRelatedWorks(
+export function getRelatedWorks<W extends WorkBrief>(
   completedWorkId: string,
-  otherWorks: WorkMeta[],
-  allWorks: WorkMeta[],
+  otherWorks: W[],
+  allWorks: W[],
   readWorks: string[],
   count: number = 3,
-): WorkMeta[] {
+): W[] {
   const completedWork = otherWorks.find((w) => w.work_id === completedWorkId);
   const baseWork = completedWork ?? allWorks.find((w) => w.work_id === completedWorkId);
   if (!baseWork) return otherWorks.slice(0, count);

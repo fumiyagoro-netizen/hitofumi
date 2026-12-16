@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, Suspense } from "react";
-import type { Punchline, WorkMeta } from "@/types/content";
+import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SentenceItem from "@/components/SentenceItem";
@@ -9,8 +9,8 @@ import WorkRow from "@/components/WorkRow";
 import Icon from "@/components/Icon";
 
 interface Props {
-  allPunchlines: (Punchline & { work: WorkMeta })[];
-  allWorks: WorkMeta[];
+  allPunchlines: PunchlineBriefWithWork[];
+  allWorks: WorkBrief[];
 }
 
 function SearchViewInner({ allPunchlines, allWorks }: Props) {
