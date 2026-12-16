@@ -14,6 +14,16 @@ import type {
 } from "@/types/content";
 import authorsData from "@/data/authors.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
+import amenimoGuide from "@/data/guides/amenimo.json";
+import amedamaGuide from "@/data/guides/amedama.json";
+import matsuGuide from "@/data/guides/matsu.json";
+import cementGuide from "@/data/guides/cement.json";
+import rashomonGuide from "@/data/guides/rashomon.json";
+import hanaGuide from "@/data/guides/hana.json";
+import sangetsukiGuide from "@/data/guides/sangetsuki.json";
+import yodakaGuide from "@/data/guides/yodaka.json";
+import budouGuide from "@/data/guides/budou.json";
+import darakuGuide from "@/data/guides/daraku.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -422,6 +432,16 @@ export function getWork(workId: string): WorkMeta | undefined {
 
 const guides: Record<string, WorkGuide> = {
   kanikosen: kanikosenGuide as WorkGuide,
+  amenimo: amenimoGuide as WorkGuide,
+  amedama: amedamaGuide as WorkGuide,
+  matsu: matsuGuide as WorkGuide,
+  cement: cementGuide as WorkGuide,
+  rashomon: rashomonGuide as WorkGuide,
+  hana: hanaGuide as WorkGuide,
+  sangetsuki: sangetsukiGuide as WorkGuide,
+  yodaka: yodakaGuide as WorkGuide,
+  budou: budouGuide as WorkGuide,
+  daraku: darakuGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {

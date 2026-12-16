@@ -54,9 +54,10 @@ export interface Work extends WorkMeta {
  */
 export interface WorkGuide {
   work_id: string;
-  characters: { name: string; note: string }[];
-  /** 結末まで（ネタバレ）。段落ごと */
-  ending: string[];
+  /** 主な登場人物（詩・評論など、人物のない作品では持たない） */
+  characters?: { name: string; note: string }[];
+  /** 結末まで（ネタバレ）。段落ごと。物語でない作品では持たない */
+  ending?: string[];
   highlights: { title: string; body: string }[];
   /** 書かれた時代と背景。段落ごと */
   background: string[];

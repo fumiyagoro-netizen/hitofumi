@@ -180,42 +180,48 @@ export default function WorkSummaryView({ work, guide }: Props) {
   );
 }
 
-/** 物語の中身: 主な登場人物と、結末まで（ネタバレなので閉じておく） */
+/** 物語の中身: 主な登場人物と、結末まで（ネタバレなので閉じておく）。詩や評論など、ない作品では出さない */
 function GuideStory({ guide }: { guide: WorkGuideView }) {
+  const { characters, ending } = guide;
+  if (!characters?.length && !ending?.length) return null;
   return (
     <>
-      <section className="mt-14 lg:mt-16">
-        <h2 className="text-[15px] font-black">主な登場人物</h2>
-        <dl className="mt-3 max-w-[40em] border-t border-line">
-          {guide.characters.map((c) => (
-            <div key={c.name} className="grid gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
-              <dt className="text-[14px] font-bold leading-[1.9]">{c.name}</dt>
-              <dd className="text-[14px] leading-[1.95]">{c.note}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="mt-14 lg:mt-16">
-        <details className="group max-w-[40em]">
-          <summary className="flex cursor-pointer list-none items-center gap-3 border-y border-line py-4 [&::-webkit-details-marker]:hidden">
-            <h2 className="text-[15px] font-black">結末まで</h2>
-            <span className="text-[12px] text-mute">物語の終わりまで書いています</span>
-            <span className="ml-auto flex items-center gap-1 text-[13px] font-bold">
-              <span className="group-open:hidden">開く</span>
-              <span className="hidden group-open:inline">閉じる</span>
-              <Icon name="chevron-right" size={15} strokeWidth={2} className="transition-transform group-open:rotate-90" />
-            </span>
-          </summary>
-          <div className="pt-4">
-            {guide.ending.map((p, i) => (
-              <p key={i} className="mt-3 text-[15px] leading-[2.05] first:mt-0 lg:text-[16px]">
-                {p}
-              </p>
+      {characters && characters.length > 0 && (
+        <section className="mt-14 lg:mt-16">
+          <h2 className="text-[15px] font-black">主な登場人物</h2>
+          <dl className="mt-3 max-w-[40em] border-t border-line">
+            {characters.map((c) => (
+              <div key={c.name} className="grid gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
+                <dt className="text-[14px] font-bold leading-[1.9]">{c.name}</dt>
+                <dd className="text-[14px] leading-[1.95]">{c.note}</dd>
+              </div>
             ))}
-          </div>
-        </details>
-      </section>
+          </dl>
+        </section>
+      )}
+
+      {ending && ending.length > 0 && (
+        <section className="mt-14 lg:mt-16">
+          <details className="group max-w-[40em]">
+            <summary className="flex cursor-pointer list-none items-center gap-3 border-y border-line py-4 [&::-webkit-details-marker]:hidden">
+              <h2 className="text-[15px] font-black">結末まで</h2>
+              <span className="text-[12px] text-mute">物語の終わりまで書いています</span>
+              <span className="ml-auto flex items-center gap-1 text-[13px] font-bold">
+                <span className="group-open:hidden">開く</span>
+                <span className="hidden group-open:inline">閉じる</span>
+                <Icon name="chevron-right" size={15} strokeWidth={2} className="transition-transform group-open:rotate-90" />
+              </span>
+            </summary>
+            <div className="pt-4">
+              {ending.map((p, i) => (
+                <p key={i} className="mt-3 text-[15px] leading-[2.05] first:mt-0 lg:text-[16px]">
+                  {p}
+                </p>
+              ))}
+            </div>
+          </details>
+        </section>
+      )}
     </>
   );
 }

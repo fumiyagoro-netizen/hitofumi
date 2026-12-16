@@ -116,7 +116,7 @@ export default async function WorkPage({ params }: Props) {
             },
           ]
         : []),
-      ...(guide
+      ...(guide?.ending?.length
         ? [
             {
               "@type": "Question",
