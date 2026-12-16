@@ -102,25 +102,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ]);
 
-  // ひとふみページ + 背景解説ページ
+  // ひとふみページ（一文の背景のページは検索に出さないので載せない）
   const punchlines = getAllPunchlines();
-  const punchlinePages: MetadataRoute.Sitemap = punchlines.flatMap((p) => {
+  const punchlinePages: MetadataRoute.Sitemap = punchlines.map((p) => {
     const workId = p.id.replace(/-\d+$/, "").replace(/-opening$/, "");
-    const date = getWorkFileDate(workId);
-    return [
-      {
-        url: `${baseUrl}/punchline/${p.id}`,
-        lastModified: date,
-        changeFrequency: "monthly" as const,
-        priority: 0.7,
-      },
-      {
-        url: `${baseUrl}/punchline/${p.id}/explanation`,
-        lastModified: date,
-        changeFrequency: "monthly" as const,
-        priority: 0.6,
-      },
-    ];
+    return {
+      url: `${baseUrl}/punchline/${p.id}`,
+      lastModified: getWorkFileDate(workId),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    };
   });
 
   return [...staticPages, ...genrePages, ...workPages, ...authorPages, ...punchlinePages];
