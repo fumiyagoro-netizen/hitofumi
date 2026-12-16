@@ -22,7 +22,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
-import { htmlToText, cleanAozoraNotes } from "./lib/aozora-html.mjs";
+import { htmlToText, cleanAozoraNotes, extractMainText } from "./lib/aozora-html.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
@@ -352,14 +352,8 @@ async function fetchAozoraText(cardUrl) {
   // HTML の場合はタグ除去、テキストの場合はそのまま
   let plainText;
   if (textFileUrl.endsWith(".html")) {
-    // 本文部分を抽出（<div class="main_text"> 〜 底本情報の手前まで）
-    // 本文内に字下げ用の <div> が入れ子になっている作品があるため、最初の </div> で切らない
-    // （旧実装は「</div><div」で切っていたため、阿Q正伝などが途中で欠けた）
-    const mainTextMatch =
-      textContent.match(/<div[^>]*class="main_text"[^>]*>([\s\S]*?)<div[^>]*class="bibliographical_information"/i) ||
-      textContent.match(/<div[^>]*class="main_text"[^>]*>([\s\S]*?)<\/div>\s*<div/i);
-    const bodyContent = mainTextMatch ? mainTextMatch[1] : textContent;
-    plainText = htmlToText(bodyContent);
+    // 本文部分を抽出（<div class="main_text"> 〜 底本情報の手前まで。scripts/lib/aozora-html.mjs）
+    plainText = htmlToText(extractMainText(textContent));
   } else {
     plainText = textContent;
   }

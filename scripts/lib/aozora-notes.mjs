@@ -27,6 +27,9 @@ const NAMED = {
   "リガチャAE大文字": "Æ",
   "リガチャOE小文字": "œ",
   "リガチャOE大文字": "Œ",
+  // 大文字・小文字の書かれていない形（字の形のとおり）
+  "リガチャAE": "Æ",
+  "リガチャOE": "Œ",
 };
 // アクセント付きのラテン文字
 const ACCENTS = {
@@ -87,9 +90,10 @@ function charOf(desc) {
   }
   const name = d.replace(/、[^、]*$/, (m) => (/\d/.test(m) ? "" : m)).replace(/^「(.*)」$/, "$1");
   if (NAMED[name]) return NAMED[name];
-  const a = name.match(/^(.+付き)([A-Za-z])(小文字|大文字)$/);
+  // 「アキュートアクセント付きE」のように大文字・小文字が書かれていない形は、字のとおり
+  const a = name.match(/^(.+付き)([A-Za-z])(小文字|大文字)?$/);
   if (a && ACCENTS[a[1]]) {
-    const base = a[3] === "小文字" ? a[2].toLowerCase() : a[2].toUpperCase();
+    const base = a[3] === "小文字" ? a[2].toLowerCase() : a[3] === "大文字" ? a[2].toUpperCase() : a[2];
     return (base + ACCENTS[a[1]]).normalize("NFC");
   }
   return null;
@@ -141,7 +145,14 @@ export function resolveAozoraNotes(input) {
     out += text.slice(i, k);
     const open = text[k + 1];
     if (open === "(" || open === "（") {
-      const e = closeOf(text, k + 1);
+      let e = closeOf(text, k + 1);
+      // 字の説明の中の括弧が閉じていないと（「風＋（火／（火＋火）」など）、後ろの文の括弧まで数えてしまう。
+      // そのときは、JIS の面区点か U+ のすぐ後ろの閉じ括弧で切る
+      const CODE_END = /(?:[12]-\d{1,2}-\d{1,2}|U\+[0-9A-Fa-f]{4,6}(?:、\d{1,3}-\d{1,2})?)$/;
+      if (!(e > 0 && (CODE_END.test(text.slice(k + 2, e)) || !/水準|U\+/.test(text.slice(k + 2, e))))) {
+        const m = text.slice(k + 2, k + 202).match(/^[^\n]{1,160}?(?:[12]-\d{1,2}-\d{1,2}|U\+[0-9A-Fa-f]{4,6}(?:、\d{1,3}-\d{1,2})?)[)）]/);
+        if (m) e = k + 2 + m[0].length - 1;
+      }
       if (e > 0) {
         const desc = text.slice(k + 2, e);
         const c = /[、]|付き|リガチャ/.test(desc) ? charOf(desc) : null;
