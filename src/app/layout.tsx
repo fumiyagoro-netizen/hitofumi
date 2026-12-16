@@ -128,7 +128,7 @@ export default function RootLayout({
           }}
         />
         <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-2TMYZ0X95P"
+          src="https://www.googletagmanager.com/gtag/js?id=G-FNDVVDENNH"
           strategy="afterInteractive"
         />
         <Script id="gtag-init" strategy="afterInteractive">
@@ -139,7 +139,7 @@ export default function RootLayout({
             gtag('consent', 'default', {
               analytics_storage: 'granted'
             });
-            gtag('config', 'G-2TMYZ0X95P');
+            gtag('config', 'G-FNDVVDENNH');
           `}
         </Script>
       </head>
