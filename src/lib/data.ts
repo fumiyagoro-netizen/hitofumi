@@ -9,8 +9,11 @@ import type {
   Shelf,
   AuthorInfo,
   AutoShelf,
+  WorkGuide,
+  WorkGuideView,
 } from "@/types/content";
 import authorsData from "@/data/authors.json";
+import kanikosenGuide from "@/data/guides/kanikosen.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -410,6 +413,28 @@ export function getWorkFull(workId: string): Work | undefined {
 export function getWork(workId: string): WorkMeta | undefined {
   const w = works.find((w) => w.work_id === workId);
   return w ? stripSections(w) : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// 作品ページに書き足す読みどころ（API を使わず、本文を全部読んで書いたもの）
+// 作品データとは別に持ち、作品ページだけが読む。一覧・読む画面・一文のページには入らない。
+// ---------------------------------------------------------------------------
+
+const guides: Record<string, WorkGuide> = {
+  kanikosen: kanikosenGuide as WorkGuide,
+};
+
+export function getWorkGuide(workId: string): WorkGuideView | undefined {
+  const g = guides[workId];
+  if (!g) return undefined;
+  // サイトにない作品は出さない
+  const related = g.related.flatMap((r) => {
+    const w = works.find((x) => x.work_id === r.work_id);
+    return w ? [{ work_id: w.work_id, title: w.title, author: w.author, reading_time_min: w.reading_time_min, reason: r.reason }] : [];
+  });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { sources, ...rest } = g;
+  return { ...rest, related };
 }
 
 export function getPunchline(punchlineId: string): (Punchline & { work: WorkMeta }) | undefined {

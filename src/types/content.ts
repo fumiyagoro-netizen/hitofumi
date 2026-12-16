@@ -48,6 +48,29 @@ export interface Work extends WorkMeta {
 }
 
 /**
+ * 作品ページに書き足す読みどころ（API を使わず、本文を全部読んで書いたもの。src/data/guides/<work_id>.json）。
+ * 作品データとは別のファイルに置き、作品ページだけが読む。
+ * 一覧・読む画面・一文のページには渡さない。
+ */
+export interface WorkGuide {
+  work_id: string;
+  characters: { name: string; note: string }[];
+  /** 結末まで（ネタバレ）。段落ごと */
+  ending: string[];
+  highlights: { title: string; body: string }[];
+  /** 書かれた時代と背景。段落ごと */
+  background: string[];
+  related: { work_id: string; reason: string }[];
+  /** 確かめた資料（画面には出さない） */
+  sources?: string[];
+}
+
+/** 作品ページに渡す形（あわせて読みたい作品は題名と著者つき） */
+export interface WorkGuideView extends Omit<WorkGuide, "related" | "sources"> {
+  related: { work_id: string; title: string; author: string; reading_time_min: number; reason: string }[];
+}
+
+/**
  * 一覧・フィード用の軽い作品データ（あらすじと一文の一覧を持たない）。
  * 全作品をまとめて画面に渡すときはこちらを使う。ページが重くなりすぎるため。
  */

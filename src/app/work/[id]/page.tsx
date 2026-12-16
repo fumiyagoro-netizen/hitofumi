@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAllWorks, getWork, getAuthorInfo } from "@/lib/data";
+import { getAllWorks, getWork, getAuthorInfo, getWorkGuide } from "@/lib/data";
 import WorkSummaryView from "./WorkSummaryView";
 import JsonLd from "@/components/JsonLd";
 
@@ -46,6 +46,8 @@ export default async function WorkPage({ params }: Props) {
   if (!work) notFound();
 
   const authorInfo = getAuthorInfo(work.author);
+  // 本文を読んで書き足した読みどころ（ある作品だけ）
+  const guide = getWorkGuide(id);
 
   const bookJsonLd = {
     "@context": "https://schema.org",
@@ -114,6 +116,18 @@ export default async function WorkPage({ params }: Props) {
             },
           ]
         : []),
+      ...(guide
+        ? [
+            {
+              "@type": "Question",
+              name: `『${work.title}』の結末は？`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: guide.ending.join(""),
+              },
+            },
+          ]
+        : []),
     ],
   };
 
@@ -122,7 +136,7 @@ export default async function WorkPage({ params }: Props) {
       <JsonLd data={bookJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <WorkSummaryView work={work} />
+      <WorkSummaryView work={work} guide={guide} />
     </>
   );
 }
