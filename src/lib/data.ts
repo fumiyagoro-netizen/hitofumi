@@ -24,6 +24,12 @@ import sangetsukiGuide from "@/data/guides/sangetsuki.json";
 import yodakaGuide from "@/data/guides/yodaka.json";
 import budouGuide from "@/data/guides/budou.json";
 import darakuGuide from "@/data/guides/daraku.json";
+import tonoGuide from "@/data/guides/tono.json";
+import gingaGuide from "@/data/guides/ginga.json";
+import kaijinGuide from "@/data/guides/kaijin.json";
+import dzakaGuide from "@/data/guides/dzaka.json";
+import ningenGuide from "@/data/guides/ningen.json";
+import kshotenGuide from "@/data/guides/kshoten.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -442,6 +448,12 @@ const guides: Record<string, WorkGuide> = {
   yodaka: yodakaGuide as WorkGuide,
   budou: budouGuide as WorkGuide,
   daraku: darakuGuide as WorkGuide,
+  tono: tonoGuide as WorkGuide,
+  ginga: gingaGuide as WorkGuide,
+  kaijin: kaijinGuide as WorkGuide,
+  dzaka: dzakaGuide as WorkGuide,
+  ningen: ningenGuide as WorkGuide,
+  kshoten: kshotenGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
