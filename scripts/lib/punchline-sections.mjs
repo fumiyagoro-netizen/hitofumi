@@ -15,8 +15,10 @@
  */
 
 const RUBY = /（[ぁ-ゖァ-ヺー・]+）/g;
-const toStrict = (s) => s.replace(/\s+/g, "");
-const toLoose = (s) => s.replace(RUBY, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
+/** ルビの親字を決める｜（src/lib/ruby.tsx の「｜親字（よみ）」）。照合では除く */
+const RUBY_MARK = /｜(?=[^｜（）\n]{1,20}（[ぁ-んァ-ヶー、・]+）)/g;
+const toStrict = (s) => s.replace(RUBY_MARK, "").replace(/\s+/g, "");
+const toLoose = (s) => s.replace(RUBY_MARK, "").replace(RUBY, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
 
 const LEVELS = [
   ["readable:strict", "readable:loose"],

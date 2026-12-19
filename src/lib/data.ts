@@ -12,6 +12,7 @@ import type {
   WorkGuide,
   WorkGuideView,
 } from "@/types/content";
+import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
 import amenimoGuide from "@/data/guides/amenimo.json";
@@ -658,7 +659,8 @@ function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   return works.map((work) => {
     const firstSection = work.sections[0];
     if (!firstSection) return null;
-    let text = (firstSection.readable || firstSection.original || "").trim();
+    // ルビの｜は外す（書き出しの一文はルビを付けずに、読みをかっこのまま見せる）
+    let text = dropRubyMarks(firstSection.readable || firstSection.original || "").trim();
     // ヘッダー・タイトル行を除去してから本文を抽出
     // markdownヘッダー、作品タイトル、作者名、章番号（一、二...）、「はしがき」等をスキップ
     const lines = text.split("\n");

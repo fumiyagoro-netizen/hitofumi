@@ -3,7 +3,7 @@
 import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Section, Work, WorkBrief } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
-import { renderWithRuby } from "@/lib/ruby";
+import { renderWithRuby, stripRuby } from "@/lib/ruby";
 import { renderMarkedLine, visibleMap, type LineMarks } from "@/lib/highlight";
 import { charRectAt } from "@/lib/text-pick";
 import { getRelatedWorks } from "@/lib/recommend";
@@ -780,9 +780,6 @@ export default function VerticalReader({
 
   // ── 一文へ飛ぶ（一文の一覧から） ──
   useEffect(() => {
-    const stripRuby = (text: string) =>
-      text.replace(/([一-鿿㐀-䶿豈-﫿]{1,15})（[ぁ-んァ-ヶー、・]+）/g, "$1");
-
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.sectionIndex != null) {

@@ -9,7 +9,7 @@
  * 位置は元の文字列（ルビの読みも数える）で持つ。本文が変わったときや、読みやすく版と原文を
  * 入れ替えたときは、そこから先の字（excerpt）で探し直す。
  */
-import { stripRuby, visibleIndices } from "@/lib/ruby";
+import { dropRubyMarks, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 import { visibleMap, type MarkRange, type TextKind } from "@/lib/highlight";
 import { charRectAt, pointAt, type PickPoint } from "@/lib/text-pick";
 import type { Shiori } from "@/lib/storage";
@@ -83,26 +83,71 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
     if (line != null && s.offset <= line.length && (!want || excerptAt(line, s.offset, want.length) === want)) {
       return { si, li: s.line, offset: s.offset };
     }
+    // ルビの｜を足す前に挟んだ栞: ｜を外した行で同じ位置に同じ字があれば、｜を足した行の位置に直す
+    if (line != null && want && line.includes("｜")) {
+      const plain = dropRubyMarks(line);
+      if (plain !== line && s.offset <= plain.length && excerptAt(plain, s.offset, want.length) === want) {
+        let offset = unmarkedIndex(line)[s.offset];
+        // 「麗々（れいれい）」のかっこの中に挟んでいた: いまは読み（ルビ）なので、その親字の頭へ
+        const g = rubyGroups(line).find((g) => offset >= g.baseEnd && offset < g.end);
+        if (g) offset = g.baseStart;
+        return { si, li: s.line, offset };
+      }
+    }
   }
   if (!want) return null;
 
-  // 本文が違う・変わった: 同じ章の中で、その字があるところ（覚えた位置にいちばん近いもの）
+  // 本文が違う・変わった: 同じ章の中で、その字があるところ（覚えた位置にいちばん近いもの。同じ行なら覚えた字の位置に近いもの）
   const ratio = s.line / Math.max(1, lines.length);
-  let best: ShioriPos | null = null;
-  let bestD = Infinity;
-  lines.forEach((line, li) => {
+  const search = (needle: string, view: (line: string) => { vis: string; idx: number[] }): ShioriPos | null => {
+    let best: ShioriPos | null = null;
+    let bestD = Infinity;
+    lines.forEach((line, li) => {
+      const { vis, idx } = view(line);
+      for (let v = vis.indexOf(needle); v >= 0; v = vis.indexOf(needle, v + 1)) {
+        const offset = idx[v] ?? 0;
+        const d = Math.abs(li / lines.length - ratio) + Math.abs(offset - s.offset) * 1e-9;
+        if (d < bestD) {
+          bestD = d;
+          best = { si, li, offset };
+        }
+      }
+    });
+    return best;
+  };
+  const found = search(want, (line) => ({ vis: stripRuby(line), idx: visibleIndices(line) }));
+  if (found || !/[（）]/.test(want)) return found;
+  // 覚えた字に「（かな）」が入っている: ルビの直し（「麗々（れいれい）」が「麗々」の上のルビになったなど）で
+  // かっこが見えなくなったかもしれないので、かっこの読みを除いて探し直す（覚えた字の端で切れたかっこも除く）
+  const loose = s.excerpt
+    .replace(READING_IN_BRACKETS_G, "")
+    .replace(/^[ぁ-んァ-ヶー、・]*）/, "")
+    .replace(/（[ぁ-んァ-ヶー、・]*$/, "")
+    .slice(0, MATCH_CHARS);
+  if (loose.length < 4) return null;
+  return search(loose, (line) => {
     const vis = stripRuby(line);
     const idx = visibleIndices(line);
-    for (let v = vis.indexOf(want); v >= 0; v = vis.indexOf(want, v + 1)) {
-      const d = Math.abs(li / lines.length - ratio);
-      if (d < bestD) {
-        bestD = d;
-        best = { si, li, offset: idx[v] ?? 0 };
+    let text = "";
+    const map: number[] = [];
+    let k = 0;
+    for (const m of vis.matchAll(READING_IN_BRACKETS_G)) {
+      const at = m.index ?? 0;
+      for (; k < at; k++) {
+        text += vis[k];
+        map.push(idx[k]);
       }
+      k = at + m[0].length;
     }
+    for (; k < vis.length; k++) {
+      text += vis[k];
+      map.push(idx[k]);
+    }
+    return { vis: text, idx: map };
   });
-  return best;
 }
+
+const READING_IN_BRACKETS_G = /（[ぁ-んァ-ヶー、・]+）/g;
 
 /** 栞の字の、画面の上の四角と、その行の要素 */
 export function shioriRect(

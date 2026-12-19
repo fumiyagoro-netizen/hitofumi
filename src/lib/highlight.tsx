@@ -1,6 +1,6 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
-import { renderWithRuby, rubyGroups, stripRuby, visibleIndices } from "@/lib/ruby";
+import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
 /**
  * 本文の印: 読者が貼った付箋（黄色い下地）と、作品の一文の位置。
@@ -27,6 +27,15 @@ export interface MarkRange {
 export type LineMarks = Map<number, MarkRange[]>;
 
 const RUBY = /（[ぁ-んァ-ヶー、・]+）/y;
+/** ルビの親字を決める｜（後ろに親字と読みが続くもの。ruby.tsx の「｜親字（よみ）」と同じ） */
+const RUBY_MARK = /｜[^｜（）\n]{1,20}（[ぁ-んァ-ヶー、・]+）/y;
+
+/** line の i 文字目が、ルビの親字を決める｜か */
+function isRubyMark(line: string, i: number): boolean {
+  if (line[i] !== "｜") return false;
+  RUBY_MARK.lastIndex = i;
+  return RUBY_MARK.test(line);
+}
 /** 一文を探すときに無視する字（空白・かぎかっこ・句読点など） */
 const LOOSE_SKIP = /[\s　「」『』（）()、。，．,.！？!?…―ー—・]/;
 /** 一文の前後に付けてよい字 */
@@ -44,6 +53,7 @@ function normalizeWithMap(line: string, loose: boolean): { text: string; map: nu
       i += m[0].length - 1;
       continue;
     }
+    if (isRubyMark(line, i)) continue;
     const c = line[i];
     if (loose && LOOSE_SKIP.test(c)) continue;
     text += c;
@@ -56,11 +66,12 @@ function normalize(text: string, loose: boolean): string {
   return normalizeWithMap(text, loose).text;
 }
 
-/** 見つかった範囲を広げる: 直後のルビは一緒に。loose なら句読点・閉じかっこまで、開きかっこから */
+/** 見つかった範囲を広げる: 直後のルビと、親字の前の｜は一緒に。loose なら句読点・閉じかっこまで、開きかっこから */
 function widen(line: string, start: number, end: number, loose: boolean): { start: number; end: number } {
   RUBY.lastIndex = end;
   const ruby = RUBY.exec(line);
   if (ruby) end += ruby[0].length;
+  if (start > 0 && isRubyMark(line, start - 1)) start--;
   if (loose) {
     while (end < line.length && CLOSE.test(line[end])) end++;
     if (start > 0 && OPEN.test(line[start - 1])) start--;
@@ -343,6 +354,43 @@ export function excerptOf(lines: string[], r: NonNullable<Bookmark["range"]>): s
 }
 
 /**
+ * ｜（ルビの親字の印）を足す前の本文で貼った付箋の位置を、いまの本文の位置に直す。
+ * 範囲の行から｜を外すと、貼ったときと同じ行になる。そこで抜き書きが合えば、位置を｜の分だけずらして返す。
+ * 合わなければ null（｜のない行だけなら、ここでは何もしない）
+ */
+function rangeBeforeMarks(
+  lines: string[],
+  r: NonNullable<Bookmark["range"]>,
+  excerpt: string,
+): NonNullable<Bookmark["range"]> | null {
+  if (r.startLine < 0 || r.endLine >= lines.length || r.startLine > r.endLine) return null;
+  let plain: string[] | null = null;
+  for (let li = r.startLine; li <= r.endLine; li++) {
+    if (!lines[li].includes("｜")) continue;
+    const p = dropRubyMarks(lines[li]);
+    if (p === lines[li]) continue;
+    if (!plain) plain = lines.slice();
+    plain[li] = p;
+  }
+  if (!plain || excerptOf(plain, r) !== excerpt) return null;
+  const startMap = unmarkedIndex(lines[r.startLine]);
+  const endMap = unmarkedIndex(lines[r.endLine]);
+  const start = startMap[r.start];
+  const end = r.end > 0 ? endMap[r.end - 1] + 1 : 0;
+  if (start == null || end == null || Number.isNaN(end)) return null;
+  return { ...r, start, end };
+}
+
+/** 範囲の頭か終わりが、ルビの読み（かっこの中）にある。貼るときはルビの組ごとにそろえるので、ふつうは起きない */
+function cutsReading(lines: string[], r: NonNullable<Bookmark["range"]>): boolean {
+  const startLine = lines[r.startLine];
+  const endLine = lines[r.endLine];
+  if (startLine == null || endLine == null) return false;
+  if (rubyGroups(startLine).some((g) => r.start >= g.baseEnd && r.start < g.end)) return true;
+  return rubyGroups(endLine).some((g) => r.end > g.baseEnd && r.end < g.end);
+}
+
+/**
  * 付箋の印。貼った位置があって、いまの本文でもそこに同じ文があれば、その位置に置く。
  * そうでなければ、付箋の文を章の中から探して最初の 1 か所に置く。
  */
@@ -363,35 +411,85 @@ export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmar
     if (si < 0 || si >= texts.length) continue;
     const lines = getLines(si);
     const r = b.range;
-    if (r && r.text === kinds[si] && excerptOf(lines, r) === b.excerpt) {
-      for (let li = r.startLine; li <= r.endLine; li++) {
-        const start = li === r.startLine ? r.start : contStart(lines[li]);
-        const end = li === r.endLine ? r.end : lines[li].length;
-        if (start < end) pushMark(marks[si], li, { start, end, kind: "bm", id: b.id, cont: li !== r.startLine || undefined });
+    // 貼った位置にそのまま。ルビの｜を足す前に貼った付箋なら、｜を外した行で位置を合わせ、｜を足した行の位置に直す
+    // （｜の分ずれた位置が、たまたまルビの読みの中の同じ字に当たることがあるので、読みの中で始まる・終わる範囲は
+    // ｜を外した行でも合わせてみて、合えばそちらを使う）
+    let at: typeof r | null = null;
+    if (r && r.text === kinds[si]) {
+      if (excerptOf(lines, r) === b.excerpt) at = cutsReading(lines, r) ? (rangeBeforeMarks(lines, r, b.excerpt) ?? r) : r;
+      else at = rangeBeforeMarks(lines, r, b.excerpt);
+    }
+    if (at) {
+      for (let li = at.startLine; li <= at.endLine; li++) {
+        const start = li === at.startLine ? at.start : contStart(lines[li]);
+        const end = li === at.endLine ? at.end : lines[li].length;
+        if (start < end) pushMark(marks[si], li, { start, end, kind: "bm", id: b.id, cont: li !== at.startLine || undefined });
       }
       continue;
     }
-    // 位置で置けないときは探す: まず 1 行の中、なければ行をつないで
+    // 位置で置けないときは探す: まず 1 行の中、なければ行をつないで。
+    // 同じ本文で貼った位置があれば（本文が少し変わって位置がずれたときなど）そこにいちばん近いところ、
+    // なければ章の中で最初のところ
+    const near = r && r.text === kinds[si] ? r : null;
+    const distance = (li: number, start: number) =>
+      near ? Math.abs(li - near.startLine) * 1e6 + Math.abs(start - near.start) : li * 1e6 + start;
     const needle = normalize(b.excerpt, false);
-    let placed = false;
-    for (let li = 0; li < lines.length && !placed; li++) {
-      if (!lines[li]) continue;
-      const hit = locate(lines[li], normalizeWithMap(lines[li], false), needle, false);
-      if (hit) {
-        pushMark(marks[si], li, { ...hit, kind: "bm", id: b.id });
-        placed = true;
+    let best: { li: number; start: number; end: number; d: number } | null = null;
+    if (needle.length >= 2) {
+      for (let li = 0; li < lines.length; li++) {
+        if (!lines[li]) continue;
+        const norm = normalizeWithMap(lines[li], false);
+        for (let idx = norm.text.indexOf(needle); idx >= 0; idx = norm.text.indexOf(needle, idx + 1)) {
+          const hit = widen(lines[li], norm.map[idx], norm.map[idx + needle.length - 1] + 1, false);
+          const d = distance(li, hit.start);
+          if (!best || d < best.d) best = { li, ...hit, d };
+        }
+        if (best && !near) break;
       }
     }
-    if (placed) continue;
+    if (best) {
+      pushMark(marks[si], best.li, { start: best.start, end: best.end, kind: "bm", id: b.id });
+      continue;
+    }
     const loose = normalize(b.excerpt, true);
     if (loose.length < 2) continue;
     const joined = joinLines(lines);
-    const idx = joined.text.indexOf(loose);
-    if (idx >= 0 && joined.lineOf[idx + loose.length - 1] - joined.lineOf[idx] < MAX_SPAN_LINES) {
-      markAcrossLines(marks[si], lines, joined, idx, loose.length, b.id, "bm");
+    let bestIdx = -1;
+    let bestD = Infinity;
+    for (let idx = joined.text.indexOf(loose); idx >= 0; idx = joined.text.indexOf(loose, idx + 1)) {
+      if (joined.lineOf[idx + loose.length - 1] - joined.lineOf[idx] >= MAX_SPAN_LINES) {
+        if (!near) break;
+        continue;
+      }
+      const d = distance(joined.lineOf[idx], joined.posOf[idx]);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = idx;
+      }
+      if (!near) break;
     }
+    if (bestIdx >= 0) markAcrossLines(marks[si], lines, joined, bestIdx, loose.length, b.id, "bm");
   }
   return marks;
+}
+
+/**
+ * 印の端が「｜親字（よみ）」の組の途中にあれば、組の外まで広げる。組の途中で切ると、｜が字として出たり、
+ * 読みが前の漢字にかかったりするので。｜のない組は前と同じ（途中で切ってもそれぞれにルビがかかる）。
+ * renderMarkedLine と visibleMap で同じものを使う
+ */
+function fitRanges(line: string, ranges: MarkRange[]): MarkRange[] {
+  if (!line.includes("｜")) return ranges;
+  const marked = rubyGroups(line).filter((g) => g.start < g.baseStart);
+  if (marked.length === 0) return ranges;
+  return ranges.map((r) => {
+    let { start, end } = r;
+    for (const g of marked) {
+      if (start > g.start && start < g.end) start = g.start;
+      if (end > g.start && end < g.end) end = g.end;
+    }
+    return start === r.start && end === r.end ? r : { ...r, start, end };
+  });
 }
 
 /** 行を描くときの区切り（印の端）。renderMarkedLine と visibleMap で同じものを使う */
@@ -410,7 +508,7 @@ function segmentCuts(line: string, ranges: MarkRange[]): number[] {
  */
 export function visibleMap(line: string, ranges: MarkRange[] | undefined): number[] {
   if (!ranges || ranges.length === 0) return visibleIndices(line);
-  const points = segmentCuts(line, ranges);
+  const points = segmentCuts(line, fitRanges(line, ranges));
   const out: number[] = [];
   for (let k = 0; k < points.length - 1; k++) {
     const a = points[k];
@@ -443,8 +541,9 @@ export function mergeMarks(a: LineMarks[], b: LineMarks[]): LineMarks[] {
 }
 
 /** 行を印つきで描く（付箋は下地をつけ、一文は飛ぶ先の目印だけを置く） */
-export function renderMarkedLine(line: string, ranges: MarkRange[] | undefined): React.ReactNode[] {
-  if (!ranges || ranges.length === 0) return renderWithRuby(line);
+export function renderMarkedLine(line: string, marks: MarkRange[] | undefined): React.ReactNode[] {
+  if (!marks || marks.length === 0) return renderWithRuby(line);
+  const ranges = fitRanges(line, marks);
 
   const points = segmentCuts(line, ranges);
   const seenBookmarks = new Set<string>();
