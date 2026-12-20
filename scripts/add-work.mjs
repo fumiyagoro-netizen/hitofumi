@@ -24,6 +24,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { generateText, stripMetaNotes, stripSectionHeading } from "./lib/claude-api.mjs";
 import { htmlToText, cleanAozoraNotes, extractMainText } from "./lib/aozora-html.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
+import { dropRubyMarks, rubyMarkSearcher } from "./lib/ruby-marks.mjs";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -155,25 +156,18 @@ function fetchUrl(url) {
   });
 }
 
-/** 空白を無視してテキスト内の位置を検索 */
+/**
+ * 空白とルビの｜を無視してテキスト内の位置を検索（scripts/lib/ruby-marks.mjs）。
+ * 見つかった字がルビの親字の頭なら、その前の｜の位置を返す（そこで切っても｜と親字が離れない）
+ */
 function findTextPosition(text, searchChars, startFrom = 0) {
-  if (!searchChars || searchChars.length === 0) return -1;
-  const normalized = text.replace(/\s+/g, "");
+  const want = dropRubyMarks(searchChars || "").replace(/\s+/g, "");
+  if (!want) return -1;
+  const find = rubyMarkSearcher(text, { skipSpace: true });
   // 複数の検索長で試行（長い方がより正確）
-  for (let len = Math.min(searchChars.length, 20); len >= 6; len -= 2) {
-    const search = searchChars.slice(0, len);
-    const startNorm = startFrom > 0 ? text.slice(0, startFrom).replace(/\s+/g, "").length : 0;
-    const foundInNorm = normalized.indexOf(search, startNorm);
-    if (foundInNorm >= 0) {
-      // 正規化位置から元テキスト位置を復元
-      let charCount = 0;
-      for (let j = 0; j < text.length; j++) {
-        if (!/\s/.test(text[j])) {
-          if (charCount === foundInNorm) return j;
-          charCount++;
-        }
-      }
-    }
+  for (let len = Math.min(want.length, 20); len >= 6; len -= 2) {
+    const pos = find(want.slice(0, len), startFrom);
+    if (pos >= 0) return pos;
   }
   return -1;
 }
@@ -204,6 +198,9 @@ function splitIntoChunks(text, maxChars) {
 const client = new Anthropic();
 
 async function callClaude(systemPrompt, userPrompt, maxTokens = 4096) {
+  // 本文のルビの｜（src/lib/ruby.tsx の「｜親字（よみ）」）は API に渡さない。
+  // モデルが返す引用・区切りの文字列は｜を含まないので、本文と比べるときも｜を無視する（findTextPosition・rubyMarkSearcher）
+  userPrompt = dropRubyMarks(userPrompt);
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       return await generateText(client, {
@@ -403,7 +400,7 @@ JSONのみを返してください（他のテキストは不要）。
 ${snippet}`
   );
 
-  const charCount = text.length;
+  const charCount = dropRubyMarks(text).length; // ルビの｜は数えない
   const readingTimeMin = Math.round(charCount / 600);
 
   console.log(`  タイトル: ${result.title}`);
@@ -431,7 +428,8 @@ async function splitIntoSections(text, title) {
   let prompt;
   if (text.length > 50000) {
     // 長いテキストは先頭・中間・末尾のサンプル + 全体の段落開始行を送る
-    const lines = text.split("\n").filter((l) => l.trim());
+    // 行の頭 40 字で切ると｜と読みが離れることがあるので、切る前に｜を外す
+    const lines = dropRubyMarks(text).split("\n").filter((l) => l.trim());
     const sampleLines = lines.filter((_, i) => i < 30 || (i > lines.length / 2 - 5 && i < lines.length / 2 + 5) || i > lines.length - 15);
     const paragraphStarts = lines.filter((l) => l.trim().length > 10).map((l) => l.slice(0, 40));
     // 段落開始を100個まで
@@ -483,20 +481,21 @@ ${text}`;
     4096
   );
 
-  // テキストを実際に分割する
+  // テキストを実際に分割する（モデルの start_text には｜が無いので、本文の｜を無視して探す）
   const sectionDefs = result.sections || [];
   const sections = [];
+  const find = rubyMarkSearcher(text);
 
   for (let i = 0; i < sectionDefs.length; i++) {
     const def = sectionDefs[i];
     const startText = def.start_text;
 
     // テキスト内での位置を探す
-    let startIdx = text.indexOf(startText);
+    let startIdx = find(startText);
     if (startIdx === -1) {
       // 部分一致で探す
-      const partial = startText.slice(0, 10);
-      startIdx = text.indexOf(partial);
+      const partial = dropRubyMarks(startText || "").slice(0, 10);
+      startIdx = find(partial);
     }
     if (startIdx === -1 && i === 0) {
       startIdx = 0; // 最初のセクションは先頭
@@ -510,10 +509,10 @@ ${text}`;
     let endIdx = text.length;
     if (i + 1 < sectionDefs.length) {
       const nextStart = sectionDefs[i + 1].start_text;
-      let nextIdx = text.indexOf(nextStart);
+      let nextIdx = find(nextStart);
       if (nextIdx === -1) {
-        const partial = nextStart.slice(0, 10);
-        nextIdx = text.indexOf(partial);
+        const partial = dropRubyMarks(nextStart || "").slice(0, 10);
+        nextIdx = find(partial);
       }
       if (nextIdx > startIdx) {
         endIdx = nextIdx;
@@ -644,8 +643,8 @@ async function extractPunchlines(sections, workId, metadata) {
     rawPunchlines = await extractPunchlinesStandard(sections, metadata, systemPrompt, targetCount);
   }
 
-  // readableテキスト全文（バリデーション用）
-  const readableText = sections.map((s) => s.readable || s.original || "").join("\n\n");
+  // readableテキスト全文（バリデーション用。API に渡した本文と同じく、ルビの｜は外して比べる）
+  const readableText = sections.map((s) => dropRubyMarks(s.readable || s.original || "")).join("\n\n");
   const normalizedReadable = readableText.replace(/\s+/g, "");
 
   // バリデーション + ID付与
@@ -660,7 +659,7 @@ async function extractPunchlines(sections, workId, metadata) {
       console.log(`    ⚠ スキップ（長すぎ ${pl.text.length}字）: ${pl.text.slice(0, 40)}...`);
       continue;
     }
-    const normalizedText = pl.text.replace(/\s+/g, "");
+    const normalizedText = dropRubyMarks(pl.text).replace(/\s+/g, "");
     if (!normalizedReadable.includes(normalizedText)) {
       const partial = normalizedText.slice(0, Math.min(20, normalizedText.length));
       if (!normalizedReadable.includes(partial)) {
@@ -673,15 +672,15 @@ async function extractPunchlines(sections, workId, metadata) {
     const id = `${workId}-${String(punchlineCount).padStart(3, "0")}`;
     let sectionId = sections[0]?.section_id || "sec-01";
     for (const s of sections) {
-      const sText = (s.readable || s.original || "").replace(/\s+/g, "");
+      const sText = dropRubyMarks(s.readable || s.original || "").replace(/\s+/g, "");
       if (sText.includes(normalizedText) || sText.includes(normalizedText.slice(0, 20))) {
         sectionId = s.section_id;
         break;
       }
     }
     allPunchlines.push({
-      // カードにはルビを出さないので、本文の「漢字（かな）」のルビは一文から外す
-      id, text: pl.text.replace(/（[ぁ-ゖァ-ヺー・]+）/g, ""), emotion: pl.emotion, situation: pl.situation,
+      // カードにはルビを出さないので、本文の「漢字（かな）」のルビ（と｜）は一文から外す
+      id, text: dropRubyMarks(pl.text).replace(/（[ぁ-ゖァ-ヺー・]+）/g, ""), emotion: pl.emotion, situation: pl.situation,
       impact_type: pl.impact_type, position: pl.position,
       context_hint: pl.context_hint, section_id: sectionId,
       // 2段階方式では explanation/hook が既に含まれる
@@ -1586,9 +1585,9 @@ async function main() {
       console.log(`  [年] カードページから取得: ${cardYear}`);
       metadata.year = cardYear;
     }
-    // 文字数はreadableではなくoriginalベース
-    metadata.char_count = fullText.length;
-    metadata.reading_time_min = Math.max(1, Math.round(fullText.length / 600));
+    // 文字数はreadableではなくoriginalベース（ルビの｜は数えない）
+    metadata.char_count = dropRubyMarks(fullText).length;
+    metadata.reading_time_min = Math.max(1, Math.round(metadata.char_count / 600));
     await sleep(RATE_LIMIT_MS);
 
     // Step 3: セクション分割（readableテキストベース）
@@ -1602,12 +1601,12 @@ async function main() {
       const sec = sections[i];
       sec.readable = sec.original; // splitIntoSectionsはoriginalフィールドにテキストを入れるのでreadableに移動
       // original内の対応位置を検索
-      const readStart = (sec.readable || "").replace(/\s+/g, "").slice(0, 20);
+      const readStart = dropRubyMarks(sec.readable || "").replace(/\s+/g, "").slice(0, 20);
       if (i === 0) {
         // 最初のセクション: 原文の先頭から
         if (i + 1 < sections.length) {
           // 次のセクション開始位置までを取得
-          const nextReadStart = (sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
+          const nextReadStart = dropRubyMarks(sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
           const nextPosInOrig = findTextPosition(fullText, nextReadStart);
           sec.original = nextPosInOrig > 0 ? fullText.slice(0, nextPosInOrig).trim() : fullText.slice(0, Math.ceil(fullText.length / sections.length)).trim();
         } else {
@@ -1618,7 +1617,7 @@ async function main() {
         if (posInOrig >= 0) {
           let endPos = fullText.length;
           if (i + 1 < sections.length) {
-            const nextReadStart = (sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
+            const nextReadStart = dropRubyMarks(sections[i + 1].readable || "").replace(/\s+/g, "").slice(0, 20);
             const nextPosInOrig = findTextPosition(fullText, nextReadStart, posInOrig + 1);
             if (nextPosInOrig > posInOrig) endPos = nextPosInOrig;
           }
@@ -1661,8 +1660,9 @@ async function main() {
     console.log("\n  [品質チェック] readable を検証中...");
     let needsRegeneration = false;
     for (const section of sections) {
-      const orig = (section.original || "").replace(/\s+/g, "");
-      const read = (section.readable || "").replace(/\s+/g, "");
+      // ルビの｜は外して比べる（API には｜を外した original を渡している）
+      const orig = dropRubyMarks(section.original || "").replace(/\s+/g, "");
+      const read = dropRubyMarks(section.readable || "").replace(/\s+/g, "");
 
       // originalと同一
       if (read === orig) {
@@ -1708,8 +1708,8 @@ async function main() {
     if (needsRegeneration) {
       console.log("\n  ⚠ 品質基準を満たさないセクションがあります。再生成します...");
       for (const section of sections) {
-        const orig = (section.original || "").replace(/\s+/g, "");
-        const read = (section.readable || "").replace(/\s+/g, "");
+        const orig = dropRubyMarks(section.original || "").replace(/\s+/g, "");
+        const read = dropRubyMarks(section.readable || "").replace(/\s+/g, "");
         const isSame = read === orig;
         const shorter = Math.min(orig.length, read.length);
         const longer = Math.max(orig.length, read.length);

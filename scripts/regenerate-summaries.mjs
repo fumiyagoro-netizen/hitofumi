@@ -19,6 +19,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText } from "./lib/claude-api.mjs";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -114,8 +115,9 @@ async function main() {
     console.log(`\n[${updated + skipped + errors + 1}/${files.length}] ${data.title} (${workId}) — 現在${currentLen}字, 目標${min}-${max}字 [${status}]`);
 
     try {
+      // ルビの｜は外して API に渡す（作品ファイルの本文は変えない）
       const readableText = (data.sections || [])
-        .map((s) => s.readable || s.original || "")
+        .map((s) => dropRubyMarks(s.readable || s.original || ""))
         .join("\n\n")
         .slice(0, 8000);
 

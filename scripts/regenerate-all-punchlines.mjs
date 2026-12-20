@@ -11,6 +11,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, MODEL } from "./lib/claude-api.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -154,9 +155,9 @@ async function processWork(filename) {
 
   console.log(`\n=== ${workId}: ${author}『${title}』 ===`);
 
-  // readableテキストを全文結合
+  // readableテキストを全文結合（ルビの｜は外して API に渡し、引用もそれと比べる。作品ファイルの本文は変えない）
   const readableText = (data.sections || [])
-    .map((s) => s.readable || s.original || "")
+    .map((s) => dropRubyMarks(s.readable || s.original || ""))
     .join("\n\n");
 
   if (!readableText || readableText.length < 100) {
@@ -231,7 +232,7 @@ ${readableText}`;
       console.log(`    ⚠ スキップ（長すぎ ${pl.text.length}字）: ${pl.text.slice(0, 40)}...`);
       continue;
     }
-    const normalizedText = pl.text.replace(/\s+/g, "");
+    const normalizedText = dropRubyMarks(pl.text).replace(/\s+/g, "");
     if (!normalizedReadable.includes(normalizedText)) {
       const partial = normalizedText.slice(0, Math.min(20, normalizedText.length));
       if (!normalizedReadable.includes(partial)) {
@@ -314,7 +315,7 @@ async function extractLongWork(sections, metadata, targetCount) {
   let currentText = "";
   let currentSections = [];
   for (const s of sections) {
-    const sText = s.readable || s.original || "";
+    const sText = dropRubyMarks(s.readable || s.original || "");
     if (currentText.length + sText.length > CHUNK_MAX && currentText.length > 0) {
       chunks.push({ text: currentText, sections: currentSections });
       currentText = "";

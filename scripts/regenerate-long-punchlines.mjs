@@ -11,6 +11,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, MODEL } from "./lib/claude-api.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 import { readFileSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -104,10 +105,10 @@ async function processWork(workId) {
 
   console.log(`\n=== ${workId}: ${author}『${title}』 ===`);
 
-  // セクションごとにreadableテキストを取得
+  // セクションごとにreadableテキストを取得（ルビの｜は外して API に渡す。作品ファイルの本文は変えない）
   const sections = (data.sections || []).map((s) => ({
     title: s.title,
-    text: s.readable || s.original || "",
+    text: dropRubyMarks(s.readable || s.original || ""),
   }));
 
   // テキストをチャンクに分割（MAX_TOKENS_PER_CHUNK文字ごと）

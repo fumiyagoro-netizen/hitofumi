@@ -10,6 +10,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { generateText, MODEL } from "./lib/claude-api.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 import { readFileSync, writeFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -141,9 +142,9 @@ async function processChapter(num) {
 
   console.log(`\n=== genji_${padded}: ${data.title} ===`);
 
-  // readable テキストを全文結合
+  // readable テキストを全文結合（ルビの｜は外して API に渡し、引用もそれと比べる。作品ファイルの本文は変えない）
   const readableText = data.sections
-    .map((s) => s.readable || s.original || "")
+    .map((s) => dropRubyMarks(s.readable || s.original || ""))
     .join("\n\n");
 
   const charCount = readableText.length;
@@ -197,7 +198,7 @@ ${readableText}`;
         continue;
       }
       // テキスト内に存在するか確認（完全一致）
-      const normalized = pl.text.replace(/\s+/g, "");
+      const normalized = dropRubyMarks(pl.text).replace(/\s+/g, "");
       const sourceNormalized = readableText.replace(/\s+/g, "");
       if (!sourceNormalized.includes(normalized)) {
         console.log(`  ⚠ テキスト内に見つからず: ${pl.text.slice(0, 40)}...`);

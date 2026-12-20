@@ -18,6 +18,7 @@ import { readFileSync, readdirSync, existsSync } from "fs";
 import { execFileSync } from "child_process";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -30,7 +31,8 @@ const SKIP = new Set((arg("--skip") || "").split(",").filter(Boolean));
 const PROTECT = new Set((arg("--protect") || "kagi").split(",").filter(Boolean));
 const BASE = arg("--base") || "HEAD";
 
-const norm = (s) => (s || "").replace(/（[ぁ-ゖァ-ヺー・]+）/g, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
+// ルビの親字を決める｜（src/lib/ruby.tsx の「｜親字（よみ）」）も外して比べる
+const norm = (s) => dropRubyMarks(s || "").replace(/（[ぁ-ゖァ-ヺー・]+）/g, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
 function targetMin(c) {
   if (c <= 5000) return 3;
   if (c <= 20000) return 5;

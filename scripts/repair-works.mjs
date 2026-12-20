@@ -33,6 +33,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "fs";
+import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
@@ -137,8 +138,9 @@ function buildIndex(text) {
   }
   return { strict, smap, loose, lmap };
 }
-const toStrict = (s) => s.replace(/\s+/g, "");
-const toLoose = (s) => s.replace(RUBY, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
+// ルビの親字を決める｜（src/lib/ruby.tsx の「｜親字（よみ）」）は外して比べる（本文の側は repairWork で外してある）
+const toStrict = (s) => dropRubyMarks(s).replace(/\s+/g, "");
+const toLoose = (s) => dropRubyMarks(s).replace(RUBY, "").replace(/[\s「」『』]/g, "").replace(/。$/, "");
 
 /**
  * 文の終わりで切れているか。
@@ -359,7 +361,8 @@ async function repairWork(workId) {
   const work = JSON.parse(readFileSync(file, "utf8"));
   const verdict = JSON.parse(readFileSync(join(VERDICTS_DIR, `${workId}.json`), "utf8"));
   // 本文が二重に入っている作品があるため、2度目以降に出てくる同じ行は除いて扱う（作品ファイルの本文は変えない）
-  const fullReadable = work.sections.map((s) => s.readable || s.original || "").join("\n\n");
+  // ルビの｜も外す（API に渡す本文・引用と比べる本文・カードの一文に｜を入れない）
+  const fullReadable = work.sections.map((s) => dropRubyMarks(s.readable || s.original || "")).join("\n\n");
   const readable = dedupLines(fullReadable);
   const idx = buildIndex(readable);
   const log = { work_id: workId, dedup_removed_chars: fullReadable.length - readable.length, summary: null, one_line: null, fixed_quotes: [], replaced: [], added: [], rewritten: [], position_changed: [], skipped: [], errors: [] };
@@ -751,7 +754,7 @@ function checkQuotes() {
   for (const f of readdirSync(WORKS_DIR).filter((f) => f.endsWith(".json")).sort()) {
     const work = JSON.parse(readFileSync(join(WORKS_DIR, f), "utf8"));
     if (!work.sections) continue;
-    const readable = work.sections.map((s) => s.readable || s.original || "").join("\n\n");
+    const readable = work.sections.map((s) => dropRubyMarks(s.readable || s.original || "")).join("\n\n");
     const idx = buildIndex(readable);
     for (const p of work.punchlines || []) {
       total++;
@@ -770,7 +773,7 @@ function fixPositionsOnly() {
     const raw = readFileSync(file, "utf8");
     const work = JSON.parse(raw);
     if (!work.sections || (ONLY && !ONLY.has(work.work_id))) continue;
-    const readable = work.sections.map((s) => s.readable || s.original || "").join("\n\n");
+    const readable = work.sections.map((s) => dropRubyMarks(s.readable || s.original || "")).join("\n\n");
     const log = { position_changed: [] };
     fixPositions(work, readable, buildIndex(readable), log);
     const sync = syncPunchlineIds(work);
