@@ -34,5 +34,6 @@
   { "work": "usher", "field": "original", "base": "最高天使", "reading": "セラフ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
   { "work": "wagahai", "field": "original", "base": "峻嶮", "reading": "しゅんけん", "kind": "after-kana", "note": "青空文庫の親字（rb）と同じ" },
   { "work": "younen_jidai", "field": "original", "base": "小布片", "reading": "きれ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
-  { "work": "toujurou", "field": "original", "base": "野良帽子", "reading": "やろう", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" }
+  { "work": "toujurou", "field": "original", "base": "野良帽子", "reading": "やろう", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
+  { "work": "takekurabe", "field": "readable", "base": "貸座敷", "reading": "いへ", "kind": "few-kana", "note": "原文どおり。3字で「いへ」" }
 ]
