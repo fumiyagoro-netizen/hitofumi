@@ -26,7 +26,8 @@ export interface MarkRange {
 /** 行ごとの印（行の番号 → 印） */
 export type LineMarks = Map<number, MarkRange[]>;
 
-const RUBY = /（[ぁ-んァ-ヶー、・]+）/y;
+/** 半角の (かな) は、本文のルビを全角にそろえる前（2026-12）に貼った付箋の文に残っている */
+const RUBY = /（[ぁ-んァ-ヶー、・]+）|\([ぁ-んァ-ヶー、・]+\)/y;
 /** ルビの親字を決める｜（後ろに親字と読みが続くもの。ruby.tsx の「｜親字（よみ）」と同じ） */
 const RUBY_MARK = /｜[^｜（）\n]{1,20}（[ぁ-んァ-ヶー、・]+）/y;
 
@@ -390,6 +391,11 @@ function cutsReading(lines: string[], r: NonNullable<Bookmark["range"]>): boolea
   return rubyGroups(endLine).some((g) => r.end > g.baseEnd && r.end < g.end);
 }
 
+/** 半角の (かな) が見えていたころは、かっこの途中で切って貼れた。端に残った読みの切れ端を除く */
+function dropCutReading(excerpt: string): string {
+  return excerpt.replace(/^[ぁ-んァ-ヶー、・]*\)/, "").replace(/\([ぁ-んァ-ヶー、・]*$/, "");
+}
+
 /**
  * 付箋の印。貼った位置があって、いまの本文でもそこに同じ文があれば、その位置に置く。
  * そうでなければ、付箋の文を章の中から探して最初の 1 か所に置く。
@@ -433,7 +439,8 @@ export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmar
     const near = r && r.text === kinds[si] ? r : null;
     const distance = (li: number, start: number) =>
       near ? Math.abs(li - near.startLine) * 1e6 + Math.abs(start - near.start) : li * 1e6 + start;
-    const needle = normalize(b.excerpt, false);
+    const excerpt = dropCutReading(b.excerpt);
+    const needle = normalize(excerpt, false);
     let best: { li: number; start: number; end: number; d: number } | null = null;
     if (needle.length >= 2) {
       for (let li = 0; li < lines.length; li++) {
@@ -451,7 +458,7 @@ export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmar
       pushMark(marks[si], best.li, { start: best.start, end: best.end, kind: "bm", id: b.id });
       continue;
     }
-    const loose = normalize(b.excerpt, true);
+    const loose = normalize(excerpt, true);
     if (loose.length < 2) continue;
     const joined = joinLines(lines);
     let bestIdx = -1;

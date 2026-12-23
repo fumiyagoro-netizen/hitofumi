@@ -116,10 +116,13 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
     return best;
   };
   const found = search(want, (line) => ({ vis: stripRuby(line), idx: visibleIndices(line) }));
-  if (found || !/[（）]/.test(want)) return found;
+  if (found || !/[（）()]/.test(want)) return found;
   // 覚えた字に「（かな）」が入っている: ルビの直し（「麗々（れいれい）」が「麗々」の上のルビになったなど）で
-  // かっこが見えなくなったかもしれないので、かっこの読みを除いて探し直す（覚えた字の端で切れたかっこも除く）
+  // かっこが見えなくなったかもしれないので、かっこの読みを除いて探し直す（覚えた字の端で切れたかっこも除く）。
+  // 半角の (かな) は、本文のルビを全角にそろえる前（2026-12）に挟んだ栞に残っている
   const loose = s.excerpt
+    .replace(/\(/g, "（")
+    .replace(/\)/g, "）")
     .replace(READING_IN_BRACKETS_G, "")
     .replace(/^[ぁ-んァ-ヶー、・]*）/, "")
     .replace(/（[ぁ-んァ-ヶー、・]*$/, "")
