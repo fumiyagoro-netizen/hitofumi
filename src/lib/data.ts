@@ -39,6 +39,7 @@ import saigonoGuide from "@/data/guides/saigono.json";
 import chiisakiGuide from "@/data/guides/chiisaki.json";
 import ningenisuGuide from "@/data/guides/ningenisu.json";
 import toujurouGuide from "@/data/guides/toujurou.json";
+import midaregamiGuide from "@/data/guides/midaregami.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -471,6 +472,7 @@ const guides: Record<string, WorkGuide> = {
   chiisaki: chiisakiGuide as WorkGuide,
   ningenisu: ningenisuGuide as WorkGuide,
   toujurou: toujurouGuide as WorkGuide,
+  midaregami: midaregamiGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {

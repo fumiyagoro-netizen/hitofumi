@@ -1,4 +1,7 @@
 [
+  { "work": "akiko_shihen", "field": "original", "base": "地下電車", "reading": "メトロ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
+  { "work": "mazushiki", "field": "readable", "base": "利", "reading": "もと", "kind": "after-kana", "note": "青空文庫のとおり。方言「口も利（もと）んねえ」" },
+  { "work": "mazushiki", "field": "original", "base": "利", "reading": "もと", "kind": "after-kana", "note": "青空文庫のとおり。方言「口も利（もと）んねえ」" },
   { "work": "akiko_shihen", "field": "readable", "base": "地下電車", "reading": "メトロ", "kind": "few-kana", "note": "原文どおり。4字で「メトロ」" },
   { "work": "akairousoku", "field": "readable", "base": "香具師", "reading": "やし", "kind": "few-kana", "note": "熟字訓。3字で「やし」" },
   { "work": "botchan", "field": "readable", "base": "香具師", "reading": "やし", "kind": "few-kana", "note": "熟字訓。3字で「やし」" },
