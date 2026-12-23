@@ -10,6 +10,7 @@ import WorkRow from "@/components/WorkRow";
 import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
+import { blankLinesMatter } from "@/lib/blank-lines";
 import { renderWithRuby } from "@/lib/ruby";
 import { computeBookmarkMarks, computeWorkMarks, mergeMarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
 import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
@@ -512,6 +513,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   );
   // ── 付箋を貼る範囲を選ぶ（タップでその一文、なぞるとなぞった字だけ）──
   const sectionLines = useMemo(() => sectionTexts.map((t) => t.split("\n")), [sectionTexts]);
+  // 詩の連の切れ目など、空行を余白として見せる章
+  const sectionGaps = useMemo(() => sectionTexts.map(blankLinesMatter), [sectionTexts]);
   const getPickLines = useCallback((si: number) => sectionLines[si], [sectionLines]);
   const getPickRanges = useCallback((si: number, li: number) => workMarks.marks[si]?.get(li), [workMarks]);
   const pastedTimerRef = useRef<number | undefined>(undefined);
@@ -849,7 +852,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 className="whitespace-pre-wrap font-mincho font-medium leading-[2.1] tracking-[0.03em] text-ink"
                 style={{ fontSize }}
               >
-                {sectionTexts[si].split("\n").map((line, li) => {
+                {sectionTexts[si].split("\n").map((line, li, lines) => {
                   // --- 区切り（余白にする）
                   if (line.trim() === "---") return <div key={li} aria-hidden className="h-[1.5em]" />;
                   // ## 見出し
@@ -859,6 +862,10 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                         {renderWithRuby(line.slice(3))}
                       </p>
                     );
+                  }
+                  // 連の切れ目（見出しのすぐ後ろは、見出しの余白で足りる）
+                  if (sectionGaps[si] && !line.trim() && !lines[li - 1]?.startsWith("## ")) {
+                    return <p key={li} data-si={si} data-li={li} aria-hidden className="h-[1.2em]" />;
                   }
                   return (
                     <p key={li} data-si={si} data-li={li} className="mb-[0.55em]">
