@@ -31,6 +31,14 @@ import kaijinGuide from "@/data/guides/kaijin.json";
 import dzakaGuide from "@/data/guides/dzaka.json";
 import ningenGuide from "@/data/guides/ningen.json";
 import kshotenGuide from "@/data/guides/kshoten.json";
+import gekashitsuGuide from "@/data/guides/gekashitsu.json";
+import ushitsubakiGuide from "@/data/guides/ushitsubaki.json";
+import shiseiGuide from "@/data/guides/shisei.json";
+import shunkinshoGuide from "@/data/guides/shunkinsho.json";
+import saigonoGuide from "@/data/guides/saigono.json";
+import chiisakiGuide from "@/data/guides/chiisaki.json";
+import ningenisuGuide from "@/data/guides/ningenisu.json";
+import toujurouGuide from "@/data/guides/toujurou.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -455,6 +463,14 @@ const guides: Record<string, WorkGuide> = {
   dzaka: dzakaGuide as WorkGuide,
   ningen: ningenGuide as WorkGuide,
   kshoten: kshotenGuide as WorkGuide,
+  gekashitsu: gekashitsuGuide as WorkGuide,
+  ushitsubaki: ushitsubakiGuide as WorkGuide,
+  shisei: shiseiGuide as WorkGuide,
+  shunkinsho: shunkinshoGuide as WorkGuide,
+  saigono: saigonoGuide as WorkGuide,
+  chiisaki: chiisakiGuide as WorkGuide,
+  ningenisu: ningenisuGuide as WorkGuide,
+  toujurou: toujurouGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
