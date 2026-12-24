@@ -27,9 +27,9 @@ export interface MarkRange {
 export type LineMarks = Map<number, MarkRange[]>;
 
 /** 半角の (かな) は、本文のルビを全角にそろえる前（2026-12）に貼った付箋の文に残っている */
-const RUBY = /（[ぁ-んァ-ヶー、・]+）|\([ぁ-んァ-ヶー、・]+\)/y;
+const RUBY = /（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）|\([ぁ-んァ-ヺー、・ゝゞヽヾ]+\)/y;
 /** ルビの親字を決める｜（後ろに親字と読みが続くもの。ruby.tsx の「｜親字（よみ）」と同じ） */
-const RUBY_MARK = /｜[^｜（）\n]{1,20}（[ぁ-んァ-ヶー、・]+）/y;
+const RUBY_MARK = /｜[^｜（）\n]{1,20}（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）/y;
 
 /** line の i 文字目が、ルビの親字を決める｜か */
 function isRubyMark(line: string, i: number): boolean {
@@ -179,7 +179,7 @@ interface ClauseRange {
 function bestClauseRange(line: string, needle: string): ClauseRange | null {
   // ルビの中は区切りにしない
   const inRuby = new Uint8Array(line.length + 1);
-  for (const m of line.matchAll(/（[ぁ-んァ-ヶー、・]+）/g)) {
+  for (const m of line.matchAll(/（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）/g)) {
     for (let i = m.index + 1; i < m.index + m[0].length; i++) inRuby[i] = 1;
   }
   const starts = [0];
@@ -391,9 +391,14 @@ function cutsReading(lines: string[], r: NonNullable<Bookmark["range"]>): boolea
   return rubyGroups(endLine).some((g) => r.end > g.baseEnd && r.end < g.end);
 }
 
+/** くり返しの記号（そろ／＼、くれ／″＼）を開く前の本文で貼った付箋の文を、開いたあとの本文（そろそろ、くれぐれ）に合わせる */
+function openRepeatMarks(excerpt: string): string {
+  return excerpt.replace(/(.)(.)／(″?)＼/g, (_, a: string, b: string, voiced: string) => a + b + (voiced ? (a + "\u3099").normalize("NFC") : a) + b);
+}
+
 /** 半角の (かな) が見えていたころは、かっこの途中で切って貼れた。端に残った読みの切れ端を除く */
 function dropCutReading(excerpt: string): string {
-  return excerpt.replace(/^[ぁ-んァ-ヶー、・]*\)/, "").replace(/\([ぁ-んァ-ヶー、・]*$/, "");
+  return excerpt.replace(/^[ぁ-んァ-ヺー、・ゝゞヽヾ]*\)/, "").replace(/\([ぁ-んァ-ヺー、・ゝゞヽヾ]*$/, "");
 }
 
 /**
@@ -415,7 +420,7 @@ export function rehomeBookmarks(
     return t;
   };
   return bookmarks.map((b) => {
-    const needle = normalize(dropCutReading(b.excerpt), true);
+    const needle = normalize(openRepeatMarks(dropCutReading(b.excerpt)), true);
     if (needle.length < 4) return b;
     const has = (si: number) => textsOf(si).some((t) => t.includes(needle));
     if (b.sectionIndex >= 0 && b.sectionIndex < sections.length && has(b.sectionIndex)) return b;
@@ -472,7 +477,7 @@ export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmar
     const near = r && r.text === kinds[si] ? r : null;
     const distance = (li: number, start: number) =>
       near ? Math.abs(li - near.startLine) * 1e6 + Math.abs(start - near.start) : li * 1e6 + start;
-    const excerpt = dropCutReading(b.excerpt);
+    const excerpt = openRepeatMarks(dropCutReading(b.excerpt));
     const needle = normalize(excerpt, false);
     let best: { li: number; start: number; end: number; d: number } | null = null;
     if (needle.length >= 2) {

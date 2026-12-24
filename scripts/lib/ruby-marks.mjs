@@ -11,7 +11,7 @@
  */
 
 export const KANJI = "\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF";
-export const READING = "ぁ-んァ-ヶー、・";
+export const READING = "ぁ-んァ-ヺー、・ゝゞヽヾ";
 /** ルビの｜（後ろに 1〜20 字の親字と（よみ）が続くもの）。後ろにルビの続かない｜はふつうの字 */
 const MARK_SOURCE = `｜(?=[^｜（）\\n]{1,20}（[${READING}]+）)`;
 const UNMARKED_BASE = new RegExp(`^[${KANJI}]{1,15}$`);

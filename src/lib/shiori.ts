@@ -196,8 +196,8 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
     .replace(/\(/g, "（")
     .replace(/\)/g, "）")
     .replace(READING_IN_BRACKETS_G, "")
-    .replace(/^[ぁ-んァ-ヶー、・]*）/, "")
-    .replace(/（[ぁ-んァ-ヶー、・]*$/, "")
+    .replace(/^[ぁ-んァ-ヺー、・ゝゞヽヾ]*）/, "")
+    .replace(/（[ぁ-んァ-ヺー、・ゝゞヽヾ]*$/, "")
     .slice(0, MATCH_CHARS);
   if (loose.length < 4) return null;
   return search(loose, (line) => {
@@ -222,7 +222,7 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
   });
 }
 
-const READING_IN_BRACKETS_G = /（[ぁ-んァ-ヶー、・]+）/g;
+const READING_IN_BRACKETS_G = /（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）/g;
 
 /** 栞の字の、画面の上の四角と、その行の要素 */
 export function shioriRect(

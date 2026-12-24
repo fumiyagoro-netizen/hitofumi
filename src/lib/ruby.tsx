@@ -12,7 +12,7 @@ import React from "react";
  */
 
 const KANJI = "\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF";
-const READING = "ぁ-んァ-ヶー、・";
+const READING = "ぁ-んァ-ヺー、・ゝゞヽヾ";
 /** 1 つ目の組が「｜親字（よみ）」、2 つ目の組が「漢字（よみ）」 */
 const RUBY_SOURCE = `｜([^｜（）\\n]{1,20})（([${READING}]+)）|([${KANJI}]{1,15})（([${READING}]+)）`;
 

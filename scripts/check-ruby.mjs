@@ -34,7 +34,7 @@ const target = args.find((a, i) => !a.startsWith("--") && !(jsonIdx >= 0 && i ==
 
 // src/lib/ruby.tsx と同じ決まり（印つき・印なし）
 const KANJI = "一-鿿㐀-䶿豈-﫿";
-const READING = "ぁ-んァ-ヶー、・";
+const READING = "ぁ-んァ-ヺー、・ゝゞヽヾ";
 const RUBY_RE = new RegExp(`｜([^｜（）\\n]{1,20})（([${READING}]+)）|([${KANJI}]{1,15})（([${READING}]+)）`, "g");
 const KANJI_RE = new RegExp(`[${KANJI}]`, "g");
 const KANJI_TEST = new RegExp(`[${KANJI}]`);

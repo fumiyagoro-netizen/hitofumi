@@ -22,7 +22,7 @@ const dataTs = fs.readFileSync(path.join(root, "src/lib/data.ts"), "utf8");
 // 比べるときは、ふりがな・空白・ダッシュの違いと、引用の中の『』と「」の違いを無視する
 const norm = (s) =>
   s
-    .replace(/｜(?=[^｜（）\n]{1,20}（[ぁ-んァ-ヶー、・]+）)/g, "")
+    .replace(/｜(?=[^｜（）\n]{1,20}（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）)/g, "")
     .replace(/（[ぁ-んァ-ヶー・]{1,20}）/g, "")
     .replace(/[\s　]/g, "")
     .replace(/[―—─]/g, "―")
