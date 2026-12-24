@@ -7,7 +7,7 @@
  * - 読み終えたら外す
  *
  * 位置は元の文字列（ルビの読みも数える）で持つ。本文が変わったときや、読みやすく版と原文を
- * 入れ替えたときは、そこから先の字（excerpt）で探し直す。
+ * 入れ替えたときは、そこから先の字（excerpt）で探し直す。章を組み直したときは、ほかの章も探す。
  */
 import { dropRubyMarks, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 import { visibleMap, type MarkRange, type TextKind } from "@/lib/highlight";
@@ -70,15 +70,82 @@ export function orderOf(p: ShioriPos, sectionLines: string[][]): number {
   return p.si + within;
 }
 
-/** 栞の位置を、いま読んでいる本文の中で見つける（見つからなければ null） */
+/** 章をまたいで探すときに、覚えた字が最低これだけ要る（短いと、たまたま同じ字に当たる） */
+const MIN_FAR_CHARS = 8;
+/** 覚えた字がそれより短くても、読んだところからこれより近ければ同じ場所とみなす（作品全体に対する割合） */
+const NEAR = 0.01;
+/** 覚えた章と行がいまの本文で指す場所が、読んだところとこれより離れていたら、章を組み直したものとみなす */
+const MOVED = 0.05;
+
+/**
+ * 栞の位置を、いま読んでいる本文の中で見つける（見つからなければ null）。
+ * 章を組み直した作品では、覚えた章の番号も行の番号も当てにならないので、作品全体から
+ * 「読んだところ」（ratio）にいちばん近い、同じ字のところを探す
+ */
 export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
-  const si = s.sectionIndex;
+  const sizes = sectionLines.map((lines) => lines.reduce((n, line) => n + line.length + 1, 0));
+  const total = Math.max(1, sizes.reduce((x, y) => x + y, 0));
+  const starts: number[] = [];
+  sizes.reduce((x, size, i) => ((starts[i] = x), x + size), 0);
+  /** 作品全体の中での割合（0〜1） */
+  const ratioAt = (si: number, li: number, offset: number) => {
+    let n = starts[si] + offset;
+    for (let i = 0; i < li; i++) n += (sectionLines[si][i]?.length ?? 0) + 1;
+    return n / total;
+  };
+
+  const known = sectionLines[s.sectionIndex];
+  const inPlace = known != null && s.line < known.length;
+  const moved = s.ratio != null && (!inPlace || Math.abs(ratioAt(s.sectionIndex, s.line, s.offset) - s.ratio) > MOVED);
+  const here = locateInSection(s, kinds, sectionLines, s.sectionIndex);
+  // 横書きの「読んだところ」はスクロールの割合なので、短い作品では字の割合とずれる。
+  // 覚えた行に同じ字があるなら、章は変わっていない
+  if (here && (!moved || here.li === s.line)) return here;
+
+  const long = s.excerpt.slice(0, MATCH_CHARS).trim().length >= MIN_FAR_CHARS;
+  const ratio = s.ratio;
+  if (ratio == null) {
+    // 「読んだところ」のない古い栞: 覚えた番号に近い章から
+    if (!long) return null;
+    const near = sizes.map((_, si) => si).sort((x, y) => Math.abs(x - s.sectionIndex) - Math.abs(y - s.sectionIndex));
+    for (const si of near) {
+      const found = locateInSection(s, kinds, sectionLines, si);
+      if (found) return found;
+    }
+    return null;
+  }
+  const far = sizes
+    .map((size, si) => {
+      const from = starts[si] / total;
+      const to = (starts[si] + size) / total;
+      return { si, d: ratio < from ? from - ratio : Math.max(0, ratio - to), aim: (ratio * total - starts[si]) / Math.max(1, size) };
+    })
+    .sort((x, y) => x.d - y.d);
+  let best: ShioriPos | null = null;
+  let bestD = long ? Infinity : NEAR;
+  for (const { si, d, aim } of far) {
+    if (d >= bestD) break;
+    const found = locateInSection(s, kinds, sectionLines, si, Math.min(1, Math.max(0, aim)));
+    if (!found) continue;
+    const gap = Math.abs(ratioAt(found.si, found.li, found.offset) - ratio);
+    if (gap < bestD) {
+      best = found;
+      bestD = gap;
+    }
+  }
+  return best ?? here;
+}
+
+/**
+ * 1 つの章の中で探す。aim（章の中の割合 0〜1）があれば、覚えた行の番号ではなく、そこに近いものを選ぶ
+ */
+function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][], si: number, aim?: number): ShioriPos | null {
   const lines = sectionLines[si];
   if (!lines) return null;
   const want = s.excerpt.slice(0, MATCH_CHARS);
 
   // 同じ本文なら、覚えた位置にそのまま
-  if (kinds[si] === s.text) {
+  if (aim == null && kinds[si] === s.text) {
     const line = lines[s.line];
     if (line != null && s.offset <= line.length && (!want || excerptAt(line, s.offset, want.length) === want)) {
       return { si, li: s.line, offset: s.offset };
@@ -98,7 +165,11 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
   if (!want) return null;
 
   // 本文が違う・変わった: 同じ章の中で、その字があるところ（覚えた位置にいちばん近いもの。同じ行なら覚えた字の位置に近いもの）
-  const ratio = s.line / Math.max(1, lines.length);
+  // 章を組み直したあとは、行の長さがまちまちなので、字の数で測る
+  const ends: number[] = [];
+  if (aim != null) lines.reduce((n, line, i) => (ends[i] = n + line.length + 1), 0);
+  const size = Math.max(1, ends[ends.length - 1] ?? 1);
+  const ratio = aim ?? s.line / Math.max(1, lines.length);
   const search = (needle: string, view: (line: string) => { vis: string; idx: number[] }): ShioriPos | null => {
     let best: ShioriPos | null = null;
     let bestD = Infinity;
@@ -106,7 +177,8 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
       const { vis, idx } = view(line);
       for (let v = vis.indexOf(needle); v >= 0; v = vis.indexOf(needle, v + 1)) {
         const offset = idx[v] ?? 0;
-        const d = Math.abs(li / lines.length - ratio) + Math.abs(offset - s.offset) * 1e-9;
+        const at = aim == null ? li / lines.length : ((ends[li - 1] ?? 0) + offset) / size;
+        const d = Math.abs(at - ratio) + (aim == null ? Math.abs(offset - s.offset) * 1e-9 : 0);
         if (d < bestD) {
           bestD = d;
           best = { si, li, offset };

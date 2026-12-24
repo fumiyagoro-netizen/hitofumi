@@ -12,7 +12,7 @@ import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
 import { blankLinesMatter } from "@/lib/blank-lines";
 import { renderWithRuby } from "@/lib/ruby";
-import { computeBookmarkMarks, computeWorkMarks, mergeMarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
+import { computeBookmarkMarks, computeWorkMarks, mergeMarks, rehomeBookmarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
 import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
 import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
@@ -463,7 +463,10 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     }
   }, [memoFor, work]);
 
-  const workBookmarks = useMemo(() => getWorkBookmarks(work.work_id), [getWorkBookmarks, work.work_id]);
+  const workBookmarks = useMemo(
+    () => rehomeBookmarks(getWorkBookmarks(work.work_id), work.sections),
+    [getWorkBookmarks, work.work_id, work.sections],
+  );
   const [jumpToBookmarkId, setJumpToBookmarkId] = useState<string | null>(null);
 
 
@@ -668,7 +671,14 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     if (!c || totalChars < 600) return; // 1〜2 画面で終わる短い作品には挟まない
     if (cur) {
       const here = orderOf(c, linesByKind[c.kind]);
-      const there = orderOf({ si: cur.sectionIndex, li: cur.line, offset: cur.offset }, linesByKind[cur.text]);
+      // 章を組み直したあとは、覚えた番号の章と今の章がずれるので、いまの本文での位置で比べる
+      const curLines = linesByKind[cur.text];
+      const at = locateShiori(cur, curLines.map(() => cur.text), curLines);
+      const there = at
+        ? orderOf(at, curLines)
+        : cur.sectionIndex < curLines.length
+          ? orderOf({ si: cur.sectionIndex, li: cur.line, offset: cur.offset }, curLines)
+          : -1;
       if (here <= there) return keep(); // 読み返していた: 栞は先へだけ進む
     } else if (c.atStart) {
       return; // 最初の画面だけ見て離れた

@@ -397,6 +397,39 @@ function dropCutReading(excerpt: string): string {
 }
 
 /**
+ * 章を組み直した作品で、付箋の文が覚えた番号の章になければ、いまその文がある章に直して返す
+ * （保存しているものは書き換えない）。見つからない付箋はそのまま返す。
+ */
+export function rehomeBookmarks(
+  bookmarks: Bookmark[],
+  sections: { readable?: string | null; original: string }[],
+): Bookmark[] {
+  const cache = new Map<number, string[]>();
+  const textsOf = (si: number) => {
+    let t = cache.get(si);
+    if (!t) {
+      const sec = sections[si];
+      t = [sec.readable, sec.original].filter((x): x is string => !!x).map((x) => joinLines(x.split("\n")).text);
+      cache.set(si, t);
+    }
+    return t;
+  };
+  return bookmarks.map((b) => {
+    const needle = normalize(dropCutReading(b.excerpt), true);
+    if (needle.length < 4) return b;
+    const has = (si: number) => textsOf(si).some((t) => t.includes(needle));
+    if (b.sectionIndex >= 0 && b.sectionIndex < sections.length && has(b.sectionIndex)) return b;
+    let best = -1;
+    for (let si = 0; si < sections.length; si++) {
+      if (si === b.sectionIndex || !has(si)) continue;
+      if (best < 0 || Math.abs(si - b.sectionIndex) < Math.abs(best - b.sectionIndex)) best = si;
+    }
+    // 行の番号は前の章の中のものなので、位置は捨てて文で探す
+    return best < 0 ? b : { ...b, sectionIndex: best, range: undefined };
+  });
+}
+
+/**
  * 付箋の印。貼った位置があって、いまの本文でもそこに同じ文があれば、その位置に置く。
  * そうでなければ、付箋の文を章の中から探して最初の 1 か所に置く。
  */
