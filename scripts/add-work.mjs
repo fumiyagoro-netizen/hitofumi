@@ -401,7 +401,7 @@ ${snippet}`
   );
 
   const charCount = dropRubyMarks(text).length; // ルビの｜は数えない
-  const readingTimeMin = Math.round(charCount / 600);
+  const readingTimeMin = Math.max(1, Math.round(charCount / 400));
 
   console.log(`  タイトル: ${result.title}`);
   console.log(`  著者: ${result.author}`);
@@ -1561,7 +1561,7 @@ async function main() {
           author: hintAuthor,
           year: 0,
           char_count: charCount,
-          reading_time_min: Math.max(1, Math.round(charCount / 600)),
+          reading_time_min: Math.max(1, Math.round(charCount / 400)),
         };
       }
     } else {
@@ -1587,7 +1587,7 @@ async function main() {
     }
     // 文字数はreadableではなくoriginalベース（ルビの｜は数えない）
     metadata.char_count = dropRubyMarks(fullText).length;
-    metadata.reading_time_min = Math.max(1, Math.round(metadata.char_count / 600));
+    metadata.reading_time_min = Math.max(1, Math.round(metadata.char_count / 400));
     await sleep(RATE_LIMIT_MS);
 
     // Step 3: セクション分割（readableテキストベース）

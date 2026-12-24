@@ -589,7 +589,7 @@ function processChapter(chapter) {
 
   // Calculate reading time
   const charCount = sectionTexts.reduce((sum, s) => sum + s.length, 0);
-  const readingTimeMin = Math.ceil(charCount / 600);
+  const readingTimeMin = Math.max(1, Math.round(charCount / 400));
 
   const info = CHAPTER_INFO[num];
 
