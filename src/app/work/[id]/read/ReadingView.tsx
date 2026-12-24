@@ -889,9 +889,14 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
 
           {/* 読み終えたら */}
           <section data-reader-end className="mt-24 border-t border-ink pt-10">
-            <p className="text-[13px] text-mute">読み終えました</p>
+            <p className="text-[13px] text-mute">{work.partial ? "載せているのは、ここまでです" : "読み終えました"}</p>
             <p className="sentence mt-2 text-[30px] font-extrabold leading-[1.4] lg:text-[38px]">『{work.title}』</p>
             <p className="mt-2 text-[14px] text-mute">{work.author}</p>
+            {work.partial && (
+              <a href={work.partial.url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-block text-[14px] font-bold underline decoration-line underline-offset-[6px] hover:decoration-ink">
+                続きを青空文庫で読む
+              </a>
+            )}
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href={`/work/${work.work_id}`} className="btn btn-solid sm:min-w-[220px]">

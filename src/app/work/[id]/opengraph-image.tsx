@@ -24,7 +24,7 @@ export default async function Image({
 
   return ogImage({
     label: work.genre,
-    footer: "あらすじと一文、全文が読めます",
+    footer: work.partial ? "あらすじと一文、冒頭が読めます" : "あらすじと一文、全文が読めます",
     text: work.genre + work.title + sub + quote + "「」",
     body: (
       <div style={{ display: "flex", flexDirection: "column" }}>

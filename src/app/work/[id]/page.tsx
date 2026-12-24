@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const work = getWork(id);
   if (!work) return { title: "作品が見つかりません" };
 
-  const title = `『${work.title}』のあらすじと名言 — ${work.author}｜全文無料`;
-  const description = `${work.one_line} ${work.author}『${work.title}』のあらすじ・名言・格言${work.punchlines.length}選と全文が無料で読める。${work.summary.slice(0, 80)}`;
+  const title = `『${work.title}』のあらすじと名言 — ${work.author}｜${work.partial ? "冒頭を無料で読む" : "全文無料"}`;
+  const description = `${work.one_line} ${work.author}『${work.title}』のあらすじ・名言・格言${work.punchlines.length}選と${work.partial ? "冒頭" : "全文"}が無料で読める。${work.summary.slice(0, 80)}`;
 
   return {
     title,

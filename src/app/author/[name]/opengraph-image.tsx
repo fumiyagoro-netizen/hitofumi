@@ -30,7 +30,7 @@ export default async function Image({
 
   return ogImage({
     label: "作家",
-    footer: `${entry.works.length}作品の全文と一文が読めます`,
+    footer: `${entry.works.length}作品の${entry.works.some((w) => w.partial) ? "本文" : "全文"}と一文が読めます`,
     text: name + kana + description,
     body: (
       <div style={{ display: "flex", flexDirection: "column" }}>

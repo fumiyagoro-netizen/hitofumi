@@ -138,6 +138,15 @@ export default function WorkSummaryView({ work, guide }: Props) {
         <div>
           <section>
             <p className="sentence text-[21px] font-bold leading-[1.7] lg:text-[26px]">{work.one_line}</p>
+            {work.partial && (
+              <p className="mt-6 max-w-[38em] text-[14px] leading-[1.9] text-mute">
+                本文は、{work.partial.until}を載せています。続きは
+                <a href={work.partial.url} target="_blank" rel="noopener noreferrer" className="text-ink underline decoration-line underline-offset-[5px] hover:decoration-ink">
+                  青空文庫
+                </a>
+                で読めます。
+              </p>
+            )}
             <h2 className="mt-10 text-[15px] font-black">あらすじ</h2>
             <p className="mt-3 max-w-[38em] text-[15px] leading-[2.05] lg:text-[16px]">{work.summary}</p>
           </section>

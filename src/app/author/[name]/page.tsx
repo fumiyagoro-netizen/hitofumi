@@ -23,9 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const info = getAuthorInfo(name);
   const workTitles = entry.works.slice(0, 3).map((w) => `『${w.title}』`).join("");
   const title = `${name}の名言・格言と作品一覧 — ${workTitles}の名言が読める`;
+  const text = entry.works.some((w) => w.partial) ? "本文" : "全文";
   const description = info
-    ? `${info.description.slice(0, 80)} ${name}の代表作${workTitles}など${entry.works.length}作品の名言・格言・名文と全文が無料で読める。`
-    : `${name}の名言・格言・名文と作品${entry.works.length}点の全文が無料で読める。`;
+    ? `${info.description.slice(0, 80)} ${name}の代表作${workTitles}など${entry.works.length}作品の名言・格言・名文と${text}が無料で読める。`
+    : `${name}の名言・格言・名文と作品${entry.works.length}点の${text}が無料で読める。`;
 
   return {
     title,

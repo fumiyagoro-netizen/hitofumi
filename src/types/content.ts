@@ -40,6 +40,8 @@ export interface WorkMeta {
   gradient: [string, string];
   genre: Genre;
   tags?: string[];
+  /** 本文を途中までしか載せていない作品だけが持つ。until は「〜まで」の形 */
+  partial?: { until: string; url: string };
 }
 
 /** 作品データ（読書ページ用） */

@@ -1003,9 +1003,14 @@ export default function VerticalReader({
         >
           <div className="mx-auto w-full max-w-[560px]">
             <div className="border-t border-ink pt-8">
-              <p className="text-[13px] text-mute">読み終えました</p>
+              <p className="text-[13px] text-mute">{work.partial ? "載せているのは、ここまでです" : "読み終えました"}</p>
               <p className="sentence mt-2 text-[28px] font-extrabold leading-[1.4]">『{work.title}』</p>
               <p className="mt-1 text-[14px] text-mute">{work.author}</p>
+              {work.partial && (
+                <a href={work.partial.url} target="_blank" rel="noopener noreferrer" className="mt-5 inline-block text-[14px] font-bold underline decoration-line underline-offset-[6px]">
+                  続きを青空文庫で読む
+                </a>
+              )}
             </div>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
