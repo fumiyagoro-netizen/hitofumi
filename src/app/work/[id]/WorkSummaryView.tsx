@@ -148,7 +148,11 @@ export default function WorkSummaryView({ work, guide }: Props) {
               </p>
             )}
             <h2 className="mt-10 text-[15px] font-black">あらすじ</h2>
-            <p className="mt-3 max-w-[38em] text-[15px] leading-[2.05] lg:text-[16px]">{work.summary}</p>
+            <div className="mt-3 max-w-[38em] space-y-4 text-[15px] leading-[2.05] lg:text-[16px]">
+              {work.summary.split(/\n+/).map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
           </section>
 
           {guide && <GuideStory guide={guide} />}

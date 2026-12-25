@@ -41,6 +41,22 @@ import ningenisuGuide from "@/data/guides/ningenisu.json";
 import toujurouGuide from "@/data/guides/toujurou.json";
 import takekurabeGuide from "@/data/guides/takekurabe.json";
 import midaregamiGuide from "@/data/guides/midaregami.json";
+import merosGuide from "@/data/guides/meros.json";
+import gongitsuneGuide from "@/data/guides/gongitsune.json";
+import dendenGuide from "@/data/guides/denden.json";
+import chumonnoGuide from "@/data/guides/chumonno.json";
+import yabunonakaGuide from "@/data/guides/yabunonaka.json";
+import senninGuide from "@/data/guides/sennin.json";
+import jigokuhenGuide from "@/data/guides/jigokuhen.json";
+import meijindenGuide from "@/data/guides/meijinden.json";
+import katachiGuide from "@/data/guides/katachi.json";
+import fugakuGuide from "@/data/guides/fugaku.json";
+import asaGuide from "@/data/guides/asa.json";
+import viyonnotGuide from "@/data/guides/viyonnot.json";
+import hazakuraGuide from "@/data/guides/hazakura.json";
+import kokyoGuide from "@/data/guides/kokyo.json";
+import kyojinGuide from "@/data/guides/kyojin.json";
+import maihimeGuide from "@/data/guides/maihime.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -475,6 +491,22 @@ const guides: Record<string, WorkGuide> = {
   toujurou: toujurouGuide as WorkGuide,
   takekurabe: takekurabeGuide as WorkGuide,
   midaregami: midaregamiGuide as WorkGuide,
+  meros: merosGuide as WorkGuide,
+  gongitsune: gongitsuneGuide as WorkGuide,
+  denden: dendenGuide as WorkGuide,
+  chumonno: chumonnoGuide as WorkGuide,
+  yabunonaka: yabunonakaGuide as WorkGuide,
+  sennin: senninGuide as WorkGuide,
+  jigokuhen: jigokuhenGuide as WorkGuide,
+  meijinden: meijindenGuide as WorkGuide,
+  katachi: katachiGuide as WorkGuide,
+  fugaku: fugakuGuide as WorkGuide,
+  asa: asaGuide as WorkGuide,
+  viyonnot: viyonnotGuide as WorkGuide,
+  hazakura: hazakuraGuide as WorkGuide,
+  kokyo: kokyoGuide as WorkGuide,
+  kyojin: kyojinGuide as WorkGuide,
+  maihime: maihimeGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {

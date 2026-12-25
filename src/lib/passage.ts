@@ -371,7 +371,7 @@ export function findPassage(
     const margin = best.total - second;
     // 覚えた場所がわからないとき（位置のない古い付箋）は、はっきり合うときだけ
     const sure = aims.length
-      ? best.score >= 0.6 || (best.score >= 0.42 && margin >= 0.06) || (best.score >= 0.3 && margin >= 0.12)
+      ? best.score >= 0.6 || (best.score >= 0.42 && margin >= 0.06) || (best.score >= 0.24 && margin >= 0.09)
       : best.score >= 0.7 || (best.score >= 0.5 && margin >= 0.15);
     const maybe = nearest && aims.length > 0 && !guess && best.score >= 0.15 && farness(best.at, aims, reach) <= FAR * 0.5;
     if (!sure && !maybe) continue;
