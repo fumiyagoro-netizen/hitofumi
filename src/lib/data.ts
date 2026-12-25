@@ -143,6 +143,18 @@ import chijinGuide from "@/data/guides/chijin.json";
 import jusanyaGuide from "@/data/guides/jusanya.json";
 import nigorieGuide from "@/data/guides/nigorie.json";
 import rogiShoGuide from "@/data/guides/rogi_sho.json";
+import momotaroGuide from "@/data/guides/momotaro.json";
+import sarukaniGuide from "@/data/guides/sarukani.json";
+import akairousokuGuide from "@/data/guides/akairousoku.json";
+import akaifuneGuide from "@/data/guides/akaifune.json";
+import kimiShinitamouKotoNakareGuide from "@/data/guides/kimi_shinitamou_koto_nakare.json";
+import outouGuide from "@/data/guides/outou.json";
+import ougonfukeiGuide from "@/data/guides/ougonfukei.json";
+import chikukendanGuide from "@/data/guides/chikukendan.json";
+import aruahouGuide from "@/data/guides/aruahou.json";
+import kitsuneGuide from "@/data/guides/kitsune.json";
+import kamifusenGuide from "@/data/guides/kamifusen.json";
+import haeGuide from "@/data/guides/hae.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -679,6 +691,18 @@ const guides: Record<string, WorkGuide> = {
   jusanya: jusanyaGuide as WorkGuide,
   nigorie: nigorieGuide as WorkGuide,
   rogi_sho: rogiShoGuide as WorkGuide,
+  momotaro: momotaroGuide as WorkGuide,
+  sarukani: sarukaniGuide as WorkGuide,
+  akairousoku: akairousokuGuide as WorkGuide,
+  akaifune: akaifuneGuide as WorkGuide,
+  kimi_shinitamou_koto_nakare: kimiShinitamouKotoNakareGuide as WorkGuide,
+  outou: outouGuide as WorkGuide,
+  ougonfukei: ougonfukeiGuide as WorkGuide,
+  chikukendan: chikukendanGuide as WorkGuide,
+  aruahou: aruahouGuide as WorkGuide,
+  kitsune: kitsuneGuide as WorkGuide,
+  kamifusen: kamifusenGuide as WorkGuide,
+  hae: haeGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
