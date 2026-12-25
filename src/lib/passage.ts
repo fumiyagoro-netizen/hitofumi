@@ -326,6 +326,8 @@ const NEARBY = 0.08;
 const NEARBY_REACH = 800;
 /** 栞を、覚えた場所から遠く離れたところに戻してよい点（これより低ければ見つからなかったことにし、読んだ割合で開く） */
 const FAR_SCORE = 0.5;
+/** 覚えた段落の中だけで探すときに、同じ段落だと認める点（章のほかのどの段落よりも似ていることも要る） */
+const SAME_LINE_SCORE = 0.15;
 
 /**
  * text（画面に見えている字の抜き書き）に当たるところを探す。
@@ -398,7 +400,38 @@ export function findPassage(
     if (sure) return found;
     guess = found;
   }
-  return guess;
+  return guess ?? (own && hint.li != null ? inSameLine(body, context, sectionLines, flat, hint.si, hint.li) : null);
+}
+
+/**
+ * 言い回しがすっかり変わって文では見つからないとき、覚えた段落の中だけを、覚えている前後の字を全部使って探す。
+ * 段落の数と順番を変えずに文を書き直した本文のため。段落がずれていれば、章のほかの段落のほうが似るので、null になる
+ */
+function inSameLine(
+  body: string,
+  context: PassageContext | undefined,
+  sectionLines: string[][],
+  flat: Flat,
+  si: number,
+  li: number,
+): Passage | null {
+  // 章の段落ごとの、比べる字の範囲
+  const spans: [number, number][] = [];
+  let raw = flat.starts[si];
+  for (const line of sectionLines[si]) {
+    spans.push([countBefore(flat, raw), countBefore(flat, raw + line.length)]);
+    raw += line.length + 1;
+  }
+  if (!spans[li]) return null;
+  const [from, to] = spans[li];
+  const before = foldText(context?.before ?? "");
+  const needle = Uint16Array.from(before + body + foldText(context?.after ?? ""), (c) => c.charCodeAt(0));
+  if (to - from < 4) return null;
+  const scoreIn = ([a, b]: [number, number]) => bestWindow(needle, flat.codes, a, b, [], 1).best?.score ?? 0;
+  const score = scoreIn(spans[li]);
+  if (score < SAME_LINE_SCORE || spans.some((span, i) => i !== li && scoreIn(span) > score)) return null;
+  const a = align(needle, flat.codes, from, to, before.length, before.length + body.length);
+  return a && a.end > a.start ? toPassage(sectionLines, flat, a.start, a.end - 1, score) : null;
 }
 
 /** 端が文や句の切れ目のすぐそばなら、切れ目に合わせる */
