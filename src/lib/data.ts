@@ -97,6 +97,22 @@ import akikoShihenGuide from "@/data/guides/akiko_shihen.json";
 import hakaiGuide from "@/data/guides/hakai.json";
 import doryokuGuide from "@/data/guides/doryoku.json";
 import faustGuide from "@/data/guides/faust.json";
+import kagiGuide from "@/data/guides/kagi.json";
+import genji22Guide from "@/data/guides/genji_22.json";
+import genji27Guide from "@/data/guides/genji_27.json";
+import genji28Guide from "@/data/guides/genji_28.json";
+import genji30Guide from "@/data/guides/genji_30.json";
+import genji32Guide from "@/data/guides/genji_32.json";
+import genji04Guide from "@/data/guides/genji_04.json";
+import genji05Guide from "@/data/guides/genji_05.json";
+import genji06Guide from "@/data/guides/genji_06.json";
+import genji08Guide from "@/data/guides/genji_08.json";
+import genji09Guide from "@/data/guides/genji_09.json";
+import genji10Guide from "@/data/guides/genji_10.json";
+import genji12Guide from "@/data/guides/genji_12.json";
+import genji13Guide from "@/data/guides/genji_13.json";
+import genji15Guide from "@/data/guides/genji_15.json";
+import genji18Guide from "@/data/guides/genji_18.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -587,6 +603,22 @@ const guides: Record<string, WorkGuide> = {
   hakai: hakaiGuide as WorkGuide,
   doryoku: doryokuGuide as WorkGuide,
   faust: faustGuide as WorkGuide,
+  kagi: kagiGuide as WorkGuide,
+  genji_22: genji22Guide as WorkGuide,
+  genji_27: genji27Guide as WorkGuide,
+  genji_28: genji28Guide as WorkGuide,
+  genji_30: genji30Guide as WorkGuide,
+  genji_32: genji32Guide as WorkGuide,
+  genji_04: genji04Guide as WorkGuide,
+  genji_05: genji05Guide as WorkGuide,
+  genji_06: genji06Guide as WorkGuide,
+  genji_08: genji08Guide as WorkGuide,
+  genji_09: genji09Guide as WorkGuide,
+  genji_10: genji10Guide as WorkGuide,
+  genji_12: genji12Guide as WorkGuide,
+  genji_13: genji13Guide as WorkGuide,
+  genji_15: genji15Guide as WorkGuide,
+  genji_18: genji18Guide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
