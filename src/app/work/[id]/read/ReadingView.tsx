@@ -672,6 +672,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         );
       }
       setHCue(null);
+      // 飛んだ先で切りかえたときの動きは、読み進めたことにしない（栞は飛ぶ前のところのまま）
+      if (jumpRef.current) jumpRef.current.baseY = null;
     }
     resumeRef.current = target;
     switchedRef.current = !!target;

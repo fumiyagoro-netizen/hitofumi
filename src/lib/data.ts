@@ -90,6 +90,13 @@ import kurotokageGuide from "@/data/guides/kurotokage.json";
 import byoushouRokushakuGuide from "@/data/guides/byoushou_rokushaku.json";
 import jinseiGuide from "@/data/guides/jinsei.json";
 import shousatGuide from "@/data/guides/shousat.json";
+import fukuoGuide from "@/data/guides/fukuo.json";
+import gendairongoGuide from "@/data/guides/gendairongo.json";
+import rongomonoGuide from "@/data/guides/rongomono.json";
+import akikoShihenGuide from "@/data/guides/akiko_shihen.json";
+import hakaiGuide from "@/data/guides/hakai.json";
+import doryokuGuide from "@/data/guides/doryoku.json";
+import faustGuide from "@/data/guides/faust.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -573,6 +580,13 @@ const guides: Record<string, WorkGuide> = {
   byoushou_rokushaku: byoushouRokushakuGuide as WorkGuide,
   jinsei: jinseiGuide as WorkGuide,
   shousat: shousatGuide as WorkGuide,
+  fukuo: fukuoGuide as WorkGuide,
+  gendairongo: gendairongoGuide as WorkGuide,
+  rongomono: rongomonoGuide as WorkGuide,
+  akiko_shihen: akikoShihenGuide as WorkGuide,
+  hakai: hakaiGuide as WorkGuide,
+  doryoku: doryokuGuide as WorkGuide,
+  faust: faustGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
