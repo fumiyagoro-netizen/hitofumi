@@ -129,6 +129,20 @@ import torokkoGuide from "@/data/guides/torokko.json";
 import gaucheGuide from "@/data/guides/gauche.json";
 import sakuranomoriGuide from "@/data/guides/sakuranomori.json";
 import kokoroGuide from "@/data/guides/kokoro.json";
+import botchanGuide from "@/data/guides/botchan.json";
+import kusamakuraGuide from "@/data/guides/kusamakura.json";
+import wagahaiGuide from "@/data/guides/wagahai.json";
+import sorekaraGuide from "@/data/guides/sorekara.json";
+import shayoGuide from "@/data/guides/shayo.json";
+import joseitoGuide from "@/data/guides/joseito.json";
+import kakekomiuttaeGuide from "@/data/guides/kakekomiuttae.json";
+import kazenomatasaburoGuide from "@/data/guides/kazenomatasaburo.json";
+import riryoGuide from "@/data/guides/riryo.json";
+import kazetachinuGuide from "@/data/guides/kazetachinu.json";
+import chijinGuide from "@/data/guides/chijin.json";
+import jusanyaGuide from "@/data/guides/jusanya.json";
+import nigorieGuide from "@/data/guides/nigorie.json";
+import rogiShoGuide from "@/data/guides/rogi_sho.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -651,6 +665,20 @@ const guides: Record<string, WorkGuide> = {
   gauche: gaucheGuide as WorkGuide,
   sakuranomori: sakuranomoriGuide as WorkGuide,
   kokoro: kokoroGuide as WorkGuide,
+  botchan: botchanGuide as WorkGuide,
+  kusamakura: kusamakuraGuide as WorkGuide,
+  wagahai: wagahaiGuide as WorkGuide,
+  sorekara: sorekaraGuide as WorkGuide,
+  shayo: shayoGuide as WorkGuide,
+  joseito: joseitoGuide as WorkGuide,
+  kakekomiuttae: kakekomiuttaeGuide as WorkGuide,
+  kazenomatasaburo: kazenomatasaburoGuide as WorkGuide,
+  riryo: riryoGuide as WorkGuide,
+  kazetachinu: kazetachinuGuide as WorkGuide,
+  chijin: chijinGuide as WorkGuide,
+  jusanya: jusanyaGuide as WorkGuide,
+  nigorie: nigorieGuide as WorkGuide,
+  rogi_sho: rogiShoGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
