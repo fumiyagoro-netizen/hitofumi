@@ -56,6 +56,10 @@ for (const f of files) {
     continue;
   }
   if (g.work_id !== id) problems.push(`${where}: work_id が "${g.work_id}"（ファイル名と違う）`);
+  // 段落の並びで書くもの。1つの文字列で書くと、ビルドの型の点検で止まる
+  for (const k of ["characters", "ending", "highlights", "background", "related", "sources"]) {
+    if (g[k] !== undefined && !Array.isArray(g[k])) problems.push(where + ": " + k + " が並び（[]）になっていない");
+  }
   const text = textOf(id);
   if (!text) {
     problems.push(`${where}: 作品データ works/${id}.json がない`);
