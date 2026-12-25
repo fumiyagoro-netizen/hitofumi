@@ -61,7 +61,7 @@ for (const f of files) {
     problems.push(`${where}: 作品データ works/${id}.json がない`);
     continue;
   }
-  if (!new RegExp(`\\b${id}Guide\\b`).test(dataTs)) problems.push(`${where}: src/lib/data.ts の guides に載っていない`);
+  if (!new RegExp(`^\\s*${id}: \\w+Guide as WorkGuide`, "m").test(dataTs)) problems.push(`${where}: src/lib/data.ts の guides に載っていない`);
   if (!g.highlights?.length) problems.push(`${where}: 読みどころが空`);
   if (!g.background?.length) problems.push(`${where}: 書かれた時代と背景が空`);
 

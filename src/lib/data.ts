@@ -57,6 +57,17 @@ import hazakuraGuide from "@/data/guides/hazakura.json";
 import kokyoGuide from "@/data/guides/kokyo.json";
 import kyojinGuide from "@/data/guides/kyojin.json";
 import maihimeGuide from "@/data/guides/maihime.json";
+import koyahijiriGuide from "@/data/guides/koyahijiri.json";
+import gyofukukiGuide from "@/data/guides/gyofukuki.json";
+import chichiKaeruGuide from "@/data/guides/chichi_kaeru.json";
+import hakuchiGuide from "@/data/guides/hakuchi.json";
+import meotozenzaiGuide from "@/data/guides/meotozenzai.json";
+import hagurumaGuide from "@/data/guides/haguruma.json";
+import kappaGuide from "@/data/guides/kappa.json";
+import gesakuzanmaiGuide from "@/data/guides/gesakuzanmai.json";
+import onshuGuide from "@/data/guides/onshu.json";
+import usherGuide from "@/data/guides/usher.json";
+import rinjikyukoGuide from "@/data/guides/rinjikyuko.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -507,6 +518,17 @@ const guides: Record<string, WorkGuide> = {
   kokyo: kokyoGuide as WorkGuide,
   kyojin: kyojinGuide as WorkGuide,
   maihime: maihimeGuide as WorkGuide,
+  koyahijiri: koyahijiriGuide as WorkGuide,
+  gyofukuki: gyofukukiGuide as WorkGuide,
+  chichi_kaeru: chichiKaeruGuide as WorkGuide,
+  hakuchi: hakuchiGuide as WorkGuide,
+  meotozenzai: meotozenzaiGuide as WorkGuide,
+  haguruma: hagurumaGuide as WorkGuide,
+  kappa: kappaGuide as WorkGuide,
+  gesakuzanmai: gesakuzanmaiGuide as WorkGuide,
+  onshu: onshuGuide as WorkGuide,
+  usher: usherGuide as WorkGuide,
+  rinjikyuko: rinjikyukoGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
