@@ -68,6 +68,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   // ── 栞 ──
   /** 横読みで、開いたときに一度だけ開く位置 */
   const resumeRef = useRef<ShioriPos | null>(null);
+  /** 「読みやすく」の切りかえで開き直すとき（栞ではないので、栞は見せない） */
+  const switchedRef = useRef(false);
   /** 縦読みで、開いたときに一度だけ開く位置 */
   const [vResume, setVResume] = useState<ShioriPos | null>(null);
   /** 栞を挟む候補（画面のいちばん上の字）。読む画面を離れたときに、条件に合えば栞にする */
@@ -354,7 +356,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       settle();
     };
     // 栞の行を画面の上へ出して、その行の右の端に栞を一瞬挟む
-    const openAtShiori = (t: ShioriPos) => {
+    const openAtShiori = (t: ShioriPos, showCue: boolean) => {
       const main = horizontalRef.current;
       const line = sectionLines[t.si]?.[t.li];
       if (!main || line == null) return false;
@@ -364,6 +366,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       const head = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
       window.scrollTo(0, Math.max(0, found.rect.top + window.scrollY - head - 28));
       settle();
+      if (!showCue) return true;
       requestAnimationFrame(() => {
         const again = shioriRect(main, t, line, ranges);
         if (cancelled || !again) return;
@@ -385,11 +388,13 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     const timer = setTimeout(() => {
       paintHorizontalProgress(progressRef.current);
       const target = resumeRef.current;
+      const showCue = !switchedRef.current;
       resumeRef.current = null;
+      switchedRef.current = false;
       if (!target) return restoreRatio();
       // 字の形が決まってから測る
       const go = () => {
-        if (!cancelled && !openAtShiori(target)) restoreRatio();
+        if (!cancelled && !openAtShiori(target, showCue)) restoreRatio();
       };
       if (document.fonts?.ready) document.fonts.ready.then(go, go);
       else go();
@@ -651,6 +656,28 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     };
   }, [sectionLines, sectionKinds, workMarks, fontSize]);
 
+  /** 「読みやすく」の切りかえ: 画面のいちばん上の文と同じ所を、切りかえた先の本文で開く（％で合わせると、長い作品では何画面もずれる） */
+  const handleReadableSwitch = useCallback(() => {
+    const next = !readable;
+    let target: ShioriPos | null = null;
+    if (directionRef.current === "horizontal") {
+      captureTop();
+      const c = candidateRef.current;
+      if (c && !c.atStart && !finishedRef.current) {
+        const kinds = sections.map((sec): TextKind => (next && sec.readable ? "readable" : "original"));
+        target = locateShiori(
+          { workId: work.work_id, text: c.kind, sectionIndex: c.si, line: c.li, offset: c.offset, excerpt: c.excerpt, lead: c.lead, context: c.context, ratio: c.ratio, updatedAt: 0 },
+          kinds,
+          linesByKind[next ? "readable" : "original"],
+        );
+      }
+      setHCue(null);
+    }
+    resumeRef.current = target;
+    switchedRef.current = !!target;
+    setReadable(next);
+  }, [readable, captureTop, sections, linesByKind, work.work_id]);
+
   const persistShiori = useCallback(() => {
     const cur = getShiori(work.work_id);
     // 栞を動かさないときは、「読んだところ」も栞のところに戻しておく（作品ページ・ホームの％と、開く場所をそろえる）
@@ -836,7 +863,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         {hasReadable && (
           <button
             type="button"
-            onClick={() => setReadable(!readable)}
+            onClick={handleReadableSwitch}
             aria-pressed={readable}
             className="chip !h-9 !px-3"
           >
