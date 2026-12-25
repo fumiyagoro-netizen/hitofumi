@@ -176,6 +176,8 @@ import genji07Guide from "@/data/guides/genji_07.json";
 import genji19Guide from "@/data/guides/genji_19.json";
 import genji14Guide from "@/data/guides/genji_14.json";
 import genji31Guide from "@/data/guides/genji_31.json";
+import genji02Guide from "@/data/guides/genji_02.json";
+import genji21Guide from "@/data/guides/genji_21.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -745,6 +747,8 @@ const guides: Record<string, WorkGuide> = {
   genji_19: genji19Guide as WorkGuide,
   genji_14: genji14Guide as WorkGuide,
   genji_31: genji31Guide as WorkGuide,
+  genji_02: genji02Guide as WorkGuide,
+  genji_21: genji21Guide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
