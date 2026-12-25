@@ -32,6 +32,8 @@ const ids = args.length
 /** 1 作品・1 本文あたりに試す数 */
 const PER = 60;
 const PASS = 0.95;
+/** 栞が正しい段落に戻っていれば許す、位置のずれ（字）。文を並べかえた書き直しでは、正解の位置そのものが幅を持つ。読む画面の 1 枚より短い */
+const SAME_LINE_OFF = 100;
 /** 行の頭に来ない字。本文は禁則（line-break: strict）で組むので、栞がこの字から始まることはない */
 const NOT_AT_LINE_HEAD = /[、。，．・：；！？!?」』）〕］｝〉》】ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶゝゞヽヾ々…‥]/;
 
@@ -182,7 +184,8 @@ for (const id of ids) {
           };
           const r = locateShiori(s, kinds, now.lines);
           n.shiori++;
-          if (r && Math.abs(now.indexOf(r.si, r.li, r.offset) - place) <= 40) n.shioriOk++;
+          const off = r ? Math.abs(now.indexOf(r.si, r.li, r.offset) - place) : Infinity;
+          if (off <= (r && r.li === now.li[place] && r.si === now.si[place] ? SAME_LINE_OFF : 40)) n.shioriOk++;
           else misses.push(`栞「${excerpt.slice(0, 24)}」`);
         }
 
