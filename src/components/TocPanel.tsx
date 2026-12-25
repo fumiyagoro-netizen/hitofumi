@@ -3,6 +3,9 @@
 import { useLayoutEffect, useRef } from "react";
 import BottomSheet from "@/components/BottomSheet";
 
+/** 題が「一」「二」のように番号だけの章（番号を二重に出さない） */
+export const isNumberTitle = (title: string) => /^[一二三四五六七八九十百]+$/.test(title);
+
 interface Props {
   titles: string[];
   /** いま読んでいる章 */
@@ -47,7 +50,7 @@ export default function TocPanel({ titles, current, workTitle, onClose, onJumpTo
               aria-current={i === current ? "location" : undefined}
               className="press flex w-full items-baseline gap-3 py-3.5 text-left"
             >
-              <span className="num w-6 shrink-0 text-[13px] text-mute">{i + 1}</span>
+              {!isNumberTitle(title) && <span className="num w-6 shrink-0 text-[13px] text-mute">{i + 1}</span>}
               <span className={`min-w-0 flex-1 font-mincho text-[16px] leading-[1.6] ${i === current ? "font-bold" : ""}`}>{title}</span>
               {i === current && <span className="shrink-0 text-[12px] font-bold text-mute">いまここ</span>}
             </button>

@@ -10,7 +10,7 @@ import WorkRow from "@/components/WorkRow";
 import VerticalReader from "@/components/VerticalReader";
 import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
-import TocPanel from "@/components/TocPanel";
+import TocPanel, { isNumberTitle } from "@/components/TocPanel";
 import { blankLinesMatter } from "@/lib/blank-lines";
 import { renderWithRuby } from "@/lib/ruby";
 import { computeBookmarkMarks, computeWorkMarks, mergeMarks, rehomeBookmarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
@@ -953,7 +953,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 data-section-head
                 className="-mx-2 mb-7 flex items-baseline gap-3 rounded-md border-b border-line px-2 pt-1 pb-3 transition-colors duration-300"
               >
-                <span className="num shrink-0 text-[13px] text-mute">{si + 1}</span>
+                {!isNumberTitle(sec.title) && <span className="num shrink-0 text-[13px] text-mute">{si + 1}</span>}
                 <h2 className="min-w-0 font-mincho text-[17px] font-bold leading-[1.5]">{sec.title}</h2>
                 {punchlineCountBySection[si] > 0 && (
                   <span className="ml-auto shrink-0 text-[12px] font-bold text-mute" title="この章にある一文の数">
