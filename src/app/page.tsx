@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import { getThemeShelfBriefs, getAllWorkBriefs, getAllAuthorBriefs, getOpeningBriefs, getAllPunchlineBriefs } from "@/lib/data";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
 import HomeView from "@/components/HomeView";
 import JsonLd from "@/components/JsonLd";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default function Home() {
   // 全作品・全一文を画面に渡すので、あらすじ・一文の背景などの長い文を省いた軽いデータを使う

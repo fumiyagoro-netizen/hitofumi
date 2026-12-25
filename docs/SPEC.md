@@ -357,6 +357,13 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 
 ---
 
+### 検索エンジンへの見せ方
+
+- **正規URL（canonical）はページごとに書く。** `layout.tsx` には書かない（書くと、自分の正規URLを持たないページがすべて「本物はトップページ」と名乗ってしまう。2026-12-25 まで読むページ 175 件がそうなっていた）
+- **読むページ（`/work/[id]/read`）は、最初のHTMLに原文の全文を入れる。** 初めて開いた人が見るものと同じ中身にする。栞・縦読み・字の大きさの設定がある人には、設定を当てるまで本文を隠す（`<html data-resuming>`、`layout.tsx` のスクリプトと `globals.css`）
+- **自分の記録を見るページ（統計・本棚・履歴・お気に入り）と「一文の背景」は、検索に出さない**（noindex）
+- **サイトマップの直した日（lastmod）は、中身が変わった日だけを書く。** ファイルの日付は公開のたびに新しくなるので使わない。日付は `src/data/updated.json` にあり、`node scripts/update-dates.mjs` が、中身の変わったページだけを今日にする。ページの作りを大きく変えたときは `src/app/sitemap.ts` の `DESIGN_CHANGED` などを直す
+
 ## 9. 主要コンポーネント
 
 ### 9.1 HomeView
@@ -905,6 +912,7 @@ readableは「解説」でも「要約」でもなく**「作品そのもの」*
    node scripts/validate-works.mjs [work_id]
    node scripts/check-ruby.mjs [work_id]   # ルビが違う字にかかっていないか（§11.1）
    node scripts/check-marks.mjs            # 本文を直したとき: 読者の栞・付箋が元の所に戻るか（§11.2）
+   node scripts/update-dates.mjs           # 直した作品・一文・読みどころの日付を今日にする（サイトマップ用、§8）
    ```
 
 9. **ビルド・デプロイ**

@@ -1,118 +1,76 @@
 import type { MetadataRoute } from "next";
-import { statSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary } from "@/lib/data";
+import updated from "@/data/updated.json";
 
-/** Get the mtime of a work JSON file */
-function getWorkFileDate(workId: string): Date {
-  try {
-    const filePath = join(process.cwd(), "src/data/works", `${workId}.json`);
-    return statSync(filePath).mtime;
-  } catch {
-    return new Date("2026-04-01");
-  }
-}
+/**
+ * 直した日（lastModified）は、中身が本当に変わった日だけを書く。
+ * ファイルの日付は公開のたびに新しくなるので使わない（全ページが「今日直した」になり、Google が日付を信用しなくなる）。
+ * 日付は scripts/update-dates.mjs が src/data/updated.json に書く。
+ */
+type Dates = Record<string, string[] | undefined>;
+const DATES = updated as unknown as { work: Dates; read: Dates; guide: Dates; punchline: Dates };
 
-/** Get the most recent mtime across all work JSON files */
-function getLatestContentDate(): Date {
-  try {
-    const dir = join(process.cwd(), "src/data/works");
-    const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
-    let latest = new Date(0);
-    for (const file of files) {
-      const mtime = statSync(join(dir, file)).mtime;
-      if (mtime > latest) latest = mtime;
-    }
-    return latest;
-  } catch {
-    return new Date("2026-04-01");
-  }
-}
+/** ページの作りそのものを変えた日（中身の日付がこれより古くても、この日に変わっている） */
+const DESIGN_CHANGED = "2026-12-12";
+const READ_PAGE_CHANGED = "2026-12-25";
+
+const latest = (...dates: (string | undefined)[]) => dates.reduce<string>((a, b) => (b && b > a ? b : a), DESIGN_CHANGED);
+
+const workDate = (id: string) => latest(DATES.work[id]?.[0], DATES.guide[id]?.[0]);
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://hitofumi.jp";
-  const latestDate = getLatestContentDate();
+  const works = getAllWorks();
+  const latestDate = latest(...works.map((w) => workDate(w.work_id)));
+  /** 作品を並べるページ（作家・ジャンル）は、載せている作品の中でいちばん新しい日 */
+  const datesOf = (list: { work_id: string }[]) => latest(...list.map((w) => workDate(w.work_id)));
 
   // 静的ページ
   const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified: latestDate,
-      changeFrequency: "weekly",
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/works`,
-      lastModified: latestDate,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/authors`,
-      lastModified: latestDate,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/search`,
-      lastModified: latestDate,
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/genre`,
-      lastModified: latestDate,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
+    { url: baseUrl, lastModified: latestDate },
+    { url: `${baseUrl}/works`, lastModified: latestDate },
+    { url: `${baseUrl}/authors`, lastModified: latestDate },
+    { url: `${baseUrl}/search`, lastModified: DESIGN_CHANGED },
+    { url: `${baseUrl}/genre`, lastModified: latestDate },
   ];
 
   // ジャンルページ
-  const genres = getGenreSummary();
-  const genrePages: MetadataRoute.Sitemap = genres.map((g) => ({
+  const genrePages: MetadataRoute.Sitemap = getGenreSummary().map((g) => ({
     url: `${baseUrl}/genre/${encodeURIComponent(g.genre)}`,
-    lastModified: latestDate,
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
+    lastModified: datesOf(works.filter((w) => w.genre === g.genre)),
   }));
 
   // 作品ページ
-  const works = getAllWorks();
   const workPages: MetadataRoute.Sitemap = works.map((w) => ({
     url: `${baseUrl}/work/${w.work_id}`,
-    lastModified: getWorkFileDate(w.work_id),
-    changeFrequency: "monthly" as const,
-    priority: 0.9,
+    lastModified: workDate(w.work_id),
+  }));
+
+  // 全文を読むページ
+  const readPages: MetadataRoute.Sitemap = works.map((w) => ({
+    url: `${baseUrl}/work/${w.work_id}/read`,
+    lastModified: latest(DATES.read[w.work_id]?.[0], READ_PAGE_CHANGED),
   }));
 
   // 著者ページ + 名言ページ
-  const authors = getAllAuthors();
-  const authorPages: MetadataRoute.Sitemap = authors.flatMap((a) => [
-    {
-      url: `${baseUrl}/author/${encodeURIComponent(a.name)}`,
-      lastModified: latestDate,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/author/${encodeURIComponent(a.name)}/meigen`,
-      lastModified: latestDate,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-    },
-  ]);
+  const authorPages: MetadataRoute.Sitemap = getAllAuthors().flatMap((a) => {
+    const lastModified = datesOf(works.filter((w) => w.author === a.name));
+    const url = `${baseUrl}/author/${encodeURIComponent(a.name)}`;
+    return [
+      { url, lastModified },
+      { url: `${url}/meigen`, lastModified },
+    ];
+  });
 
   // ひとふみページ（一文の背景のページは検索に出さないので載せない）
-  const punchlines = getAllPunchlines();
-  const punchlinePages: MetadataRoute.Sitemap = punchlines.map((p) => {
+  const punchlinePages: MetadataRoute.Sitemap = getAllPunchlines().map((p) => {
     const workId = p.id.replace(/-\d+$/, "").replace(/-opening$/, "");
     return {
       url: `${baseUrl}/punchline/${p.id}`,
-      lastModified: getWorkFileDate(workId),
-      changeFrequency: "monthly" as const,
-      priority: 0.7,
+      // 書きだしの一文は、作品の本文からそのまま取っている
+      lastModified: latest(DATES.punchline[p.id]?.[0] ?? DATES.work[workId]?.[0]),
     };
   });
 
-  return [...staticPages, ...genrePages, ...workPages, ...authorPages, ...punchlinePages];
+  return [...staticPages, ...genrePages, ...workPages, ...readPages, ...authorPages, ...punchlinePages];
 }

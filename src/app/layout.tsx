@@ -65,9 +65,6 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
-  alternates: {
-    canonical: "https://hitofumi.jp",
-  },
 };
 
 export const viewport: Viewport = {
@@ -88,10 +85,11 @@ export default function RootLayout({
   return (
     <html lang="ja" className={`${mincho.variable} ${gothic.variable} ${latin.variable}`} suppressHydrationWarning>
       <head>
-        {/* テーマ（白/黒）: 保存された選択を描画前に反映。未選択なら OS に従う */}
+        {/* テーマ（白/黒）: 保存された選択を描画前に反映。未選択なら OS に従う。
+            読むページでは、栞や縦読みの設定がある人にだけ印を付ける（設定を当てるまで本文を隠す） */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var t=localStorage.getItem('hitofumi-theme');if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);}var h=localStorage.getItem('hitofumi:history'),f=localStorage.getItem('hitofumi:favorites');if((h&&h.length>2)||(f&&f.length>2)){d.setAttribute('data-returning','');}}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;var t=localStorage.getItem('hitofumi-theme');if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);}var h=localStorage.getItem('hitofumi:history'),f=localStorage.getItem('hitofumi:favorites');if((h&&h.length>2)||(f&&f.length>2)){d.setAttribute('data-returning','');}var m=location.pathname.match(/^\\/work\\/([^/]+)\\/read/);if(m){var k='"workId":"'+m[1]+'"',s=localStorage.getItem('hitofumi:shiori')||'',p=localStorage.getItem('hitofumi:readingProgress')||'';if(s.indexOf(k)>=0||p.indexOf(k)>=0||localStorage.getItem('hitofumi:reader-font-size')){d.setAttribute('data-resuming','');}}}catch(e){}})();`,
           }}
         />
         <script
