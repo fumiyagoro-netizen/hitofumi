@@ -113,6 +113,22 @@ import genji12Guide from "@/data/guides/genji_12.json";
 import genji13Guide from "@/data/guides/genji_13.json";
 import genji15Guide from "@/data/guides/genji_15.json";
 import genji18Guide from "@/data/guides/genji_18.json";
+import yumejuyaGuide from "@/data/guides/yumejuya.json";
+import lemonGuide from "@/data/guides/lemon.json";
+import sakuranokinoshitaGuide from "@/data/guides/sakuranokinoshita.json";
+import takasebuneGuide from "@/data/guides/takasebune.json";
+import sanshodayuGuide from "@/data/guides/sanshodayu.json";
+import abeichizokuGuide from "@/data/guides/abeichizoku.json";
+import kumonoitoGuide from "@/data/guides/kumonoito.json";
+import mikanGuide from "@/data/guides/mikan.json";
+import toshishunGuide from "@/data/guides/toshishun.json";
+import majutsuGuide from "@/data/guides/majutsu.json";
+import yamanashiGuide from "@/data/guides/yamanashi.json";
+import tebukuroGuide from "@/data/guides/tebukuro.json";
+import torokkoGuide from "@/data/guides/torokko.json";
+import gaucheGuide from "@/data/guides/gauche.json";
+import sakuranomoriGuide from "@/data/guides/sakuranomori.json";
+import kokoroGuide from "@/data/guides/kokoro.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -619,6 +635,22 @@ const guides: Record<string, WorkGuide> = {
   genji_13: genji13Guide as WorkGuide,
   genji_15: genji15Guide as WorkGuide,
   genji_18: genji18Guide as WorkGuide,
+  yumejuya: yumejuyaGuide as WorkGuide,
+  lemon: lemonGuide as WorkGuide,
+  sakuranokinoshita: sakuranokinoshitaGuide as WorkGuide,
+  takasebune: takasebuneGuide as WorkGuide,
+  sanshodayu: sanshodayuGuide as WorkGuide,
+  abeichizoku: abeichizokuGuide as WorkGuide,
+  kumonoito: kumonoitoGuide as WorkGuide,
+  mikan: mikanGuide as WorkGuide,
+  toshishun: toshishunGuide as WorkGuide,
+  majutsu: majutsuGuide as WorkGuide,
+  yamanashi: yamanashiGuide as WorkGuide,
+  tebukuro: tebukuroGuide as WorkGuide,
+  torokko: torokkoGuide as WorkGuide,
+  gauche: gaucheGuide as WorkGuide,
+  sakuranomori: sakuranomoriGuide as WorkGuide,
+  kokoro: kokoroGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
