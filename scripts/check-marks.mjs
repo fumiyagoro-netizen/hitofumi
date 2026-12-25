@@ -32,6 +32,8 @@ const ids = args.length
 /** 1 作品・1 本文あたりに試す数 */
 const PER = 60;
 const PASS = 0.95;
+/** 行の頭に来ない字。本文は禁則（line-break: strict）で組むので、栞がこの字から始まることはない */
+const NOT_AT_LINE_HEAD = /[、。，．・：；！？!?」』）〕］｝〉》】ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶゝゞヽヾ々…‥]/;
 
 // ── アプリの探し方をそのまま読み込む ──
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "check-marks-"));
@@ -161,7 +163,8 @@ for (const id of ids) {
       const n = { shiori: 0, shioriOk: 0, bookmark: 0, bookmarkOk: 0, unknown: 0 };
       const misses = [];
       for (let q = 0; q < PER; q++) {
-        const p = Math.floor(((q + 0.37) / PER) * Math.max(1, old.text.length - 40));
+        let p = Math.floor(((q + 0.37) / PER) * Math.max(1, old.text.length - 40));
+        while (p > 0 && old.li[p - 1] === old.li[p] && old.si[p - 1] === old.si[p] && NOT_AT_LINE_HEAD.test(old.text[p])) p--;
         const [si, li, pos] = [old.si[p], old.li[p], old.pos[p]];
         const lines = old.lines[si];
 
