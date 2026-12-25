@@ -25,6 +25,8 @@ interface Props {
   initialProgress?: number;
   /** 栞の位置（開いたときに一度だけ、そのページを開いて栞を見せる） */
   resumeAt?: { si: number; li: number; offset: number } | null;
+  /** 「読みやすく」や向きを切りかえたとき、そのまま開いておく位置（切りかえた先の本文での位置） */
+  switchAt?: { si: number; li: number; offset: number } | null;
   /** 進み具合のバーで飛んだ */
   onSeek?: () => void;
   onProgressChange?: (progress: number, page: number, totalPages: number) => void;
@@ -110,6 +112,7 @@ export default function VerticalReader({
   sameGenreWorks = [],
   initialProgress,
   resumeAt,
+  switchAt,
   onSeek,
   onProgressChange,
   bookmarks,
@@ -189,11 +192,13 @@ export default function VerticalReader({
   }, [initialProgress, sectionCharInfo, sections.length]);
 
   // 章ごとに描く（はじめから保存していた章を開く）
-  const [currentSectionIndex, setCurrentSectionIndex] = useState(resumeAt?.si ?? initialResolved.section);
-  const sectionIndexRef = useRef(resumeAt?.si ?? initialResolved.section);
+  const [currentSectionIndex, setCurrentSectionIndex] = useState((switchAt ?? resumeAt)?.si ?? initialResolved.section);
+  const sectionIndexRef = useRef((switchAt ?? resumeAt)?.si ?? initialResolved.section);
 
   // ── 栞 ──
-  const resumeRef = useRef(resumeAt ?? null);
+  const resumeRef = useRef(switchAt ?? resumeAt ?? null);
+  /** 横読みから切りかえて開いた（栞で開いたのではないので、栞は見せない） */
+  const switchedRef = useRef(!!switchAt);
   /** 開いたときに見せる栞（本文の上の端、栞の列の上） */
   const [cue, setCue] = useState<{ left: number; key: number } | null>(null);
   const cueElRef = useRef<HTMLDivElement>(null);
@@ -451,6 +456,12 @@ export default function VerticalReader({
     outer.style.opacity = "0";
   }, [readable, fontSize, currentSectionIndex]);
 
+  // 「読みやすく」の切りかえ: 測り直したら、同じ文のあるページを開く
+  useLayoutEffect(() => {
+    if (switchAt && switchAt.si === sectionIndexRef.current) keepRef.current = { pos: switchAt, until: Date.now() + 4000 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readable]);
+
   // ── ページに分ける ──
   const restoredRef = useRef(false);
 
@@ -492,7 +503,7 @@ export default function VerticalReader({
           } else if (!restoredRef.current && resumeRef.current && resumeRef.current.si === sectionIndexRef.current && resumeRect(resumeRef.current)) {
             const rect = resumeRect(resumeRef.current)!;
             pageRef.current = Math.min(pageOfRight(rect.right), pages - 1);
-            cuePageRef.current = pageRef.current;
+            if (!switchedRef.current) cuePageRef.current = pageRef.current;
             keepRef.current = { pos: resumeRef.current, until: Date.now() + 4000 };
             restoredRef.current = true;
           } else if (!restoredRef.current) {
@@ -784,6 +795,12 @@ export default function VerticalReader({
       const detail = (e as CustomEvent).detail;
       if (detail?.sectionIndex != null) {
         const secIdx = detail.sectionIndex as number;
+        // 目次から: 章の頭のページへ
+        if (detail.head) {
+          if (secIdx === sectionIndexRef.current) setPageAndUpdate(0);
+          else goToSection(secIdx);
+          return;
+        }
         // 本文で見つからないときのために、章の中のおおよその位置
         let ratio: number | null = null;
         if (detail.punchlineText && sections[secIdx]) {
@@ -809,7 +826,7 @@ export default function VerticalReader({
     };
     window.addEventListener("hitofumi-jump-page", handler);
     return () => window.removeEventListener("hitofumi-jump-page", handler);
-  }, [setPageAndUpdate, jumpToAnchor, sections, readable]);
+  }, [setPageAndUpdate, goToSection, jumpToAnchor, sections, readable]);
 
   // ── 付箋へ飛ぶ ──
   useEffect(() => {
