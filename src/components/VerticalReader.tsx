@@ -817,8 +817,12 @@ export default function VerticalReader({
     const bm = bookmarks?.find((b) => b.id === jumpToBookmarkId);
     onJumpComplete?.();
     if (!bm) return;
-    jumpToAnchor(bm.sectionIndex, `#${CSS.escape(`bookmark-${bm.id}`)}`, null);
-  }, [jumpToBookmarkId, bookmarks, onJumpComplete, jumpToAnchor]);
+    // 本文で見つからない付箋は、貼った行のあたり（行がわからなければ章の頭）へ
+    const sec = sections[bm.sectionIndex];
+    const lines = ((readable && sec?.readable) || sec?.original || "").split("\n").length;
+    const ratio = bm.range ? Math.min(1, bm.range.startLine / lines) : 0;
+    jumpToAnchor(bm.sectionIndex, `#${CSS.escape(`bookmark-${bm.id}`)}`, ratio);
+  }, [jumpToBookmarkId, bookmarks, onJumpComplete, jumpToAnchor, sections, readable]);
 
   // ── バーの上の印: 読者が貼った付箋の位置だけ ──
   const barMarks = useMemo(() => {

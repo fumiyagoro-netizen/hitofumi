@@ -69,7 +69,7 @@ export default function BookmarkPanel({ bookmarks, placedIds, workTitle, onUpdat
               <button
                 type="button"
                 onClick={() => onJumpTo?.(bm.id)}
-                disabled={!onJumpTo || !placedIds.has(bm.id)}
+                disabled={!onJumpTo}
                 className="block w-full text-left"
               >
                 <p className="font-mincho text-[15px] font-medium leading-[1.9]">
@@ -108,9 +108,9 @@ export default function BookmarkPanel({ bookmarks, placedIds, workTitle, onUpdat
 
               <div className="mt-3 flex items-center gap-1">
                 <span className="mr-auto text-[12px] text-mute">{timeAgo(bm.createdAt)}</span>
-                {onJumpTo && placedIds.has(bm.id) && (
+                {onJumpTo && (
                   <button type="button" onClick={() => onJumpTo(bm.id)} className="btn btn-quiet btn-sm !min-h-[32px] !px-3 !text-[12px]">
-                    その場所へ
+                    {placedIds.has(bm.id) ? "その場所へ" : "貼った章へ"}
                   </button>
                 )}
                 {editingId !== bm.id && (

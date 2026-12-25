@@ -1090,11 +1090,13 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                 if (!el) {
                   const bm = workBookmarks.find((b) => b.id === bookmarkId);
                   if (bm) {
-                    el = document.querySelector(`[data-section-index="${bm.sectionIndex}"]`) as HTMLElement | null;
+                    // 本文で見つからない付箋: 貼った行のあたり、行がわからなければ章の頭
+                    const sec = document.querySelector<HTMLElement>(`[data-section-index="${bm.sectionIndex}"]`);
+                    el = (bm.range && sec?.querySelector<HTMLElement>(`p[data-li="${bm.range.startLine}"]`)) || sec;
                   }
                 }
                 if (el) {
-                  el.scrollIntoView({ behavior: "smooth", block: "center" });
+                  el.scrollIntoView({ behavior: "smooth", block: el.dataset.sectionIndex ? "start" : "center" });
                   if (el.id?.startsWith("bookmark-")) flashMark(el);
                 }
               });

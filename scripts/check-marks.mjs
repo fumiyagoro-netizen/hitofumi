@@ -6,6 +6,9 @@
  * locateShiori / rehomeBookmarks / computeBookmarkMarks）で、いまの本文での場所を求める。
  * 正しい場所は、前後 200 字あまりの文脈ごと新旧の本文を照らし合わせて決める（アプリはこれを使えない）。
  *
+ * 前後の字（context）を覚えている印と、覚えていない印（2026-12-25 より前のもの）の両方で試し、悪いほうで決める。
+ * 見るのは前の版からの 1 段だけ。もっと前の版の印も見るときは --ref にその版を渡す。
+ *
  * 使い方: node scripts/check-marks.mjs [--ref <前の版。省略時 HEAD>] [work_id…]
  *   work_id を省くと、前の版から変わった作品をすべて見る（コミットの前に流す）。
  * 戻る割合が 95% に届かない作品があれば終了コード 1 で終わる。
@@ -154,59 +157,65 @@ for (const id of ids) {
     const grams = gramIndex(now.text);
     const kinds = texts.map(() => kind);
     const total = was.join("\n").length;
-    const n = { shiori: 0, shioriOk: 0, bookmark: 0, bookmarkOk: 0, unknown: 0 };
-    const misses = [];
-    for (let q = 0; q < PER; q++) {
-      const p = Math.floor(((q + 0.37) / PER) * Math.max(1, old.text.length - 40));
-      const [si, li, pos] = [old.si[p], old.li[p], old.pos[p]];
-      const lines = old.lines[si];
+    const runs = [true, false].map((withContext) => {
+      const n = { shiori: 0, shioriOk: 0, bookmark: 0, bookmarkOk: 0, unknown: 0 };
+      const misses = [];
+      for (let q = 0; q < PER; q++) {
+        const p = Math.floor(((q + 0.37) / PER) * Math.max(1, old.text.length - 40));
+        const [si, li, pos] = [old.si[p], old.li[p], old.pos[p]];
+        const lines = old.lines[si];
 
-      const place = truth(old, now, grams, p);
-      const excerpt = excerptAt(lines[li], pos);
-      if (place < 0) n.unknown++;
-      else if (excerpt) {
-        let raw = pos;
-        for (let s = 0; s < si; s++) raw += was[s].length + 1;
-        for (let i = 0; i < li; i++) raw += lines[i].length + 1;
-        const s = {
-          workId: id, text: kind, sectionIndex: si, line: li, offset: pos, excerpt,
-          lead: leadAt(lines[li], pos), context: contextOf(lines, li, pos, li, pos), ratio: Math.min(1, raw / total),
+        const place = truth(old, now, grams, p);
+        const excerpt = excerptAt(lines[li], pos);
+        if (place < 0) n.unknown++;
+        else if (excerpt) {
+          let raw = pos;
+          for (let s = 0; s < si; s++) raw += was[s].length + 1;
+          for (let i = 0; i < li; i++) raw += lines[i].length + 1;
+          const s = {
+            workId: id, text: kind, sectionIndex: si, line: li, offset: pos, excerpt,
+            lead: leadAt(lines[li], pos), ratio: Math.min(1, raw / total),
+            ...(withContext && { context: contextOf(lines, li, pos, li, pos) }),
+          };
+          const r = locateShiori(s, kinds, now.lines);
+          n.shiori++;
+          if (r && Math.abs(now.indexOf(r.si, r.li, r.offset) - place) <= 40) n.shioriOk++;
+          else misses.push(`栞「${excerpt.slice(0, 24)}」`);
+        }
+
+        // 付箋: その字のある一文
+        const inLine = (i) => old.li[i] === li && old.si[i] === si;
+        let a = p;
+        let b = p;
+        while (a > 0 && inLine(a - 1) && !/[。！？]/.test(old.text[a - 1])) a--;
+        while (b + 1 < old.text.length && inLine(b + 1) && !/[。！？]/.test(old.text[b])) b++;
+        if (b - a < 5) continue;
+        const [ta, tb] = [truth(old, now, grams, a), truth(old, now, grams, b) + 1];
+        if (ta < 0 || tb <= ta) continue;
+        const range = { text: kind, startLine: li, start: old.pos[a], endLine: li, end: old.pos[b] + 1 };
+        const bm = {
+          id: "b", workId: id, sectionIndex: si, charOffset: range.start, excerpt: excerptOf(lines, range), range,
+          note: "", createdAt: 0, ...(withContext && { context: contextOf(lines, li, range.start, li, range.end) }),
         };
-        const r = locateShiori(s, kinds, now.lines);
-        n.shiori++;
-        if (r && Math.abs(now.indexOf(r.si, r.li, r.offset) - place) <= 40) n.shioriOk++;
-        else misses.push(`栞「${excerpt.slice(0, 24)}」`);
+        let lo = Infinity;
+        let hi = -1;
+        computeBookmarkMarks(texts, kinds, rehomeBookmarks([bm], texts, kinds)).forEach((m, s) =>
+          m.forEach((ranges, i) =>
+            ranges.forEach((r) => {
+              lo = Math.min(lo, now.indexOf(s, i, r.start));
+              hi = Math.max(hi, now.indexOf(s, i, r.end));
+            }),
+          ),
+        );
+        n.bookmark++;
+        if ((Math.min(hi, tb) - Math.max(lo, ta)) / Math.max(hi - lo, tb - ta) >= 0.5) n.bookmarkOk++;
+        else misses.push(`付箋「${bm.excerpt.slice(0, 24)}」`);
       }
-
-      // 付箋: その字のある一文
-      const inLine = (i) => old.li[i] === li && old.si[i] === si;
-      let a = p;
-      let b = p;
-      while (a > 0 && inLine(a - 1) && !/[。！？]/.test(old.text[a - 1])) a--;
-      while (b + 1 < old.text.length && inLine(b + 1) && !/[。！？]/.test(old.text[b])) b++;
-      if (b - a < 5) continue;
-      const [ta, tb] = [truth(old, now, grams, a), truth(old, now, grams, b) + 1];
-      if (ta < 0 || tb <= ta) continue;
-      const range = { text: kind, startLine: li, start: old.pos[a], endLine: li, end: old.pos[b] + 1 };
-      const bm = {
-        id: "b", workId: id, sectionIndex: si, charOffset: range.start, excerpt: excerptOf(lines, range), range,
-        context: contextOf(lines, li, range.start, li, range.end), note: "", createdAt: 0,
-      };
-      let lo = Infinity;
-      let hi = -1;
-      computeBookmarkMarks(texts, kinds, rehomeBookmarks([bm], texts, kinds)).forEach((m, s) =>
-        m.forEach((ranges, i) =>
-          ranges.forEach((r) => {
-            lo = Math.min(lo, now.indexOf(s, i, r.start));
-            hi = Math.max(hi, now.indexOf(s, i, r.end));
-          }),
-        ),
-      );
-      n.bookmark++;
-      if ((Math.min(hi, tb) - Math.max(lo, ta)) / Math.max(hi - lo, tb - ta) >= 0.5) n.bookmarkOk++;
-      else misses.push(`付箋「${bm.excerpt.slice(0, 24)}」`);
-    }
+      return { n, misses };
+    });
     count++;
+    const rate = ({ n }) => Math.min(n.shiori ? n.shioriOk / n.shiori : 1, n.bookmark ? n.bookmarkOk / n.bookmark : 1);
+    const { n, misses } = rate(runs[0]) <= rate(runs[1]) ? runs[0] : runs[1];
     const low = n.shioriOk < n.shiori * PASS || n.bookmarkOk < n.bookmark * PASS;
     if (low) failed = true;
     console.log(

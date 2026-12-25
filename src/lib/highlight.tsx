@@ -1,6 +1,6 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
-import { findPassage } from "@/lib/passage";
+import { findPassage, type Passage } from "@/lib/passage";
 import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
 /**
@@ -409,6 +409,15 @@ export type PlacedBookmark = Bookmark & {
   similar?: true;
 };
 
+/** 本文ごとに一度だけ用意するもの（付箋を貼る・はがすたびに、全部の付箋を探し直さないように） */
+interface Prepared {
+  joined: Map<number, string>;
+  lines: string[][] | null;
+  /** 似ている文を探した結果（なかったものは null） */
+  found: Map<string, Passage | null>;
+}
+const preparedTexts = new WeakMap<string[], Prepared>();
+
 /**
  * いま表示している本文に合わせて、付箋の置き場所を直して返す（保存しているものは書き換えない）。
  * - 章を組み直した作品で、付箋の文が覚えた番号の章になければ、いまその文がある章に
@@ -417,16 +426,16 @@ export type PlacedBookmark = Bookmark & {
  */
 export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: TextKind[]): PlacedBookmark[] {
   if (bookmarks.length === 0) return bookmarks;
-  const joined = new Map<number, string>();
+  const prepared: Prepared = preparedTexts.get(texts) ?? { joined: new Map(), lines: null, found: new Map() };
+  preparedTexts.set(texts, prepared);
   const textOf = (si: number) => {
-    let t = joined.get(si);
+    let t = prepared.joined.get(si);
     if (t == null) {
       t = joinLines(texts[si].split("\n")).text;
-      joined.set(si, t);
+      prepared.joined.set(si, t);
     }
     return t;
   };
-  let lines: string[][] | null = null;
   return bookmarks.map((b) => {
     const excerpt = openRepeatMarks(dropCutReading(b.excerpt));
     const needle = normalize(excerpt, true);
@@ -434,8 +443,13 @@ export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: T
     const has = (si: number) => textOf(si).includes(needle);
     if (b.sectionIndex >= 0 && b.sectionIndex < texts.length && has(b.sectionIndex)) return b;
     const similar = (): PlacedBookmark | null => {
-      if (!lines) lines = texts.map((t) => t.split("\n"));
-      const p = findPassage(excerpt, lines, { si: b.sectionIndex, li: b.range?.startLine, offset: b.range?.start }, b.context);
+      const key = JSON.stringify([b.excerpt, b.sectionIndex, b.range, b.context]);
+      let p = prepared.found.get(key);
+      if (p === undefined) {
+        prepared.lines ??= texts.map((t) => t.split("\n"));
+        p = findPassage(excerpt, prepared.lines, { si: b.sectionIndex, li: b.range?.startLine, offset: b.range?.start }, b.context);
+        prepared.found.set(key, p);
+      }
       if (!p) return null;
       const range = { text: kinds[p.si], startLine: p.startLine, start: p.start, endLine: p.endLine, end: p.end };
       return { ...b, sectionIndex: p.si, range, similar: true };
