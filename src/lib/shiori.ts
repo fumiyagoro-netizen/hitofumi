@@ -90,7 +90,8 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
   const short = foldText(s.excerpt).length < MIN_FAR_CHARS;
   const gap = same != null && s.ratio != null ? Math.abs(placeRatio(same, sectionLines) - s.ratio) : 0;
   const still = same != null && same.si === s.sectionIndex && same.li === s.line && same.offset === s.offset && kinds[same.si] === s.text;
-  if (same && (!short || (still && gap <= NEAR * 5))) return same;
+  // 頭の字は同じでも続きが違う（「るのである。というのは、」など、どこにでもある言い方）ときも、似た文を探す
+  if (same && (still ? !short || gap <= NEAR * 5 : !short && restAgrees(s, same, sectionLines))) return same;
 
   const hint = { si: s.sectionIndex, li: s.line, offset: s.offset, ratio: s.ratio };
   const p = s.context?.after
@@ -99,6 +100,16 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
   if (p) return { si: p.si, li: p.startLine, offset: p.start };
   // 短い字だけが、読んだところから離れて見つかった: 違う場所なので使わない（％で開く）
   return gap > NEAR * 2 ? null : same;
+}
+
+/** 頭の MATCH_CHARS 字で見つけたところの、その続きも、覚えた字とだいたい同じか */
+function restAgrees(s: Shiori, p: ShioriPos, sectionLines: string[][]): boolean {
+  const want = foldText(s.excerpt.slice(MATCH_CHARS));
+  if (want.length < 6) return true;
+  const have = foldText(excerptAt(sectionLines[p.si][p.li], p.offset, s.excerpt.length + 8).slice(MATCH_CHARS));
+  let hit = 0;
+  for (let i = 0; i + 2 <= want.length; i++) if (have.includes(want.slice(i, i + 2))) hit++;
+  return hit >= (want.length - 1) * 0.3;
 }
 
 /** 前後の字を覚えていない栞: 書き出し（lead）が文の頭から始まっていれば、栞までの字を前の字として使う */

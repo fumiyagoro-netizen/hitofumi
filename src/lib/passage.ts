@@ -181,6 +181,7 @@ function bestWindow(
   to: number,
   aims: number[],
   reach: number,
+  nearby = 0,
 ): { best: Hit | null; second: number } {
   const n = to - from;
   const m = needle.length;
@@ -236,7 +237,7 @@ function bestWindow(
   const best: Hit = { at: -1, score: 0, total: -Infinity };
   for (let i = 0; ; i++) {
     const score = sum / full;
-    const total = score - farness(from + i, aims, reach);
+    const total = score - farness(from + i, aims, reach, nearby);
     totals[i] = total;
     if (total > best.total) {
       best.at = i;
@@ -257,11 +258,11 @@ function bestWindow(
 const windowSize = (length: number) => Math.round(length * 1.15) + 2;
 
 /** 覚えた場所から離れている分の、引く点 */
-function farness(i: number, aims: number[], reach: number): number {
+function farness(i: number, aims: number[], reach: number, nearby = 0): number {
   if (aims.length === 0) return 0;
   let d = Infinity;
   for (let k = 0; k < aims.length; k++) d = Math.min(d, Math.abs(i - aims[k]));
-  return FAR * Math.min(1, d / reach);
+  return FAR * Math.min(1, d / reach) + nearby * Math.min(1, d / NEARBY_REACH);
 }
 
 /** needle と text[from, to) の字を対応させ、needle の [a, b) に当たる場所を返す */
@@ -320,6 +321,11 @@ function align(needle: Uint16Array, text: Uint16Array, from: number, to: number,
 
 /** 場所の近さで引く点の大きさ */
 const FAR = 0.22;
+/** 栞を探すとき、覚えた場所から NEARBY_REACH 字離れるまでに、さらに引く点（同じ章のよく似た文より、挟んだ段落を選ぶ） */
+const NEARBY = 0.08;
+const NEARBY_REACH = 800;
+/** 栞を、覚えた場所から遠く離れたところに戻してよい点（これより低ければ見つからなかったことにし、読んだ割合で開く） */
+const FAR_SCORE = 0.5;
 
 /**
  * text（画面に見えている字の抜き書き）に当たるところを探す。
@@ -366,7 +372,7 @@ export function findPassage(
     const from = countBefore(flat, rawFrom);
     const to = countBefore(flat, rawTo);
     if (to - from < needle.length * 0.5) continue;
-    const { best, second } = bestWindow(needle, flat.codes, from, to, aims, reach);
+    const { best, second } = bestWindow(needle, flat.codes, from, to, aims, reach, nearest ? NEARBY : 0);
     if (!best) continue;
     const margin = best.total - second;
     // 覚えた場所がわからないとき（位置のない古い付箋）は、はっきり合うときだけ
@@ -375,6 +381,9 @@ export function findPassage(
       : best.score >= 0.7 || (best.score >= 0.5 && margin >= 0.15);
     const maybe = nearest && aims.length > 0 && !guess && best.score >= 0.15 && farness(best.at, aims, reach) <= FAR * 0.5;
     if (!sure && !maybe) continue;
+    // 近くに似たところがあったなら、作品全体から選び直すのは、はっきり合うときだけ
+    if (guess && best.score < 0.6) continue;
+    if (nearest && aims.length > 0 && farness(best.at, aims, reach) >= FAR && best.score < FAR_SCORE) continue;
     const pad = Math.round(needle.length * 0.5) + 4;
     const a = align(
       needle,
