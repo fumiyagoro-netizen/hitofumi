@@ -446,3 +446,20 @@ rt {
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * 読むページ: 栞・縦読み・字の大きさの設定がある人（<html data-resuming>、layout のスクリプトが付ける）には、
+ * 読み方の設定を当てるまで本文を隠す。横読みの原文が一瞬見えてから切り替わるのを防ぐ
+ */
+.reader-wait {
+  display: none;
+}
+[data-resuming] .reader-opening main {
+  visibility: hidden;
+}
+[data-resuming] .reader-opening .reader-wait {
+  display: block;
+  position: fixed;
+  inset: 50% 0 auto;
+  text-align: center;
+}

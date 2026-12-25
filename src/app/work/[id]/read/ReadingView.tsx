@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { Work, WorkBrief } from "@/types/content";
 import BackButton from "@/components/BackButton";
@@ -46,8 +46,17 @@ const FONT_STEP = 2;
 const FONT_DEFAULT = 18;
 const FONT_STORAGE_KEY = "hitofumi:reader-font-size";
 
+const subscribeNothing = () => () => {};
+
 export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
+
+  /**
+   * 最初に開いたページか（サーバーが書いた本文を、そのまま引き継ぐ）。
+   * 初めての人と検索エンジンには、最初から本文が見える。栞や縦読みの設定がある人には、
+   * その設定を当てるまで本文を隠す（layout のスクリプトが付ける <html data-resuming> と globals.css）。
+   */
+  const fromServer = useSyncExternalStore(subscribeNothing, () => false, () => true);
 
   // ── Client-only mount: read localStorage AFTER hydration ──
   const [mounted, setMounted] = useState(false);
@@ -330,11 +339,19 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   useEffect(() => {
     if (!mounted || direction !== "horizontal") return;
     let cancelled = false;
+    // 開いた位置を「正しい位置」として覚える。スクロールの知らせが届く前にほかのアプリへ移ると、
+    // 戻ったときに「流れた」と取り違えて、本文の頭へ戻してしまうため
+    const settle = () => {
+      const docEl = document.documentElement;
+      const scrollable = docEl.scrollHeight - docEl.clientHeight;
+      if (scrollable > 0) confirmedRatioRef.current = window.scrollY / scrollable;
+    };
     const restoreRatio = () => {
       if (cancelled || progressRef.current <= 0) return;
       const docEl = document.documentElement;
       const scrollable = docEl.scrollHeight - docEl.clientHeight;
       window.scrollTo(0, progressRef.current * scrollable);
+      settle();
     };
     // 栞の行を画面の上へ出して、その行の右の端に栞を一瞬挟む
     const openAtShiori = (t: ShioriPos) => {
@@ -346,6 +363,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       if (!found) return false;
       const head = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
       window.scrollTo(0, Math.max(0, found.rect.top + window.scrollY - head - 28));
+      settle();
       requestAnimationFrame(() => {
         const again = shioriRect(main, t, line, ranges);
         if (cancelled || !again) return;
@@ -702,8 +720,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   // 「他の作品を読む」を毎回シャッフル
   const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
 
-  // 読み込み中（向き・位置を localStorage から読むまで）
-  if (!mounted) {
+  // サイトの中から移ってきたとき: 向き・位置を localStorage から読むまでの一瞬
+  if (!mounted && !fromServer) {
     return (
       <div className="flex min-h-dvh flex-col">
         <ReaderTopBar title={work.title} workId={work.work_id} />
@@ -721,7 +739,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     ...(sameGenreWorks.length > 0
       ? [{ key: "genre", title: `${work.genre}のほかの作品`, href: `/genre/${encodeURIComponent(work.genre)}`, works: sameGenreWorks }]
       : []),
-    ...(sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0
+    ...(mounted && sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0
       ? [{ key: "other", title: "ほかの作品を読む", works: shuffledOtherWorks }]
       : []),
   ];
@@ -771,7 +789,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   );
 
   return (
-    <div className={`flex flex-col ${direction === "vertical" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
+    <div className={`flex flex-col ${direction === "vertical" ? "h-dvh overflow-hidden" : "min-h-dvh"} ${mounted ? "" : "reader-opening"}`}>
+      {!mounted && <p className="reader-wait text-[13px] text-mute">読み込み中…</p>}
       <ReaderTopBar title={work.title} workId={work.work_id}>
         {/* 読み方の切り替え */}
         <div className="flex items-center gap-1.5" role="group" aria-label="読む向き">
@@ -1200,7 +1219,7 @@ function ReaderTopBar({ title, workId, children }: { title: string; workId: stri
     <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-ground">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 px-3 lg:px-8">
         <BackButton href={`/work/${workId}`} label="作品のページへ" />
-        <p className="min-w-0 flex-1 truncate text-center font-mincho text-[14px] font-bold">{title}</p>
+        <h1 className="min-w-0 flex-1 truncate text-center font-mincho text-[14px] font-bold">{title}</h1>
         <Link href="/" className="icon-btn" aria-label="ホームへ" title="ホームへ">
           <Icon name="home" size={19} />
         </Link>
