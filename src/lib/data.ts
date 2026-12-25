@@ -155,6 +155,20 @@ import aruahouGuide from "@/data/guides/aruahou.json";
 import kitsuneGuide from "@/data/guides/kitsune.json";
 import kamifusenGuide from "@/data/guides/kamifusen.json";
 import haeGuide from "@/data/guides/hae.json";
+import genji11Guide from "@/data/guides/genji_11.json";
+import genji16Guide from "@/data/guides/genji_16.json";
+import leonardoGuide from "@/data/guides/leonardo.json";
+import pascalGuide from "@/data/guides/pascal.json";
+import kagakuGuide from "@/data/guides/kagaku.json";
+import genji03Guide from "@/data/guides/genji_03.json";
+import genji23Guide from "@/data/guides/genji_23.json";
+import kanashikiGanguGuide from "@/data/guides/kanashiki_gangu.json";
+import genji17Guide from "@/data/guides/genji_17.json";
+import genji25Guide from "@/data/guides/genji_25.json";
+import soutaiGuide from "@/data/guides/soutai.json";
+import genji24Guide from "@/data/guides/genji_24.json";
+import genji26Guide from "@/data/guides/genji_26.json";
+import genji20Guide from "@/data/guides/genji_20.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -703,6 +717,20 @@ const guides: Record<string, WorkGuide> = {
   kitsune: kitsuneGuide as WorkGuide,
   kamifusen: kamifusenGuide as WorkGuide,
   hae: haeGuide as WorkGuide,
+  genji_11: genji11Guide as WorkGuide,
+  genji_16: genji16Guide as WorkGuide,
+  leonardo: leonardoGuide as WorkGuide,
+  pascal: pascalGuide as WorkGuide,
+  kagaku: kagakuGuide as WorkGuide,
+  genji_03: genji03Guide as WorkGuide,
+  genji_23: genji23Guide as WorkGuide,
+  kanashiki_gangu: kanashikiGanguGuide as WorkGuide,
+  genji_17: genji17Guide as WorkGuide,
+  genji_25: genji25Guide as WorkGuide,
+  soutai: soutaiGuide as WorkGuide,
+  genji_24: genji24Guide as WorkGuide,
+  genji_26: genji26Guide as WorkGuide,
+  genji_20: genji20Guide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {

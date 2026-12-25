@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getAllWorks, getWork, getAuthorInfo, getWorkGuide } from "@/lib/data";
 import WorkSummaryView from "./WorkSummaryView";
 import JsonLd from "@/components/JsonLd";
+import { yearAnswer } from "@/lib/year";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -111,7 +112,7 @@ export default async function WorkPage({ params }: Props) {
               name: `『${work.title}』はいつ書かれた作品？`,
               acceptedAnswer: {
                 "@type": "Answer",
-                text: `『${work.title}』は${work.author}が${work.year}年に発表した${work.genre}です。`,
+                text: yearAnswer(work),
               },
             },
           ]

@@ -11,6 +11,7 @@ import { useToast } from "@/components/Toast";
 import Phrases from "@/components/Phrases";
 import ShareButton from "@/components/ShareButton";
 import { readingTime, readingTimeText } from "@/lib/format";
+import { yearLabel } from "@/lib/year";
 import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
 import { useMemo, useSyncExternalStore } from "react";
 
@@ -46,7 +47,7 @@ export default function WorkSummaryView({ work, guide }: Props) {
   const facts: { label: string; value: string; unit: string }[] = [
     { label: "読む時間", value: time.value, unit: time.unit },
     { label: "文字数", value: work.char_count.toLocaleString(), unit: "字" },
-    ...(work.year ? [{ label: "発表", value: String(work.year), unit: "年" }] : []),
+    ...(work.year ? [{ label: yearLabel(work), value: String(work.year), unit: "年" }] : []),
   ];
 
   const readLabel = hasProgress ? "続きを読む" : "本文を読む";
