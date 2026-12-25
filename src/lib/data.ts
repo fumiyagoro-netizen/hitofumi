@@ -186,6 +186,9 @@ import mazushikiGuide from "@/data/guides/mazushiki.json";
 import bigakuGuide from "@/data/guides/bigaku.json";
 import tetsugakuGuide from "@/data/guides/tetsugaku.json";
 import gakumonGuide from "@/data/guides/gakumon.json";
+import waldenGuide from "@/data/guides/walden.json";
+import aiGuide from "@/data/guides/ai.json";
+import jikeiGuide from "@/data/guides/jikei.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -765,6 +768,9 @@ const guides: Record<string, WorkGuide> = {
   bigaku: bigakuGuide as WorkGuide,
   tetsugaku: tetsugakuGuide as WorkGuide,
   gakumon: gakumonGuide as WorkGuide,
+  walden: waldenGuide as WorkGuide,
+  ai: aiGuide as WorkGuide,
+  jikei: jikeiGuide as WorkGuide,
 };
 
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
