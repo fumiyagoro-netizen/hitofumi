@@ -3,6 +3,7 @@
 import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Section, Work, WorkBrief } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
+import { indentedLines, indentRule } from "@/lib/paragraph";
 import { renderWithRuby, stripRuby } from "@/lib/ruby";
 import { renderMarkedLine, visibleMap, type LineMarks } from "@/lib/highlight";
 import { charRectAt } from "@/lib/text-pick";
@@ -870,6 +871,9 @@ export default function VerticalReader({
   // いまの章
   const currentSection = sections[currentSectionIndex];
   const currentText = currentSection ? (readable && currentSection.readable ? currentSection.readable : currentSection.original) : "";
+  // 段落の頭を 1 字下げて出す行
+  const indent = useMemo(() => indentRule(work.genre, sections.map((s) => s.original)), [work.genre, sections]);
+  const currentIndents = useMemo(() => indentedLines(currentText.split("\n"), indent), [currentText, indent]);
   const currentMarks = sectionMarks?.[currentSectionIndex];
   const currentCount = punchlineCounts?.[currentSectionIndex] ?? currentSection?.punchline_ids.length ?? 0;
 
@@ -1006,7 +1010,7 @@ export default function VerticalReader({
                   return (
                     <React.Fragment key={li}>
                       {li > 0 && "\n"}
-                      <span data-si={currentSectionIndex} data-li={li}>
+                      <span data-si={currentSectionIndex} data-li={li} style={currentIndents[li] ? { marginInlineStart: "1.04em" } : undefined}>
                         {renderMarkedLine(line, currentMarks?.get(li))}
                       </span>
                     </React.Fragment>

@@ -12,6 +12,7 @@ import BookmarkPanel from "@/components/BookmarkPanel";
 import PunchlinePanel from "@/components/PunchlinePanel";
 import TocPanel, { isNumberTitle } from "@/components/TocPanel";
 import { blankLinesMatter } from "@/lib/blank-lines";
+import { indentedLines, indentRule } from "@/lib/paragraph";
 import { renderWithRuby } from "@/lib/ruby";
 import { computeBookmarkMarks, computeWorkMarks, mergeMarks, rehomeBookmarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
 import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
@@ -519,6 +520,11 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   const sectionLines = useMemo(() => sectionTexts.map((t) => t.split("\n")), [sectionTexts]);
   // 詩の連の切れ目など、空行を余白として見せる章
   const sectionGaps = useMemo(() => sectionTexts.map(blankLinesMatter), [sectionTexts]);
+  // 段落の頭を 1 字下げて出す行
+  const sectionIndents = useMemo(() => {
+    const rule = indentRule(work.genre, sections.map((s) => s.original));
+    return sectionLines.map((lines) => indentedLines(lines, rule));
+  }, [work.genre, sections, sectionLines]);
   const getPickLines = useCallback((si: number) => sectionLines[si], [sectionLines]);
   const getPickRanges = useCallback((si: number, li: number) => workMarks.marks[si]?.get(li), [workMarks]);
   const pastedTimerRef = useRef<number | undefined>(undefined);
@@ -982,7 +988,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
                     return <p key={li} data-si={si} data-li={li} aria-hidden className="h-[1.2em]" />;
                   }
                   return (
-                    <p key={li} data-si={si} data-li={li} className="mb-[0.55em]">
+                    <p key={li} data-si={si} data-li={li} className={`mb-[0.55em] ${sectionIndents[si]?.[li] ? "indent-[1.03em]" : ""}`}>
                       {renderMarkedLine(line, workMarks.marks[si]?.get(li))}
                     </p>
                   );
