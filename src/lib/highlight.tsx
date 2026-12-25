@@ -1,11 +1,13 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
+import { findPassage } from "@/lib/passage";
 import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
 /**
  * 本文の印: 読者が貼った付箋（黄色い下地）と、作品の一文の位置。
  * 付箋は貼った位置（行と行の中の位置）を持っているので、そこに置く。位置のない古い付箋や、
  * 貼ったときと違う本文（読みやすく／原文）で読んでいるときは、付箋の文を本文から探して最初の1か所に置く。
+ * 本文の言い回しを直して同じ文がなくなった付箋は、いちばん似ている文に置く。
  * 一文は本文に線を引かず、一覧から飛ぶときの行き先として位置だけを持つ（飛んだときに一瞬光らせる）。
  * 一文は「読みやすく」の文から選ばれているので、空白・記号・ルビの違いを無視して探す。
  * 原文で読んでいてそのままでは見つからない一文は、「読みやすく」の同じ行に当たる原文の行から、
@@ -401,44 +403,65 @@ function dropCutReading(excerpt: string): string {
   return excerpt.replace(/^[ぁ-んァ-ヺー、・ゝゞヽヾ]*\)/, "").replace(/\([ぁ-んァ-ヺー、・ゝゞヽヾ]*$/, "");
 }
 
+/** いまの本文で置くところを決めた付箋 */
+export type PlacedBookmark = Bookmark & {
+  /** 同じ文がなくなったので、いちばん似ている文に置く（range がその位置） */
+  similar?: true;
+};
+
 /**
- * 章を組み直した作品で、付箋の文が覚えた番号の章になければ、いまその文がある章に直して返す
- * （保存しているものは書き換えない）。見つからない付箋はそのまま返す。
+ * いま表示している本文に合わせて、付箋の置き場所を直して返す（保存しているものは書き換えない）。
+ * - 章を組み直した作品で、付箋の文が覚えた番号の章になければ、いまその文がある章に
+ * - 言い回しを直して同じ文がどこにもなければ、いちばん似ている文に
+ * どちらもなければそのまま返す。
  */
-export function rehomeBookmarks(
-  bookmarks: Bookmark[],
-  sections: { readable?: string | null; original: string }[],
-): Bookmark[] {
-  const cache = new Map<number, string[]>();
-  const textsOf = (si: number) => {
-    let t = cache.get(si);
-    if (!t) {
-      const sec = sections[si];
-      t = [sec.readable, sec.original].filter((x): x is string => !!x).map((x) => joinLines(x.split("\n")).text);
-      cache.set(si, t);
+export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: TextKind[]): PlacedBookmark[] {
+  if (bookmarks.length === 0) return bookmarks;
+  const joined = new Map<number, string>();
+  const textOf = (si: number) => {
+    let t = joined.get(si);
+    if (t == null) {
+      t = joinLines(texts[si].split("\n")).text;
+      joined.set(si, t);
     }
     return t;
   };
+  let lines: string[][] | null = null;
   return bookmarks.map((b) => {
-    const needle = normalize(openRepeatMarks(dropCutReading(b.excerpt)), true);
-    if (needle.length < 4) return b;
-    const has = (si: number) => textsOf(si).some((t) => t.includes(needle));
-    if (b.sectionIndex >= 0 && b.sectionIndex < sections.length && has(b.sectionIndex)) return b;
+    const excerpt = openRepeatMarks(dropCutReading(b.excerpt));
+    const needle = normalize(excerpt, true);
+    if (needle.length < 4 && !b.context) return b;
+    const has = (si: number) => textOf(si).includes(needle);
+    if (b.sectionIndex >= 0 && b.sectionIndex < texts.length && has(b.sectionIndex)) return b;
+    const similar = (): PlacedBookmark | null => {
+      if (!lines) lines = texts.map((t) => t.split("\n"));
+      const p = findPassage(excerpt, lines, { si: b.sectionIndex, li: b.range?.startLine, offset: b.range?.start }, b.context);
+      if (!p) return null;
+      const range = { text: kinds[p.si], startLine: p.startLine, start: p.start, endLine: p.endLine, end: p.end };
+      return { ...b, sectionIndex: p.si, range, similar: true };
+    };
+    // 短い文はよそにも同じ字があるので、前後の字を覚えていれば先に合わせてみる
+    if (b.context && needle.length < 12) {
+      const p = similar();
+      if (p) return p;
+    }
     let best = -1;
-    for (let si = 0; si < sections.length; si++) {
+    for (let si = 0; si < texts.length; si++) {
       if (si === b.sectionIndex || !has(si)) continue;
       if (best < 0 || Math.abs(si - b.sectionIndex) < Math.abs(best - b.sectionIndex)) best = si;
     }
     // 行の番号は前の章の中のものなので、位置は捨てて文で探す
-    return best < 0 ? b : { ...b, sectionIndex: best, range: undefined };
+    if (best >= 0) return { ...b, sectionIndex: best, range: undefined };
+    return similar() ?? b;
   });
 }
 
 /**
  * 付箋の印。貼った位置があって、いまの本文でもそこに同じ文があれば、その位置に置く。
  * そうでなければ、付箋の文を章の中から探して最初の 1 か所に置く。
+ * 似ている文に置くと決めた付箋（similar）は、決めた位置に置く。
  */
-export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmarks: Bookmark[]): LineMarks[] {
+export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmarks: PlacedBookmark[]): LineMarks[] {
   const marks: LineMarks[] = texts.map(() => new Map());
   const linesOf = new Map<number, string[]>();
   const getLines = (si: number) => {
@@ -460,7 +483,8 @@ export function computeBookmarkMarks(texts: string[], kinds: TextKind[], bookmar
     // ｜を外した行でも合わせてみて、合えばそちらを使う）
     let at: typeof r | null = null;
     if (r && r.text === kinds[si]) {
-      if (excerptOf(lines, r) === b.excerpt) at = cutsReading(lines, r) ? (rangeBeforeMarks(lines, r, b.excerpt) ?? r) : r;
+      if (b.similar) at = { ...r, ...snapAcross(lines, r) };
+      else if (excerptOf(lines, r) === b.excerpt) at = cutsReading(lines, r) ? (rangeBeforeMarks(lines, r, b.excerpt) ?? r) : r;
       else at = rangeBeforeMarks(lines, r, b.excerpt);
     }
     if (at) {
@@ -571,6 +595,13 @@ export function snapToRuby(line: string, start: number, end: number): { start: n
     if (end > g.start && end < g.end) end = g.end;
   }
   return { start, end };
+}
+
+/** 行をまたぐかもしれない範囲の端を、ルビの組の外へ広げる */
+function snapAcross(lines: string[], r: NonNullable<Bookmark["range"]>): { start: number; end: number } {
+  if (r.startLine === r.endLine) return snapToRuby(lines[r.startLine], r.start, r.end);
+  const start = snapToRuby(lines[r.startLine], r.start, lines[r.startLine].length).start;
+  return { start, end: snapToRuby(lines[r.endLine], 0, r.end).end };
 }
 
 /** 2 組の印を章・行ごとに重ねる */

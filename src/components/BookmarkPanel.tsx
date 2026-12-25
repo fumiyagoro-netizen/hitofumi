@@ -6,6 +6,8 @@ import BottomSheet from "@/components/BottomSheet";
 
 interface Props {
   bookmarks: Bookmark[];
+  /** いまの本文の中に置けている付箋 */
+  placedIds: Set<string>;
   workTitle: string;
   onUpdateNote: (id: string, note: string) => void;
   onRemove: (id: string) => void;
@@ -25,7 +27,7 @@ function timeAgo(ts: number): string {
   return `${Math.floor(days / 30)}ヶ月前`;
 }
 
-export default function BookmarkPanel({ bookmarks, workTitle, onUpdateNote, onRemove, onClose, onJumpTo }: Props) {
+export default function BookmarkPanel({ bookmarks, placedIds, workTitle, onUpdateNote, onRemove, onClose, onJumpTo }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
 
@@ -67,7 +69,7 @@ export default function BookmarkPanel({ bookmarks, workTitle, onUpdateNote, onRe
               <button
                 type="button"
                 onClick={() => onJumpTo?.(bm.id)}
-                disabled={!onJumpTo}
+                disabled={!onJumpTo || !placedIds.has(bm.id)}
                 className="block w-full text-left"
               >
                 <p className="font-mincho text-[15px] font-medium leading-[1.9]">
@@ -98,9 +100,15 @@ export default function BookmarkPanel({ bookmarks, workTitle, onUpdateNote, onRe
                 <p className="mt-2 whitespace-pre-wrap text-[14px] leading-[1.7]">{bm.note}</p>
               ) : null}
 
+              {!placedIds.has(bm.id) && (
+                <p className="mt-2 text-[12px] leading-[1.7] text-mute">
+                  いまの本文では、この文の場所が見つかりません。付箋とメモは残っています。
+                </p>
+              )}
+
               <div className="mt-3 flex items-center gap-1">
                 <span className="mr-auto text-[12px] text-mute">{timeAgo(bm.createdAt)}</span>
-                {onJumpTo && (
+                {onJumpTo && placedIds.has(bm.id) && (
                   <button type="button" onClick={() => onJumpTo(bm.id)} className="btn btn-quiet btn-sm !min-h-[32px] !px-3 !text-[12px]">
                     その場所へ
                   </button>

@@ -24,11 +24,12 @@ import {
   saveShiori,
   removeShiori,
 } from "@/lib/storage";
+import { contextOf, type PassageContext } from "@/lib/passage";
 import { excerptAt, firstTextAt, leadAt, locateShiori, orderOf, shioriRect, type ShioriPos } from "@/lib/shiori";
 import type { PickPoint } from "@/lib/text-pick";
 
 /** 栞を挟む候補（画面のいちばん上の字） */
-type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; atStart: boolean; ratio: number };
+type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; context: PassageContext; atStart: boolean; ratio: number };
 
 interface Props {
   work: Work;
@@ -463,12 +464,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     }
   }, [memoFor, work]);
 
-  const workBookmarks = useMemo(
-    () => rehomeBookmarks(getWorkBookmarks(work.work_id), work.sections),
-    [getWorkBookmarks, work.work_id, work.sections],
-  );
   const [jumpToBookmarkId, setJumpToBookmarkId] = useState<string | null>(null);
-
 
   const sections = work.sections;
   const hasReadable = sections.some((s) => !!s.readable);
@@ -503,10 +499,21 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       ),
     [sectionTexts, work.punchlines, readable, sections],
   );
+  // 貼ったあとで本文を直していたら、いまの本文での置き場所に直した付箋
+  const workBookmarks = useMemo(
+    () => rehomeBookmarks(getWorkBookmarks(work.work_id), sectionTexts, sectionKinds),
+    [getWorkBookmarks, work.work_id, sectionTexts, sectionKinds],
+  );
   const bookmarkMarks = useMemo(
     () => computeBookmarkMarks(sectionTexts, sectionKinds, workBookmarks),
     [sectionTexts, sectionKinds, workBookmarks],
   );
+  /** 本文の中に置けた付箋（置けなかったものは、一覧でそのことを伝える） */
+  const placedBookmarkIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const m of bookmarkMarks) for (const ranges of m.values()) for (const r of ranges) ids.add(r.id);
+    return ids;
+  }, [bookmarkMarks]);
   const workMarks = useMemo(
     () => ({
       marks: mergeMarks(punchlineMarks.marks, bookmarkMarks),
@@ -531,6 +538,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         excerpt: p.excerpt,
         note: "",
         range: { text: sectionKinds[p.sectionIndex], startLine: p.startLine, start: p.start, endLine: p.endLine, end: p.end },
+        context: contextOf(sectionLines[p.sectionIndex], p.startLine, p.start, p.endLine, p.end),
       });
       if (!bm) return;
       if (navigator.vibrate) navigator.vibrate(20);
@@ -539,7 +547,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       window.clearTimeout(pastedTimerRef.current);
       pastedTimerRef.current = window.setTimeout(() => setPasted(null), 6000);
     },
-    [addBookmark, work.work_id, sectionKinds],
+    [addBookmark, work.work_id, sectionKinds, sectionLines],
   );
   const picker = useBookmarkPicker({ getLines: getPickLines, getRanges: getPickRanges, onPick: handlePick });
   // 貼ったばかりの付箋を取り消して、選び直せるようにする
@@ -619,6 +627,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       kind: sectionKinds[p.si],
       excerpt: excerptAt(line, offset),
       lead: leadAt(line, offset),
+      context: contextOf(sectionLines[p.si], p.li, offset, p.li, offset),
       atStart,
       ratio: progressRef.current,
     };
@@ -648,6 +657,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         offset: c.offset,
         excerpt: c.excerpt,
         lead: c.lead,
+        context: c.context,
         ratio: c.ratio,
       });
     const j = jumpRef.current;
@@ -670,16 +680,12 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     const c = candidateRef.current;
     if (!c || totalChars < 600) return; // 1〜2 画面で終わる短い作品には挟まない
     if (cur) {
-      const here = orderOf(c, linesByKind[c.kind]);
       // 章を組み直したあとは、覚えた番号の章と今の章がずれるので、いまの本文での位置で比べる
       const curLines = linesByKind[cur.text];
       const at = locateShiori(cur, curLines.map(() => cur.text), curLines);
-      const there = at
-        ? orderOf(at, curLines)
-        : cur.sectionIndex < curLines.length
-          ? orderOf({ si: cur.sectionIndex, li: cur.line, offset: cur.offset }, curLines)
-          : -1;
-      if (here <= there) return keep(); // 読み返していた: 栞は先へだけ進む
+      // 栞のところが見つからないときは、「読んだところ」の％で比べる
+      const back = at ? orderOf(c, linesByKind[c.kind]) <= orderOf(at, curLines) : cur.ratio != null && c.ratio <= cur.ratio;
+      if (back) return keep(); // 読み返していた: 栞は先へだけ進む
     } else if (c.atStart) {
       return; // 最初の画面だけ見て離れた
     }
@@ -1068,6 +1074,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       {showBookmarks && (
         <BookmarkPanel
           bookmarks={workBookmarks}
+          placedIds={placedBookmarkIds}
           workTitle={work.title}
           onUpdateNote={updateBookmarkNote}
           onRemove={removeBookmark}

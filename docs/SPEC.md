@@ -270,7 +270,9 @@ interface Bookmark {
   workId: string;
   sectionIndex: number;
   charOffset: number;        // セクション内の文字位置
-  excerpt: string;           // 引用テキスト
+  excerpt: string;           // 引用テキスト（2026-12-13 より前の付箋は、タップした所の前後15字ずつ）
+  range?: { text, startLine, start, endLine, end }; // 貼った位置（2026-12-13 から）
+  context?: { before, after };                      // 前後の見えている字 40 字ずつ（2026-12-25 から）
   note: string;              // ユーザーのメモ
   createdAt: number;
 }
@@ -504,6 +506,16 @@ readableテキストが1セクションも存在しない作品では「読み�
 - ルビ記号を除去してマッチング
 - 文字オフセットからハイライト範囲を計算
 - 黄色背景 + 付箋アイコンでオーバーレイ
+
+#### 本文を直したあとの栞・付箋（`src/lib/passage.ts`）
+
+栞と付箋は読者の端末にあり、こちらから直せない。本文の言い回しを直しても元の所に戻るように、次の順で探す。
+
+1. 覚えた位置・覚えた字のとおりにあれば、そこ
+2. なければ、字の組み合わせの重なりと、覚えた位置からの近さを合わせて、いちばん似ているところ（`findPassage`）
+3. どこにもはっきり合わなければ、違う文には付けない。栞は「読んだところ」の％で開き、付箋は一覧で「場所が見つかりません」と伝える（付箋とメモは消さない）
+
+- **確かめ方（必須）**: 本文を直したら、コミットの前に `node scripts/check-marks.mjs` を流す。変わった作品だけを見て、前の本文に付けた栞・付箋が戻る割合が 95% に届かなければ失敗で終わる
 
 ### 11.3 readableテキスト生成ルール
 
@@ -892,6 +904,7 @@ readableは「解説」でも「要約」でもなく**「作品そのもの」*
    ```bash
    node scripts/validate-works.mjs [work_id]
    node scripts/check-ruby.mjs [work_id]   # ルビが違う字にかかっていないか（§11.1）
+   node scripts/check-marks.mjs            # 本文を直したとき: 読者の栞・付箋が元の所に戻るか（§11.2）
    ```
 
 9. **ビルド・デプロイ**

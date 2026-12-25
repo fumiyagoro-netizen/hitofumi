@@ -131,6 +131,8 @@ export interface Shiori {
   lead?: string;
   /** 作品の中のどこまで読んだか（0〜1。「読んだところ」の％） */
   ratio?: number;
+  /** そこから前の字と、そこから先の字（行の終わりに挟まると excerpt が「った。」だけになるので、次の行の字も） */
+  context?: { before: string; after: string };
   updatedAt: number;
 }
 
@@ -198,6 +200,8 @@ export interface Bookmark {
     endLine: number;
     end: number;
   };
+  /** 前後の見えている字（本文の言い回しを直したあとも、同じ所を見分けるために。2026-12 の終わりから） */
+  context?: { before: string; after: string };
   /** User's note */
   note: string;
   createdAt: number;

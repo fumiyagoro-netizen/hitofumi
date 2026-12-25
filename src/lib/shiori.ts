@@ -8,9 +8,11 @@
  *
  * 位置は元の文字列（ルビの読みも数える）で持つ。本文が変わったときや、読みやすく版と原文を
  * 入れ替えたときは、そこから先の字（excerpt）で探し直す。章を組み直したときは、ほかの章も探す。
+ * 言い回しを直して同じ字がなくなったときは、いちばん似ている文のところにする。
  */
 import { dropRubyMarks, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 import { visibleMap, type MarkRange, type TextKind } from "@/lib/highlight";
+import { findPassage, foldText } from "@/lib/passage";
 import { charRectAt, pointAt, type PickPoint } from "@/lib/text-pick";
 import type { Shiori } from "@/lib/storage";
 
@@ -83,6 +85,43 @@ const MOVED = 0.05;
  * 「読んだところ」（ratio）にいちばん近い、同じ字のところを探す
  */
 export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
+  const same = locateSame(s, kinds, sectionLines);
+  // 覚えた字が短い（段落の終わりの「った。」など）と、よそにも同じ字がある: 覚えた位置そのままのとき以外は、前後の字も合わせて探す
+  const short = foldText(s.excerpt).length < MIN_FAR_CHARS;
+  const gap = same != null && s.ratio != null ? Math.abs(placeRatio(same, sectionLines) - s.ratio) : 0;
+  const still = same != null && same.si === s.sectionIndex && same.li === s.line && same.offset === s.offset && kinds[same.si] === s.text;
+  if (same && (!short || (still && gap <= NEAR * 5))) return same;
+
+  const hint = { si: s.sectionIndex, li: s.line, offset: s.offset, ratio: s.ratio };
+  const p = s.context?.after
+    ? findPassage(s.context.after, sectionLines, hint, { before: s.context.before, after: "" }, true)
+    : findPassage(s.excerpt, sectionLines, hint, contextInLead(s), true);
+  if (p) return { si: p.si, li: p.startLine, offset: p.start };
+  // 短い字だけが、読んだところから離れて見つかった: 違う場所なので使わない（％で開く）
+  return gap > NEAR * 2 ? null : same;
+}
+
+/** 前後の字を覚えていない栞: 書き出し（lead）が文の頭から始まっていれば、栞までの字を前の字として使う */
+function contextInLead(s: Shiori): { before: string; after: string } | undefined {
+  const at = s.lead && !s.lead.startsWith("…") && s.excerpt ? s.lead.lastIndexOf(s.excerpt) : -1;
+  return at > 0 ? { before: s.lead!.slice(0, at), after: "" } : undefined;
+}
+
+/** 作品全体の中での割合（0〜1） */
+function placeRatio(p: ShioriPos, sectionLines: string[][]): number {
+  let at = p.offset;
+  let total = 0;
+  sectionLines.forEach((lines, si) =>
+    lines.forEach((line, li) => {
+      if (si < p.si || (si === p.si && li < p.li)) at += line.length + 1;
+      total += line.length + 1;
+    }),
+  );
+  return at / Math.max(1, total);
+}
+
+/** 覚えた字と同じ字のあるところ */
+function locateSame(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
   const sizes = sectionLines.map((lines) => lines.reduce((n, line) => n + line.length + 1, 0));
   const total = Math.max(1, sizes.reduce((x, y) => x + y, 0));
   const starts: number[] = [];
