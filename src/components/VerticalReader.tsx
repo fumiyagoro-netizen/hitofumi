@@ -951,6 +951,7 @@ export default function VerticalReader({
               writingMode: "vertical-rl",
               textOrientation: "mixed",
               whiteSpace: "pre-wrap",
+              overflowWrap: "anywhere",
               fontSize,
               lineHeight: LINE_HEIGHT,
               letterSpacing: "0.04em",

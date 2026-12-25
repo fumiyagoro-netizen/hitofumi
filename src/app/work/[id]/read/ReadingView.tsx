@@ -859,7 +859,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
               </div>
 
               <div
-                className="whitespace-pre-wrap font-mincho font-medium leading-[2.1] tracking-[0.03em] text-ink"
+                className="whitespace-pre-wrap font-mincho font-medium leading-[2.1] tracking-[0.03em] text-ink [overflow-wrap:anywhere]"
                 style={{ fontSize }}
               >
                 {sectionTexts[si].split("\n").map((line, li, lines) => {
