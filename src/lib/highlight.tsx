@@ -1,7 +1,7 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
 import type { ReadableSplit } from "@/types/content";
-import { afterSplit } from "@/lib/line-split";
+import { afterSplit, lineBeforeSplit } from "@/lib/line-split";
 import { findPassage, type Passage } from "@/lib/passage";
 import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
@@ -255,6 +255,8 @@ export function computeWorkMarks(
   punchlines: { id: string; text: string }[],
   /** 原文で読んでいるときの「読みやすく」の本文（章ごと）。一文を原文に当てるのに使う */
   alignTexts?: (string | undefined)[],
+  /** 「読みやすく」の長い段落を分けた記録（章ごと） */
+  splits?: (ReadableSplit | undefined)[],
 ): { marks: LineMarks[]; punchlineSection: Map<string, number> } {
   const needles = punchlines
     .map((p) => ({ id: p.id, needle: normalize(p.text, true) }))
@@ -314,10 +316,11 @@ export function computeWorkMarks(
         const li = rLines.findIndex((l) => l.includes(p.needle));
         if (li < 0) continue;
         const oLines = texts[si].split("\n");
-        // 行の数が同じなら同じ行。違うとき（「読みやすく」だけ長い段落を分けた章など）は、章の頭からの字の割合で見当をつけた所の前後を見る
+        // 行の数が同じなら同じ行（段落を分けた章は、分ける前の行で比べる）。違うときは、章の頭からの字の割合で見当をつけた所の前後を見る
         const candidates = new Map<number, number>();
-        if (rLines.length === oLines.length) {
-          candidates.set(li, ALIGN_MIN);
+        const split = splits?.[si];
+        if (rLines.length - (split?.lines.length ?? 0) === oLines.length) {
+          candidates.set(split ? lineBeforeSplit(split, li) : li, ALIGN_MIN);
         } else {
           const rEnds = lineEnds(rLines);
           const oEnds = lineEnds(oLines.map((l) => normalize(l, true)));

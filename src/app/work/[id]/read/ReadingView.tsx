@@ -491,6 +491,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
         sectionTexts,
         work.punchlines,
         readable ? undefined : sections.map((s) => s.readable),
+        sections.map((s) => s.readable_split),
       ),
     [sectionTexts, work.punchlines, readable, sections],
   );
@@ -793,7 +794,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       return; // 最初の画面だけ見て離れた
     }
     save(c);
-  }, [work.work_id, linesByKind, totalChars]);
+  }, [work.work_id, linesByKind, totalChars, sections]);
 
   useEffect(() => {
     captureTopRef.current = captureTop;

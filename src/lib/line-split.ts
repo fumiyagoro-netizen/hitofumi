@@ -11,6 +11,11 @@ export interface SplitPos {
   last: number;
 }
 
+/** いまの li 行目が、分ける前の何行目だったか */
+export function lineBeforeSplit(split: ReadableSplit, li: number): number {
+  return li - split.lines.filter((added) => added <= li).length;
+}
+
 /**
  * 分ける前の li 行目の offset 字目が、いまの lines のどこか。
  * end なら範囲の終わり（その字を含まない位置）なので、分け目ちょうどのときは前の行の終わりにする
