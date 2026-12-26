@@ -167,6 +167,8 @@ const ALIGN_MIN = 0.55;
 const ALIGN_REACH = 0.03;
 /** 見当をつけた行のまわり（同じ行番号の前後 2 行より遠い）で採る似ている度合いの下限 */
 const ALIGN_MIN_FAR = 0.65;
+/** 章が短いときも、見当をつけた所の前後これだけの字は見る */
+const ALIGN_REACH_CHARS = 400;
 /** まとまりの区切り（この字のあとで始まり・終わる） */
 const CLAUSE_END = "、。！？!?」』　 ―…";
 const CLAUSE_OPEN = "「『";
@@ -228,6 +230,12 @@ function bestClauseRange(line: string, needle: string): ClauseRange | null {
   // 前の空白・ダッシュは含めない
   while (best.start < best.end && /[\s　―]/.test(line[best.start])) best.start++;
   return best;
+}
+
+/** 行ごとの、章の頭からの字数（その行の終わりまで） */
+function lineEnds(lines: string[]): number[] {
+  let n = 0;
+  return lines.map((l) => (n += l.length));
 }
 
 function pushMark(marks: LineMarks, li: number, mark: MarkRange) {
@@ -304,14 +312,21 @@ export function computeWorkMarks(
         const li = rLines.findIndex((l) => l.includes(p.needle));
         if (li < 0) continue;
         const oLines = texts[si].split("\n");
-        // 行の数が同じなら同じ行。違うときは前後 2 行と、行の位置の比率から見当をつけた行の前後も見る
+        // 行の数が同じなら同じ行。違うとき（「読みやすく」だけ長い段落を分けた章など）は、章の頭からの字の割合で見当をつけた所の前後を見る
         const candidates = new Map<number, number>();
         if (rLines.length === oLines.length) {
           candidates.set(li, ALIGN_MIN);
         } else {
-          const center = Math.round((li * (oLines.length - 1)) / Math.max(1, rLines.length - 1));
-          const reach = Math.max(2, Math.ceil(oLines.length * ALIGN_REACH));
-          for (let oi = center - reach; oi <= center + reach; oi++) candidates.set(oi, ALIGN_MIN_FAR);
+          const rEnds = lineEnds(rLines);
+          const oEnds = lineEnds(oLines.map((l) => normalize(l, true)));
+          const total = oEnds[oEnds.length - 1];
+          const at = ((rEnds[li] - rLines[li].length + rLines[li].indexOf(p.needle)) / Math.max(1, rEnds[rEnds.length - 1])) * total;
+          const reach = Math.max(ALIGN_REACH_CHARS, total * ALIGN_REACH);
+          oEnds.forEach((end, oi) => {
+            const start = oi ? oEnds[oi - 1] : 0;
+            if (end < at - reach || start > at + reach) return;
+            candidates.set(oi, start <= at && at < end ? ALIGN_MIN : ALIGN_MIN_FAR);
+          });
           for (let oi = li - 2; oi <= li + 2; oi++) candidates.set(oi, ALIGN_MIN);
         }
         for (const [oi, min] of candidates) {
