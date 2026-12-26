@@ -40,7 +40,7 @@ function isRubyMark(line: string, i: number): boolean {
   return RUBY_MARK.test(line);
 }
 /** 一文を探すときに無視する字（空白・かぎかっこ・句読点など） */
-const LOOSE_SKIP = /[\s　「」『』（）()、。，．,.！？!?…―ー—・]/;
+const LOOSE_SKIP = /[\s　「」『』（）()、。，．,.！？!?…―ー—─・]/;
 /** 一文の前後に付けてよい字 */
 const OPEN = /[「『（(]/;
 const CLOSE = /[、。！？!?」』）)…―]/;

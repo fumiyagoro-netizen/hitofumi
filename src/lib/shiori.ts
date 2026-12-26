@@ -22,6 +22,9 @@ export interface ShioriPos {
   offset: number;
 }
 
+/** 長い線は字が何種類かある。本文でそろえた（2026-12）あとも、前の字で覚えた栞が戻るように、同じ字とみなす */
+const sameDash = (text: string) => text.replace(/[—─]/g, "―");
+
 /** 探し直しに使う字の数 */
 const MATCH_CHARS = 12;
 
@@ -192,18 +195,18 @@ function locateSame(s: Shiori, kinds: TextKind[], sectionLines: string[][]): Shi
 function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][], si: number, aim?: number): ShioriPos | null {
   const lines = sectionLines[si];
   if (!lines) return null;
-  const want = s.excerpt.slice(0, MATCH_CHARS);
+  const want = sameDash(s.excerpt.slice(0, MATCH_CHARS));
 
   // 同じ本文なら、覚えた位置にそのまま
   if (aim == null && kinds[si] === s.text) {
     const line = lines[s.line];
-    if (line != null && s.offset <= line.length && (!want || excerptAt(line, s.offset, want.length) === want)) {
+    if (line != null && s.offset <= line.length && (!want || sameDash(excerptAt(line, s.offset, want.length)) === want)) {
       return { si, li: s.line, offset: s.offset };
     }
     // ルビの｜を足す前に挟んだ栞: ｜を外した行で同じ位置に同じ字があれば、｜を足した行の位置に直す
     if (line != null && want && line.includes("｜")) {
       const plain = dropRubyMarks(line);
-      if (plain !== line && s.offset <= plain.length && excerptAt(plain, s.offset, want.length) === want) {
+      if (plain !== line && s.offset <= plain.length && sameDash(excerptAt(plain, s.offset, want.length)) === want) {
         let offset = unmarkedIndex(line)[s.offset];
         // 「麗々（れいれい）」のかっこの中に挟んでいた: いまは読み（ルビ）なので、その親字の頭へ
         const g = rubyGroups(line).find((g) => offset >= g.baseEnd && offset < g.end);
@@ -237,12 +240,12 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
     });
     return best;
   };
-  const found = search(want, (line) => ({ vis: stripRuby(line), idx: visibleIndices(line) }));
+  const found = search(want, (line) => ({ vis: sameDash(stripRuby(line)), idx: visibleIndices(line) }));
   if (found || !/[（）()]/.test(want)) return found;
   // 覚えた字に「（かな）」が入っている: ルビの直し（「麗々（れいれい）」が「麗々」の上のルビになったなど）で
   // かっこが見えなくなったかもしれないので、かっこの読みを除いて探し直す（覚えた字の端で切れたかっこも除く）。
   // 半角の (かな) は、本文のルビを全角にそろえる前（2026-12）に挟んだ栞に残っている
-  const loose = s.excerpt
+  const loose = sameDash(s.excerpt)
     .replace(/\(/g, "（")
     .replace(/\)/g, "）")
     .replace(READING_IN_BRACKETS_G, "")
@@ -251,7 +254,7 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
     .slice(0, MATCH_CHARS);
   if (loose.length < 4) return null;
   return search(loose, (line) => {
-    const vis = stripRuby(line);
+    const vis = sameDash(stripRuby(line));
     const idx = visibleIndices(line);
     let text = "";
     const map: number[] = [];
