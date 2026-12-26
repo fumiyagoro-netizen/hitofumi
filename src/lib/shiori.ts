@@ -101,8 +101,44 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
     ? findPassage(s.context.after, sectionLines, hint, { before: s.context.before, after: "" }, true)
     : findPassage(s.excerpt, sectionLines, hint, contextInLead(s), true);
   if (p) return { si: p.si, li: p.startLine, offset: p.start };
+  const tail = short ? locateTail(s, kinds, sectionLines) : null;
+  if (tail) return tail;
   // 短い字だけが、読んだところから離れて見つかった: 違う場所なので使わない（％で開く）
   return gap > NEAR * 2 ? null : same;
+}
+
+/**
+ * 覚えた字が短い（段落の終わりに挟んだ）栞を、同じ字で終わる段落の中から探す。
+ * 長い段落を分けると行の番号がずれるので、読んだところ（ratio）に近いもののうち、
+ * 行の中の位置まで同じ段落、行の番号が同じで位置も近い段落（言い回しだけ直した）、いちばん近い段落の順に選ぶ
+ */
+function locateTail(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
+  const want = sameDash(s.excerpt).trim();
+  if (s.ratio == null || !want) return null;
+  let best: ShioriPos | null = null;
+  let bestD = Infinity;
+  const total = Math.max(1, sectionLines.reduce((n, lines) => lines.reduce((m, line) => m + line.length + 1, n), 0));
+  let at = 0;
+  for (let si = 0; si < sectionLines.length; si++) {
+    for (let li = 0; li < sectionLines[si].length; li++) {
+      const line = sectionLines[si][li];
+      const from = at;
+      at += line.length + 1;
+      if (kinds[si] !== s.text || Math.abs(at / total - s.ratio) > NEAR * 3) continue;
+      const vis = sameDash(stripRuby(line)).trimEnd();
+      if (!vis.endsWith(want)) continue;
+      const offset = visibleIndices(line)[vis.length - want.length] ?? 0;
+      const gap = Math.abs((from + offset) / total - s.ratio);
+      if (gap > NEAR * 2) continue;
+      const sameLine = si === s.sectionIndex && li === s.line && Math.abs(offset - s.offset) <= Math.max(20, s.offset * 0.15);
+      const d = gap + (offset === s.offset ? 0 : sameLine ? NEAR / 2 : NEAR * 2);
+      if (d < bestD) {
+        bestD = d;
+        best = { si, li, offset };
+      }
+    }
+  }
+  return best;
 }
 
 /** 頭の MATCH_CHARS 字で見つけたところの、その続きも、覚えた字とだいたい同じか */
