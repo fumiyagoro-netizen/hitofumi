@@ -41,7 +41,7 @@ const NOT_AT_LINE_HEAD = /[、。，．・：；！？!?」』）〕］｝〉》
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "check-marks-"));
 process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
 fs.symlinkSync(path.join(root, "node_modules"), path.join(tmp, "node_modules"));
-for (const f of ["shiori.ts", "ruby.tsx", "highlight.tsx", "text-pick.ts", "storage.ts", "passage.ts"]) {
+for (const f of ["shiori.ts", "ruby.tsx", "highlight.tsx", "text-pick.ts", "storage.ts", "passage.ts", "line-split.ts"]) {
   const { outputText } = ts.transpileModule(fs.readFileSync(path.join(root, "src/lib", f), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   });
@@ -160,6 +160,9 @@ for (const id of ids) {
     const now = flatten(texts);
     const grams = gramIndex(now.text);
     const kinds = texts.map(() => kind);
+    const splits = after.map((s) => s.readable_split);
+    // 比べる版より後に段落を分けた章では、その前に付けたものとして試す
+    const when = (si) => (before[si].readable_split ? Date.now() : 0);
     const total = was.join("\n").length;
     const runs = [true, false].map((withContext) => {
       const n = { shiori: 0, shioriOk: 0, bookmark: 0, bookmarkOk: 0, unknown: 0 };
@@ -182,7 +185,7 @@ for (const id of ids) {
             lead: leadAt(lines[li], pos), ratio: Math.min(1, raw / total),
             ...(withContext && { context: contextOf(lines, li, pos, li, pos) }),
           };
-          const r = locateShiori(s, kinds, now.lines);
+          const r = locateShiori({ ...s, updatedAt: when(si) }, kinds, now.lines, splits);
           n.shiori++;
           const off = r ? Math.abs(now.indexOf(r.si, r.li, r.offset) - place) : Infinity;
           if (off <= (r && r.li === now.li[place] && r.si === now.si[place] ? SAME_LINE_OFF : 40)) n.shioriOk++;
@@ -201,11 +204,11 @@ for (const id of ids) {
         const range = { text: kind, startLine: li, start: old.pos[a], endLine: li, end: old.pos[b] + 1 };
         const bm = {
           id: "b", workId: id, sectionIndex: si, charOffset: range.start, excerpt: excerptOf(lines, range), range,
-          note: "", createdAt: 0, ...(withContext && { context: contextOf(lines, li, range.start, li, range.end) }),
+          note: "", createdAt: when(si), ...(withContext && { context: contextOf(lines, li, range.start, li, range.end) }),
         };
         let lo = Infinity;
         let hi = -1;
-        computeBookmarkMarks(texts, kinds, rehomeBookmarks([bm], texts, kinds)).forEach((m, s) =>
+        computeBookmarkMarks(texts, kinds, rehomeBookmarks([bm], texts, kinds, splits)).forEach((m, s) =>
           m.forEach((ranges, i) =>
             ranges.forEach((r) => {
               lo = Math.min(lo, now.indexOf(s, i, r.start));

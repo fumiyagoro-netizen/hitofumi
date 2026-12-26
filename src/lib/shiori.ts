@@ -12,9 +12,11 @@
  */
 import { dropRubyMarks, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 import { visibleMap, type MarkRange, type TextKind } from "@/lib/highlight";
+import { afterSplit } from "@/lib/line-split";
 import { findPassage, foldText } from "@/lib/passage";
 import { charRectAt, pointAt, type PickPoint } from "@/lib/text-pick";
 import type { Shiori } from "@/lib/storage";
+import type { ReadableSplit } from "@/types/content";
 
 export interface ShioriPos {
   si: number;
@@ -87,7 +89,17 @@ const MOVED = 0.05;
  * 章を組み直した作品では、覚えた章の番号も行の番号も当てにならないので、作品全体から
  * 「読んだところ」（ratio）にいちばん近い、同じ字のところを探す
  */
-export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
+export function locateShiori(
+  saved: Shiori,
+  kinds: TextKind[],
+  sectionLines: string[][],
+  /** 「読みやすく」の長い段落を分けた記録（章ごと） */
+  splits?: (ReadableSplit | undefined)[],
+): ShioriPos | null {
+  // 段落を分ける前に挟んだ栞は、行の番号をいまの本文のものに読み替えてから探す
+  const split = saved.text === "readable" && kinds[saved.sectionIndex] === "readable" ? splits?.[saved.sectionIndex] : undefined;
+  const at = split && saved.updatedAt < split.at ? afterSplit(split, sectionLines[saved.sectionIndex], saved.line, saved.offset) : null;
+  const s = at ? { ...saved, line: at.li, offset: at.offset } : saved;
   const same = locateSame(s, kinds, sectionLines);
   // 覚えた字が短い（段落の終わりの「った。」など）と、よそにも同じ字がある: 覚えた位置そのままのとき以外は、前後の字も合わせて探す
   const short = foldText(s.excerpt).length < MIN_FAR_CHARS;
@@ -96,7 +108,7 @@ export function locateShiori(s: Shiori, kinds: TextKind[], sectionLines: string[
   // 頭の字は同じでも続きが違う（「るのである。というのは、」など、どこにでもある言い方）ときも、似た文を探す
   if (same && (still ? !short || gap <= NEAR * 5 : !short && restAgrees(s, same, sectionLines))) return same;
 
-  const hint = { si: s.sectionIndex, li: s.line, offset: s.offset, ratio: s.ratio };
+  const hint = { si: s.sectionIndex, li: s.line, offset: s.offset, last: at?.last, ratio: s.ratio };
   const p = s.context?.after
     ? findPassage(s.context.after, sectionLines, hint, { before: s.context.before, after: "" }, true)
     : findPassage(s.excerpt, sectionLines, hint, contextInLead(s), true);
@@ -259,6 +271,8 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
   if (aim != null) lines.reduce((n, line, i) => (ends[i] = n + line.length + 1), 0);
   const size = Math.max(1, ends[ends.length - 1] ?? 1);
   const ratio = aim ?? s.line / Math.max(1, lines.length);
+  // 頭の字は同じでも続きの違う行（唄のくり返しなど）は、続きまで同じ行がすぐ近くにあるなら選ばない
+  const whole = sameDash(s.excerpt);
   const search = (needle: string, view: (line: string) => { vis: string; idx: number[] }): ShioriPos | null => {
     let best: ShioriPos | null = null;
     let bestD = Infinity;
@@ -267,7 +281,7 @@ function locateInSection(s: Shiori, kinds: TextKind[], sectionLines: string[][],
       for (let v = vis.indexOf(needle); v >= 0; v = vis.indexOf(needle, v + 1)) {
         const offset = idx[v] ?? 0;
         const at = aim == null ? li / lines.length : ((ends[li - 1] ?? 0) + offset) / size;
-        const d = Math.abs(at - ratio) + (aim == null ? Math.abs(offset - s.offset) * 1e-9 : 0);
+        const d = Math.abs(at - ratio) + (aim == null ? Math.abs(offset - s.offset) * 1e-9 : 0) + (vis.startsWith(whole, v) ? 0 : 0.05);
         if (d < bestD) {
           bestD = d;
           best = { si, li, offset };

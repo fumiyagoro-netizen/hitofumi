@@ -1,5 +1,7 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
+import type { ReadableSplit } from "@/types/content";
+import { afterSplit } from "@/lib/line-split";
 import { findPassage, type Passage } from "@/lib/passage";
 import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
@@ -439,7 +441,13 @@ const preparedTexts = new WeakMap<string[], Prepared>();
  * - 言い回しを直して同じ文がどこにもなければ、いちばん似ている文に
  * どちらもなければそのまま返す。
  */
-export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: TextKind[]): PlacedBookmark[] {
+export function rehomeBookmarks(
+  bookmarks: Bookmark[],
+  texts: string[],
+  kinds: TextKind[],
+  /** 「読みやすく」の長い段落を分けた記録（章ごと） */
+  splits?: (ReadableSplit | undefined)[],
+): PlacedBookmark[] {
   if (bookmarks.length === 0) return bookmarks;
   const prepared: Prepared = preparedTexts.get(texts) ?? { joined: new Map(), lines: null, found: new Map() };
   preparedTexts.set(texts, prepared);
@@ -451,7 +459,19 @@ export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: T
     }
     return t;
   };
-  return bookmarks.map((b) => {
+  return bookmarks.map((saved) => {
+    // 段落を分ける前に貼った付箋は、行の番号をいまの本文のものに読み替えてから探す
+    const r = saved.range;
+    const split = r?.text === "readable" && kinds[saved.sectionIndex] === "readable" ? splits?.[saved.sectionIndex] : undefined;
+    let b = saved;
+    let last: number | undefined;
+    if (r && split && saved.createdAt < split.at) {
+      const lines = (prepared.lines ??= texts.map((t) => t.split("\n")))[saved.sectionIndex];
+      const from = afterSplit(split, lines, r.startLine, r.start);
+      const to = afterSplit(split, lines, r.endLine, r.end, true);
+      b = { ...saved, range: { ...r, startLine: from.li, start: from.offset, endLine: to.li, end: to.offset } };
+      last = to.last;
+    }
     const excerpt = openRepeatMarks(dropCutReading(b.excerpt));
     const needle = normalize(excerpt, true);
     if (needle.length < 4 && !b.context) return b;
@@ -462,7 +482,7 @@ export function rehomeBookmarks(bookmarks: Bookmark[], texts: string[], kinds: T
       let p = prepared.found.get(key);
       if (p === undefined) {
         prepared.lines ??= texts.map((t) => t.split("\n"));
-        p = findPassage(excerpt, prepared.lines, { si: b.sectionIndex, li: b.range?.startLine, offset: b.range?.start }, b.context);
+        p = findPassage(excerpt, prepared.lines, { si: b.sectionIndex, li: b.range?.startLine, offset: b.range?.start, last }, b.context);
         prepared.found.set(key, p);
       }
       if (!p) return null;

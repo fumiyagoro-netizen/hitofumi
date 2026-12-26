@@ -148,7 +148,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       if (useReadable) setReadable(true);
       const kinds = work.sections.map((sec): TextKind => (useReadable && sec.readable ? "readable" : "original"));
       const lines = work.sections.map((sec, i) => (kinds[i] === "readable" && sec.readable ? sec.readable : sec.original).split("\n"));
-      const target = locateShiori(shiori, kinds, lines);
+      const target = locateShiori(shiori, kinds, lines, work.sections.map((sec) => sec.readable_split));
       resumeRef.current = target;
       setVResume(target);
     }
@@ -496,8 +496,8 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   );
   // 貼ったあとで本文を直していたら、いまの本文での置き場所に直した付箋
   const workBookmarks = useMemo(
-    () => rehomeBookmarks(getWorkBookmarks(work.work_id), sectionTexts, sectionKinds),
-    [getWorkBookmarks, work.work_id, sectionTexts, sectionKinds],
+    () => rehomeBookmarks(getWorkBookmarks(work.work_id), sectionTexts, sectionKinds, sections.map((sec) => sec.readable_split)),
+    [getWorkBookmarks, work.work_id, sectionTexts, sectionKinds, sections],
   );
   const bookmarkMarks = useMemo(
     () => computeBookmarkMarks(sectionTexts, sectionKinds, workBookmarks),
@@ -785,7 +785,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
     if (cur) {
       // 章を組み直したあとは、覚えた番号の章と今の章がずれるので、いまの本文での位置で比べる
       const curLines = linesByKind[cur.text];
-      const at = locateShiori(cur, curLines.map(() => cur.text), curLines);
+      const at = locateShiori(cur, curLines.map(() => cur.text), curLines, sections.map((sec) => sec.readable_split));
       // 栞のところが見つからないときは、「読んだところ」の％で比べる
       const back = at ? orderOf(c, linesByKind[c.kind]) <= orderOf(at, curLines) : cur.ratio != null && c.ratio <= cur.ratio;
       if (back) return keep(); // 読み返していた: 栞は先へだけ進む

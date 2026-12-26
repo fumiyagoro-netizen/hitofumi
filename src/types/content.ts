@@ -17,12 +17,21 @@ export interface Punchline {
   tags?: string[];
 }
 
+/** 「読みやすく」の長い段落を分けた記録。分ける前に付けた栞・付箋の行の番号を読み替えるのに使う */
+export interface ReadableSplit {
+  /** 分けた本文を公開した時刻（ミリ秒）。これより前に付けたものだけ読み替える */
+  at: number;
+  /** 分けて増えた行の番号（いまの本文での行。小さい順） */
+  lines: number[];
+}
+
 /** セクション: 本文の区切り */
 export interface Section {
   section_id: number;
   title: string;
   original: string;
   readable: string;
+  readable_split?: ReadableSplit;
   punchline_ids: string[];
 }
 

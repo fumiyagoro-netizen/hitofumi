@@ -12,6 +12,8 @@ export interface PassageHint {
   si: number;
   li?: number;
   offset?: number;
+  /** 段落を分ける前に覚えた行なら、同じ段落だったいちばん後ろの行 */
+  last?: number;
   /** 作品の中のどこか（0〜1） */
   ratio?: number;
 }
@@ -400,7 +402,7 @@ export function findPassage(
     if (sure) return found;
     guess = found;
   }
-  return guess ?? (own && hint.li != null ? inSameLine(body, context, sectionLines, flat, hint.si, hint.li) : null);
+  return guess ?? (own && hint.li != null ? inSameLine(body, context, sectionLines, flat, hint.si, hint.li, hint.last) : null);
 }
 
 /**
@@ -414,6 +416,7 @@ function inSameLine(
   flat: Flat,
   si: number,
   li: number,
+  last = li,
 ): Passage | null {
   // 章の段落ごとの、比べる字の範囲
   const spans: [number, number][] = [];
@@ -422,14 +425,16 @@ function inSameLine(
     spans.push([countBefore(flat, raw), countBefore(flat, raw + line.length)]);
     raw += line.length + 1;
   }
-  if (!spans[li]) return null;
-  const [from, to] = spans[li];
+  if (!spans[li] || !spans[last]) return null;
+  // 分ける前は 1 つの段落だったところは、つないで 1 つの段落として比べる
+  const own: [number, number] = [spans[li][0], spans[last][1]];
+  const [from, to] = own;
   const before = foldText(context?.before ?? "");
   const needle = Uint16Array.from(before + body + foldText(context?.after ?? ""), (c) => c.charCodeAt(0));
   if (to - from < 4) return null;
   const scoreIn = ([a, b]: [number, number]) => bestWindow(needle, flat.codes, a, b, [], 1).best?.score ?? 0;
-  const score = scoreIn(spans[li]);
-  if (score < SAME_LINE_SCORE || spans.some((span, i) => i !== li && scoreIn(span) > score)) return null;
+  const score = scoreIn(own);
+  if (score < SAME_LINE_SCORE || spans.some((span, i) => (i < li || i > last) && scoreIn(span) > score)) return null;
   const a = align(needle, flat.codes, from, to, before.length, before.length + body.length);
   return a && a.end > a.start ? toPassage(sectionLines, flat, a.start, a.end - 1, score) : null;
 }
