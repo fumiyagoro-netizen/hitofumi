@@ -96,6 +96,23 @@ export function locateShiori(
   /** 「読みやすく」の長い段落を分けた記録（章ごと） */
   splits?: (ReadableSplit | undefined)[],
 ): ShioriPos | null {
+  const pos = locateLine(saved, kinds, sectionLines, splits);
+  return pos && belowHeading(pos, sectionLines[pos.si]);
+}
+
+/** 小見出しの行には栞を挟めない（画面の字に場所の印がない）ので、すぐ下の本文の頭にする */
+function belowHeading(pos: ShioriPos, lines: string[]): ShioriPos {
+  if (!lines[pos.li]?.startsWith("## ")) return pos;
+  const li = lines.findIndex((line, i) => i > pos.li && line.trim() !== "" && line.trim() !== "---" && !line.startsWith("## "));
+  return li < 0 ? pos : { si: pos.si, li, offset: 0 };
+}
+
+function locateLine(
+  saved: Shiori,
+  kinds: TextKind[],
+  sectionLines: string[][],
+  splits?: (ReadableSplit | undefined)[],
+): ShioriPos | null {
   // 段落を分ける前に挟んだ栞は、行の番号をいまの本文のものに読み替えてから探す
   const split = saved.text === "readable" && kinds[saved.sectionIndex] === "readable" ? splits?.[saved.sectionIndex] : undefined;
   const at = split && saved.updatedAt < split.at ? afterSplit(split, sectionLines[saved.sectionIndex], saved.line, saved.offset) : null;
