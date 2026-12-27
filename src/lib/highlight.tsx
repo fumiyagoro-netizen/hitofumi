@@ -234,6 +234,11 @@ function bestClauseRange(line: string, needle: string): ClauseRange | null {
   return best;
 }
 
+/** かっこの中（読みと、「読みやすく」に足した短い説明）を除いた字。原文での位置の見当に使う */
+function withoutNotes(text: string): string {
+  return normalize(text.replace(/（[^（）]*）/g, ""), true);
+}
+
 /** 行ごとの、章の頭からの字数（その行の終わりまで） */
 function lineEnds(lines: string[]): number[] {
   let n = 0;
@@ -322,10 +327,12 @@ export function computeWorkMarks(
         if (rLines.length - (split?.lines.length ?? 0) === oLines.length) {
           candidates.set(split ? lineBeforeSplit(split, li) : li, ALIGN_MIN);
         } else {
-          const rEnds = lineEnds(rLines);
-          const oEnds = lineEnds(oLines.map((l) => normalize(l, true)));
+          // 足した説明の字は数えない（説明が多い作品で、見当が後ろへずれるため）
+          const rPlain = alignTexts[si]!.split("\n").map(withoutNotes);
+          const rEnds = lineEnds(rPlain);
+          const oEnds = lineEnds(oLines.map(withoutNotes));
           const total = oEnds[oEnds.length - 1];
-          const at = ((rEnds[li] - rLines[li].length + rLines[li].indexOf(p.needle)) / Math.max(1, rEnds[rEnds.length - 1])) * total;
+          const at = ((rEnds[li] - rPlain[li].length + Math.max(0, rPlain[li].indexOf(p.needle))) / Math.max(1, rEnds[rEnds.length - 1])) * total;
           const reach = Math.max(ALIGN_REACH_CHARS, total * ALIGN_REACH);
           oEnds.forEach((end, oi) => {
             const start = oi ? oEnds[oi - 1] : 0;
