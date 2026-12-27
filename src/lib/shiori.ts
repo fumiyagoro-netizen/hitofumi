@@ -132,8 +132,20 @@ function locateLine(
   if (p) return { si: p.si, li: p.startLine, offset: p.start };
   const tail = short ? locateTail(s, kinds, sectionLines) : null;
   if (tail) return tail;
-  // 短い字だけが、読んだところから離れて見つかった: 違う場所なので使わない（％で開く）
-  return gap > NEAR * 2 ? null : same;
+  // 短い字だけが、読んだところから離れて見つかった: 違う場所なので使わない
+  return same && gap <= NEAR * 2 ? same : keepLine(s, kinds, sectionLines);
+}
+
+/**
+ * 覚えた字がどこにもない（短い歌の行を書き直したなど）: 行の数は変えずに直しているので、
+ * 覚えた行が「読んだところ」と合っていれば、その行に戻す。合わなければ null（％で開く）
+ */
+function keepLine(s: Shiori, kinds: TextKind[], sectionLines: string[][]): ShioriPos | null {
+  const line = sectionLines[s.sectionIndex]?.[s.line];
+  if (s.ratio == null || kinds[s.sectionIndex] !== s.text || !line?.trim() || line.trim() === "---") return null;
+  const offset = visibleIndices(line).filter((i) => i <= s.offset).pop() ?? 0;
+  const pos = { si: s.sectionIndex, li: s.line, offset };
+  return Math.abs(placeRatio(pos, sectionLines) - s.ratio) <= NEAR ? pos : null;
 }
 
 /**
