@@ -104,7 +104,10 @@ export interface NextList {
 
 /** 一文のページで次々に見せる一文（画面と並べ替えに要る分だけ） */
 export interface FeedItem {
-  punchline: Pick<Punchline, "id" | "text" | "emotion" | "situation" | "impact_type" | "position">;
+  punchline: Pick<Punchline, "id" | "text" | "emotion" | "situation" | "impact_type" | "position"> & {
+    /** 書きだしの一文で、もとの文を読みやすく直したもの */
+    rewritten?: true;
+  };
   work: Pick<WorkMeta, "work_id" | "title" | "author" | "year" | "reading_time_min" | "genre">;
 }
 
@@ -180,5 +183,8 @@ export interface OpeningGroup {
   /** ページの中の行き先（#genji など） */
   key: string;
   title: string;
-  items: { id: string; text: string; title: string; author: string }[];
+  /** 見出しの下に出す断り */
+  note?: string;
+  /** original は、読みやすくと違うときだけ。日本語訳の作品では出さない */
+  items: { id: string; text: string; original?: string; title: string; author: string }[];
 }

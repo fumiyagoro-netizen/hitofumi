@@ -34,7 +34,16 @@ const TOPIC_ENDINGS = ["ことは", "ことが", "ことを", "ことも", "も�
 const COMPOUND_HEAD = /(?:[一-龠々][りきぎしちみびえけげせべめれ]|[思言買食違笑洗使拭追縫争救吸誘狂酔舞生]い)$/;
 const COMPOUND_TAIL = /[出上込返切合続付立抜捨散取消寄去変明殺過尽得始終越戻入離分落壊果直通回当残掛抱向巻茂留詰開広慣着違乱竦歩物方端殻]/;
 /** 決まりでは拾えない、一つの語 */
-const WHOLE_WORDS = ["見返り柳", "お歯ぐろ溝"];
+const WHOLE_WORDS = ["見返り柳", "お歯ぐろ溝", "かすり傷"];
+/** 頭に付く お・ご の前に来る字（助詞）。「なお」「あお」「りんご」のような語の途中は含めない */
+const BEFORE_HONORIFIC = /[はがをにでともの]/;
+
+/** i 番目の字が、漢字の頭に付く お・ご か（お釈迦様・ご承知） */
+function isHonorific(chars: string[], i: number): boolean {
+  if (!/[おご]/.test(chars[i] ?? "") || !/[一-龠々]/.test(chars[i + 1] ?? "")) return false;
+  const before = chars[i - 1];
+  return before === undefined || classOf(before) !== "kana" || BEFORE_HONORIFIC.test(before);
+}
 
 /** i 番目の字の前が、一つの語の途中か */
 function insideWord(chars: string[], i: number): boolean {
@@ -81,8 +90,9 @@ export function splitPhraseUnits(text: string): PhraseUnit[][] {
     const startsNew =
       prev !== null &&
       !afterStarter &&
-      !(c === "other" && prev === "kana" && insideWord(chars, i)) &&
-      (((c === "other" || c === "open") && (prev === "kana" || prev === "punct" || prev === "close")) ||
+      !(c === "other" && prev === "kana" && (insideWord(chars, i) || isHonorific(chars, i - 1))) &&
+      ((c === "kana" && isHonorific(chars, i)) ||
+        ((c === "other" || c === "open") && (prev === "kana" || prev === "punct" || prev === "close")) ||
         (c === "kana" && prev === "punct") ||
         (c === "kana" && prev === "kana" && PHRASE_STARTERS.some((w) => rest.startsWith(w))) ||
         (c === "kana" && afterTopic));

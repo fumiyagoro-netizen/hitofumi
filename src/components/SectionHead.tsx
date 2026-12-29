@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 interface Props {
   title: ReactNode;
   sub?: ReactNode;
-  link?: { href: string; label: string };
+  /** prefetch: false は、目に入っただけでは行き先を先に読み込まない（重いページ用） */
+  link?: { href: string; label: string; prefetch?: false };
   as?: "h1" | "h2" | "h3";
   className?: string;
 }
@@ -20,6 +21,7 @@ export default function SectionHead({ title, sub, link, as: Tag = "h2", classNam
       {link && (
         <Link
           href={link.href}
+          prefetch={link.prefetch}
           className="shrink-0 pb-0.5 text-[13px] font-bold underline decoration-line decoration-1 underline-offset-[6px] transition-colors hover:decoration-ink"
         >
           {link.label}

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getAllWorks, getWork, getAuthorInfo, getOpeningOf, getWorkGuide } from "@/lib/data";
 import WorkSummaryView from "./WorkSummaryView";
 import JsonLd from "@/components/JsonLd";
+import { sourceName } from "@/lib/genbun";
 import { yearAnswer } from "@/lib/year";
 
 interface Props {
@@ -113,7 +114,7 @@ export default async function WorkPage({ params }: Props) {
               name: `『${work.title}』の書き出しは？`,
               acceptedAnswer: {
                 "@type": "Answer",
-                text: `「${opening.text}」です。${opening.original ? `原文は「${opening.original}」。` : ""}`,
+                text: `「${opening.text}」です。${opening.original ? `${sourceName(id)}は「${opening.original}」。` : ""}`,
               },
             },
           ]

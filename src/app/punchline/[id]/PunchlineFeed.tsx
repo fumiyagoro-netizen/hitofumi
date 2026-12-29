@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getDwellTimes, addDwellTime } from "@/lib/storage";
 import { HAIKEI_HASH, hasHaikei, loadFeed, loadHaikei } from "@/lib/feed";
+import { sourceShortName } from "@/lib/genbun";
 import Logo from "@/components/Logo";
 import HaikeiSheet from "./HaikeiSheet";
 
@@ -40,8 +41,8 @@ interface Props {
 /** この一文のあとに流す一文: 作家の名言集から来たらその作家だけ、書きだしからは書きだしだけ、ほかは書きだし以外 */
 function pickFeed(initial: FeedItem, all: FeedItem[], author: string | null): FeedItem[] {
   if (author) return all.filter((p) => p.work.author === author);
-  const isOpening = initial.punchline.position === "冒頭";
-  return all.filter((p) => (p.punchline.position === "冒頭") === isOpening);
+  const isOpening = !hasHaikei(initial.punchline.id);
+  return all.filter((p) => !hasHaikei(p.punchline.id) === isOpening);
 }
 
 /**
@@ -148,6 +149,8 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
   // サーバーと最初の描画では最初の一文だけを出し、閲覧記録（localStorage）を読むのはブラウザに載ってから。
   // こうしないとサーバーとブラウザで2枚目以降の並びが食い違う（ハイドレーションのずれ）。
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  /** このページから見始めたか（サイトの中から来たのではない） */
+  const [landed] = useState(!mounted);
   const [all, setAll] = useState<FeedItem[] | null>(null);
   const [feed, setFeed] = useState<FeedItem[]>(() => [initial]);
   const [loaded, setLoaded] = useState(BATCH_SIZE);
@@ -353,6 +356,7 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
           item={item}
           viewed={storedViewedIds.has(item.punchline.id) || viewedIds.has(item.punchline.id)}
           isFirst={i === 0}
+          landed={landed}
           haikei={i === 0 ? haikei : null}
           siblings={
             i === 0
@@ -372,12 +376,14 @@ function FeedCard({
   item,
   viewed,
   isFirst,
+  landed,
   haikei: given,
   siblings,
 }: {
   item: FeedItem;
   viewed: boolean;
   isFirst: boolean;
+  landed: boolean;
   haikei: Haikei | null;
   siblings: FeedItem["punchline"][];
 }) {
@@ -386,7 +392,6 @@ function FeedCard({
   const { isFavorite, toggleFavorite } = useUserData();
   const toast = useToast();
   const favorited = isFavorite(pl.id);
-  const isOpening = pl.position === "冒頭";
   const withHaikei = hasHaikei(pl.id);
 
   const [open, setOpen] = useState(false);
@@ -420,7 +425,7 @@ function FeedCard({
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, [pl.id, showHaikei]);
-  // トップの「意味と背景」から来たら、板を開いて始める。履歴は積まないので、「戻る」でそのままトップへ帰る
+  // トップの「意味と背景」や、書きだしの一覧・作品ページから来たら、板を開いて始める。履歴は積まないので、「戻る」でそのまま前のページへ帰る
   useEffect(() => {
     if (!isFirst || window.location.hash !== `#${HAIKEI_HASH}`) return;
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -450,12 +455,21 @@ function FeedCard({
     >
       {/* Top bar */}
       <div className="wrap flex h-14 shrink-0 items-center justify-between lg:h-[72px]">
-        <Link href="/" aria-label="ホームへ" className="-ml-2 flex items-center">
-          <span className="icon-btn">
-            <Icon name="back" size={20} />
-          </span>
-          <Logo title="" className="ml-1 h-[16px] sm:h-[18px]" />
-        </Link>
+        <div className="-ml-2 flex items-center">
+          {/* 一覧や作品ページから来たら、来た所へ戻る。検索などから直接来たら、ホームへ */}
+          {landed ? (
+            <Link href="/" className="icon-btn" aria-label="ホームへ">
+              <Icon name="back" size={20} />
+            </Link>
+          ) : (
+            <button type="button" onClick={() => window.history.back()} className="icon-btn" aria-label="もどる">
+              <Icon name="back" size={20} />
+            </button>
+          )}
+          <Link href="/" aria-label="ひとふみ ホーム" className="flex h-11 items-center px-1">
+            <Logo title="" className="h-[16px] sm:h-[18px]" />
+          </Link>
+        </div>
         <div className="-mr-2 flex items-center gap-0.5">
           {viewed && (
             <span className="mr-2 flex items-center gap-1 text-[12px] text-mute">
@@ -492,11 +506,12 @@ function FeedCard({
 
       {/* Main content */}
       <div className="wrap flex min-h-0 flex-1 flex-col justify-center">
-        {isOpening && (
+        {!withHaikei && (
           <p className="mb-5 text-[13px] font-bold lg:mb-8">
             <Link href="/openings" className="-m-3 inline-block p-3 no-underline underline-offset-4 hover:underline">
               書きだし
             </Link>
+            {pl.rewritten && <span className="ml-3 text-[12px] font-medium text-mute">読みやすく直した文</span>}
           </p>
         )}
         <Sentence className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
@@ -543,7 +558,7 @@ function FeedCard({
             </Link>
           ) : (
             <button type="button" {...sheetButton} className="btn btn-line !px-5">
-              意味と原文
+              意味と{sourceShortName(work.work_id)}
             </button>
           )}
         </div>

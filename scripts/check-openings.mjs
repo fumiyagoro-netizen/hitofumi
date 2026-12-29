@@ -34,6 +34,9 @@ function balanced(t) {
   return depth === 0;
 }
 
+/** 本文にはないが、解説に引いてよい文（紫式部の古文。教科書の本文で確かめたもの） */
+const OUTSIDE = new Set(["いづれの御時にか、女御、更衣あまたさぶらひたまひける中に"]);
+
 const problems = [];
 const missing = [];
 const seen = new Set();
@@ -51,7 +54,7 @@ for (const file of fs.readdirSync(worksDir).filter((f) => f.endsWith(".json"))) 
   else {
     const body = work.sections.map((s) => bare((s.readable ?? "") + (s.original ?? ""))).join("");
     for (const [quote, inner] of note.matchAll(/「([^「」]+)」/g)) {
-      if (!body.includes(bare(inner))) problems.push(`${work.work_id} 解説の引用が本文にない: ${quote}`);
+      if (!OUTSIDE.has(inner) && !body.includes(bare(inner))) problems.push(`${work.work_id} 解説の引用が本文にない: ${quote}`);
     }
   }
   for (const [key, name] of [["text", "readable"], ["original", "original"]]) {

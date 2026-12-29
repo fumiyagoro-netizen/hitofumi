@@ -8,6 +8,7 @@ import Phrases from "@/components/Phrases";
 import SentenceItem from "@/components/SentenceItem";
 import { hasHaikei } from "@/lib/feed";
 import { readingTimeText } from "@/lib/format";
+import { sourceName, sourceShortName } from "@/lib/genbun";
 
 interface Props {
   id: string;
@@ -29,7 +30,7 @@ const DRAG_TO_CLOSE = 80;
  */
 export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry, onClose }: Props) {
   const { punchline: pl, work } = item;
-  const title = hasHaikei(pl.id) ? "一文の意味と背景" : "書きだしの意味と原文";
+  const title = hasHaikei(pl.id) ? "一文の意味と背景" : `書きだしの意味と${sourceShortName(work.work_id)}`;
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -126,10 +127,10 @@ export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry,
                   <p className="max-w-[38em] text-[16px] leading-[2] lg:text-[17px] lg:leading-[2.05]">{haikei.explanation}</p>
                 )}
                 {haikei.original === pl.text ? (
-                  <p className="mt-5 text-[14px] text-mute">原文も、この文のままです。</p>
+                  <p className="mt-5 text-[14px] text-mute">{sourceName(work.work_id)}も、この文のままです。</p>
                 ) : haikei.original ? (
                   <section className="mt-7 border-t border-line pt-5">
-                    <h3 className="text-[13px] font-bold text-mute">原文</h3>
+                    <h3 className="text-[13px] font-bold text-mute">{sourceName(work.work_id)}</h3>
                     <p className="sentence mt-2 max-w-[32em] text-[17px] leading-[2] lg:text-[19px]">{haikei.original}</p>
                   </section>
                 ) : null}

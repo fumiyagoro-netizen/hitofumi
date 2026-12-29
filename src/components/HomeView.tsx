@@ -250,7 +250,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
       {activeSentenceTab && (
         <section className="pb-16 lg:pb-24">
           <div className="wrap">
-            <SectionHead title="一文を選ぶ" />
+            <SectionHead title="一文を選ぶ" link={{ href: "/openings", label: "すべての書きだし", prefetch: false }} />
           </div>
           <div className="hide-scrollbar overflow-x-auto">
             <div className="wrap flex w-max gap-2 lg:w-full" role="group" aria-label="一文の種類">
@@ -274,11 +274,6 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
                 <SentenceItem key={punchline.id} punchline={punchline} work={work} />
               ))}
             </div>
-            {activeSentenceTab.key === "opening" && (
-              <Link href="/openings" className="btn btn-line btn-sm mt-6">
-                すべての書きだし
-              </Link>
-            )}
           </div>
         </section>
       )}

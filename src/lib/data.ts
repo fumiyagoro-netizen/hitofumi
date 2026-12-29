@@ -16,6 +16,8 @@ import type {
   WorkGuide,
   WorkGuideView,
 } from "@/types/content";
+import { hasHaikei } from "@/lib/feed";
+import { isTranslated } from "@/lib/genbun";
 import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import openingsData from "@/data/openings.json";
@@ -844,7 +846,15 @@ export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
   const { id, text, emotion, situation, impact_type, position, work } = p;
   const { work_id, title, author, year, reading_time_min, genre } = work;
   return {
-    punchline: { id, text, emotion, situation, impact_type, position },
+    punchline: {
+      id,
+      text,
+      emotion,
+      situation,
+      impact_type,
+      position,
+      ...(!hasHaikei(id) && openingSource(work_id, text) ? { rewritten: true as const } : {}),
+    },
     work: { work_id, title, author, year, reading_time_min, genre },
   };
 }
@@ -1022,12 +1032,17 @@ export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   return [...openingsCache];
 }
 
+/** 書きだしのもとの文。読みやすくと同じなら undefined */
+function openingSource(workId: string, text: string): string | undefined {
+  const original = OPENINGS[workId]?.original;
+  return original && original !== text ? original : undefined;
+}
+
 /** その作品の書きだし（原文は、読みやすくと違うときだけ） */
 export function getOpeningOf(workId: string): WorkOpening | null {
   const opening = getOpeningSentences().find((p) => p.work.work_id === workId);
   if (!opening) return null;
-  const original = OPENINGS[workId]?.original;
-  return { id: opening.id, text: opening.text, original: original && original !== opening.text ? original : undefined };
+  return { id: opening.id, text: opening.text, original: openingSource(workId, opening.text) };
 }
 
 /** 書きだしの一覧。ジャンルごとに、載せている作品の多い作者から。『源氏物語』の帖は最後にまとめる */
@@ -1037,17 +1052,32 @@ export function getOpeningGroups(): OpeningGroup[] {
   const counts = new Map<string, number>();
   for (const w of works) counts.set(w.author, (counts.get(w.author) ?? 0) + 1);
   const order = [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
-  const groups = getGenreSummary().map(({ genre }, i) => ({
+  const groups: { key: string; title: string; note?: string; items: typeof all }[] = getGenreSummary().map(({ genre }, i) => ({
     key: `genre-${i + 1}`,
     title: genre,
     items: all
       .filter((p) => p.work.genre === genre && !isGenji(p))
       .sort((a, b) => order.indexOf(a.work.author) - order.indexOf(b.work.author)),
   }));
-  groups.push({ key: "genji", title: "源氏物語", items: all.filter(isGenji) });
+  const genji = all.filter(isGenji);
+  groups.push({
+    key: "genji",
+    title: "源氏物語",
+    note: `紫式部の古文を与謝野晶子が訳した文を、読みやすく直しています。全五十四帖のうち、${genji.length}帖までを載せています。`,
+    items: genji,
+  });
   return groups
     .filter((g) => g.items.length > 0)
-    .map((g) => ({ ...g, items: g.items.map(({ id, text, work: { title, author } }) => ({ id, text, title, author })) }));
+    .map((g) => ({
+      ...g,
+      items: g.items.map(({ id, text, work: { work_id, title, author } }) => ({
+        id,
+        text,
+        original: isTranslated(work_id) ? undefined : openingSource(work_id, text),
+        title,
+        author,
+      })),
+    }));
 }
 
 function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {

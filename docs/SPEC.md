@@ -349,7 +349,7 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 | `/punchline/-/opengraph-image` | 画像生成 | OGP画像（動的生成） |
 | `/work/[id]` | `WorkSummaryView` | 作品概要・ひとふみ一覧 |
 | `/work/[id]/read` | `ReadingView` | 読書モード |
-| `/openings` | `OpeningsList` | 名作の書きだし（全作品の最初の一文。押すと意味と原文） |
+| `/openings` | `OpeningsList` | 名作の書きだし（全作品の最初の一文と原文。作品名・作者・言葉で絞れる。押すと意味の板が開く。日本語訳の作品では、もとの本文を「原文」と呼ばない: `src/lib/genbun.ts`） |
 | `/works` | 作品一覧 | 全作品（著者別ソート） |
 | `/authors` | 著者一覧 | 著者グループ・作品数表示 |
 | `/search` | `SearchView` | 全文検索 |

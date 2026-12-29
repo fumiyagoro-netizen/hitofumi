@@ -6,7 +6,7 @@ import JsonLd from "@/components/JsonLd";
 
 const TITLE = "名作の書き出し一覧 — 小説・童話・随筆の最初の一文と、意味・原文";
 const DESCRIPTION =
-  "『吾輩は猫である』『走れメロス』『人間失格』など、名作文学の書き出し（冒頭の一文）を、いまの言葉で読める形で集めました。一文ごとに、意味の解説と原文が読めます。";
+  "『吾輩は猫である』『走れメロス』『人間失格』など、名作文学の書き出し（冒頭の一文）を集めました。読みやすく直した文と原文を並べ、一文ごとに意味の解説が読めます。";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -37,21 +37,8 @@ export default function OpeningsPage() {
 
       <div className="wrap pt-6 lg:pt-12">
         <h1 className="text-[28px] font-black leading-[1.3] tracking-[0.02em] lg:text-[40px]">名作の書きだし</h1>
-        <p className="mt-2 text-[13px] leading-[1.8] text-mute">最初の一文を押すと、意味と原文が読めます。</p>
+        <p className="mt-2 text-[13px] leading-[1.8] text-mute">読みやすく直した文に、原文を並べました。押すと、意味が読めます。</p>
       </div>
-
-      <nav className="hide-scrollbar mt-5 overflow-x-auto lg:mt-7" aria-label="ジャンル">
-        <ul className="wrap flex w-max gap-2 lg:w-full lg:flex-wrap">
-          {groups.map((g) => (
-            <li key={g.key}>
-              <a href={`#${g.key}`} className="chip no-underline">
-                {g.title}
-                <span className="num ml-1.5 opacity-60">{g.items.length}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
 
       <OpeningsList groups={groups} />
     </div>

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getPunchline, getAllPunchlines, getHaikeiOf, getSiblingPunchlines, getWork, toFeedItem } from "@/lib/data";
 import { hasHaikei } from "@/lib/feed";
-import type { Haikei } from "@/types/content";
+import { sourceName, sourceShortName } from "@/lib/genbun";
+import type { Haikei, WorkMeta } from "@/types/content";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
 
@@ -26,10 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // 一文の意味をこのページで読めるので、題にも入れる
   const title = hasHaikei(id)
     ? `${quote}の意味 — ${data.work.author}『${data.work.title}』の名言`
-    : `${quote}— ${data.work.author}『${data.work.title}』の書き出し｜意味と原文`;
+    : `${quote}— ${data.work.author}『${data.work.title}』の書き出し｜意味と${sourceShortName(data.work.work_id)}`;
   const description = hasHaikei(id)
     ? `${data.work.author}『${data.work.title}』より。${data.explanation.slice(0, 100)}`
-    : openingDescription(data.text, data.work.author, data.work.title, getHaikeiOf(data.work.work_id)[id]);
+    : openingDescription(data.text, data.work, getHaikeiOf(data.work.work_id)[id]);
 
   return {
     title,
@@ -59,9 +60,9 @@ function quoted(text: string, n: number): string {
 }
 
 /** 書きだしのページの説明文。原文が読みやすくと違うときは、原文も入れる */
-function openingDescription(text: string, author: string, title: string, { original, explanation, about }: Haikei): string {
-  const genbun = original && original !== text ? `原文は${quoted(original, 40)}。` : "";
-  return `${author}『${title}』の書き出し。${genbun}${explanation || about}`;
+function openingDescription(text: string, work: WorkMeta, { original, explanation, about }: Haikei): string {
+  const source = original && original !== text ? `${sourceName(work.work_id)}は${quoted(original, 40)}。` : "";
+  return `${work.author}『${work.title}』の書き出し。${source}${explanation || about}`;
 }
 
 /**

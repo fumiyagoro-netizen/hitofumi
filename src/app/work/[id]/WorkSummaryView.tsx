@@ -10,6 +10,8 @@ import { useUserData } from "@/contexts/UserDataContext";
 import { useToast } from "@/components/Toast";
 import Phrases from "@/components/Phrases";
 import ShareButton from "@/components/ShareButton";
+import { HAIKEI_HASH } from "@/lib/feed";
+import { sourceName } from "@/lib/genbun";
 import { readingTime, readingTimeText } from "@/lib/format";
 import { yearLabel } from "@/lib/year";
 import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
@@ -160,7 +162,7 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
             </div>
           </section>
 
-          {opening && <OpeningSection opening={opening} />}
+          {opening && <OpeningSection opening={opening} source={sourceName(work.work_id)} />}
 
           {guide && <GuideStory guide={guide} />}
 
@@ -200,12 +202,12 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
   );
 }
 
-/** 書きだし: 最初の一文と原文。押すと、意味を書いた書きだしのページへ */
-function OpeningSection({ opening }: { opening: WorkOpening }) {
+/** 書きだし: 最初の一文と原文。押すと、書きだしのページで意味の板が開く */
+function OpeningSection({ opening, source }: { opening: WorkOpening; source: string }) {
   return (
     <section className="mt-14 lg:mt-16">
       <h2 className="text-[15px] font-black">書きだし</h2>
-      <Link href={`/punchline/${opening.id}`} className="sentence-link group mt-4 block max-w-[34em] no-underline">
+      <Link href={`/punchline/${opening.id}#${HAIKEI_HASH}`} className="sentence-link group mt-4 block max-w-[34em] no-underline">
         <p className="sentence sentence-display text-[19px] font-bold leading-[1.75] lg:text-[22px]">
           <span className="sentence-text">
             <Phrases text={opening.text} />
@@ -213,7 +215,7 @@ function OpeningSection({ opening }: { opening: WorkOpening }) {
         </p>
         {opening.original && (
           <p className="mt-4 text-[14px] leading-[1.95] text-mute">
-            <span className="mr-2.5 text-[12px]">原文</span>
+            <span className="mr-2.5 text-[12px]">{source}</span>
             <span className="font-mincho">{opening.original}</span>
           </p>
         )}
