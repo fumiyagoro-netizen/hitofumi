@@ -18,7 +18,7 @@ import type {
 } from "@/types/content";
 import { hasHaikei } from "@/lib/feed";
 import { isTranslated } from "@/lib/genbun";
-import { dropRubyMarks } from "@/lib/ruby";
+import { dropRubyMarks, stripRuby } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import openingsData from "@/data/openings.json";
 import openingNotesData from "@/data/opening-notes.json";
@@ -841,6 +841,23 @@ export function getAllWorkBriefs(): WorkBrief[] {
   return works.map(toWorkBrief);
 }
 
+/** 言い回しだけを比べるための字（ルビ・句読点・かぎ・空白を除く） */
+function wording(text: string): string {
+  return stripRuby(text).replace(/[\s、。，．・！？!?…―—「」『』]/g, "");
+}
+
+const sourceWordings = new Map<string, string>();
+
+/** もとの本文に、この言い回しのままでは出てこない一文か（読みやすく直した文か） */
+function isRewritten(workId: string, text: string): boolean {
+  let source = sourceWordings.get(workId);
+  if (source == null) {
+    source = wording(getWorkFull(workId)?.sections.map((s) => s.original).join("\n") ?? "");
+    sourceWordings.set(workId, source);
+  }
+  return !source.includes(wording(text));
+}
+
 /** 一文のページで使う、画面に要る分だけの一文 */
 export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
   const { id, text, emotion, situation, impact_type, position, work } = p;
@@ -853,7 +870,7 @@ export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
       situation,
       impact_type,
       position,
-      ...(!hasHaikei(id) && openingSource(work_id, text) ? { rewritten: true as const } : {}),
+      ...((hasHaikei(id) ? isRewritten(work_id, text) : openingSource(work_id, text)) ? { rewritten: true as const } : {}),
     },
     work: { work_id, title, author, year, reading_time_min, genre },
   };

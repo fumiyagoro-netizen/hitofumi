@@ -511,20 +511,23 @@ function FeedCard({
             <Link href="/openings" className="-m-3 inline-block p-3 no-underline underline-offset-4 hover:underline">
               書きだし
             </Link>
-            {pl.rewritten && <span className="ml-3 text-[12px] font-medium text-mute">読みやすく直した文</span>}
           </p>
         )}
         <Sentence className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
           <Phrases text={pl.text} />
         </Sentence>
-        <p className="mt-6 text-[14px] lg:mt-10 lg:text-[16px]">
-          <Link href={`/author/${encodeURIComponent(work.author)}`} className="no-underline underline-offset-4 hover:underline">
-            {work.author}
-          </Link>
-          <Link href={`/work/${work.work_id}`} className="font-mincho font-bold no-underline underline-offset-4 hover:underline">
-            『{work.title}』
-          </Link>
-          {work.year ? <span className="num ml-2 text-mute">{work.year}</span> : null}
+        <p className="mt-6 flex flex-wrap items-baseline gap-x-2.5 text-[14px] lg:mt-10 lg:text-[16px]">
+          <span>
+            <Link href={`/author/${encodeURIComponent(work.author)}`} className="no-underline underline-offset-4 hover:underline">
+              {work.author}
+            </Link>
+            <Link href={`/work/${work.work_id}`} className="font-mincho font-bold no-underline underline-offset-4 hover:underline">
+              『{work.title}』
+            </Link>
+          </span>
+          {work.year ? <span className="num text-mute">{work.year}</span> : null}
+          {/* 作者の文そのものだと読まれないように、作者の名前のそばに置く */}
+          {pl.rewritten && <span className="text-[12px] text-mute lg:text-[13px]">ひとふみが読みやすく直した文</span>}
         </p>
         {/* 書きだしの一文には、気持ちや場面の札がない（「冒頭」「書き出し」とだけ入っている） */}
         {withHaikei && (

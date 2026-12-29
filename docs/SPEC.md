@@ -344,7 +344,7 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 | パス | コンポーネント | 説明 |
 |------|-------------|------|
 | `/` | `HomeView` | ホーム（棚・レコメンド・続きを読む） |
-| `/punchline/[id]` | `PunchlineView` | ひとふみ全画面表示 |
+| `/punchline/[id]` | `PunchlineFeed` | ひとふみ全画面表示。もとの本文にその言い回しのままでは出てこない一文には「ひとふみが読みやすく直した文」と添える（`data.ts` の `isRewritten`。句読点・かぎ・ルビだけの違いは同じ文と見なす） |
 | `/punchline/[id]/explanation` | `ExplanationView` | ひとふみ解説 |
 | `/punchline/-/opengraph-image` | 画像生成 | OGP画像（動的生成） |
 | `/work/[id]` | `WorkSummaryView` | 作品概要・ひとふみ一覧 |

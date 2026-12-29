@@ -105,7 +105,7 @@ export interface NextList {
 /** 一文のページで次々に見せる一文（画面と並べ替えに要る分だけ） */
 export interface FeedItem {
   punchline: Pick<Punchline, "id" | "text" | "emotion" | "situation" | "impact_type" | "position"> & {
-    /** 書きだしの一文で、もとの文を読みやすく直したもの */
+    /** もとの本文の言い回しを、読みやすく直した文 */
     rewritten?: true;
   };
   work: Pick<WorkMeta, "work_id" | "title" | "author" | "year" | "reading_time_min" | "genre">;
