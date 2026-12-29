@@ -31,7 +31,7 @@ const VIEWED_THRESHOLD_MS = 3000;
 
 interface Props {
   initial: FeedItem;
-  /** 開いた一文の背景（書きだしの一文にはない） */
+  /** 開いた一文の背景（書きだしの一文では、解説と原文） */
   haikei: Haikei | null;
   /** 開いた一文と同じ作品の、ほかの一文 */
   siblings: FeedItem["punchline"][];
@@ -492,7 +492,13 @@ function FeedCard({
 
       {/* Main content */}
       <div className="wrap flex min-h-0 flex-1 flex-col justify-center">
-        {isOpening && <p className="mb-5 text-[13px] font-bold lg:mb-8">書きだし</p>}
+        {isOpening && (
+          <p className="mb-5 text-[13px] font-bold lg:mb-8">
+            <Link href="/openings" className="-m-3 inline-block p-3 no-underline underline-offset-4 hover:underline">
+              書きだし
+            </Link>
+          </p>
+        )}
         <Sentence className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
           <Phrases text={pl.text} />
         </Sentence>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAllWorks, getWork, getAuthorInfo, getWorkGuide } from "@/lib/data";
+import { getAllWorks, getWork, getAuthorInfo, getOpeningOf, getWorkGuide } from "@/lib/data";
 import WorkSummaryView from "./WorkSummaryView";
 import JsonLd from "@/components/JsonLd";
 import { yearAnswer } from "@/lib/year";
@@ -49,6 +49,7 @@ export default async function WorkPage({ params }: Props) {
   const authorInfo = getAuthorInfo(work.author);
   // 本文を読んで書き足した読みどころ（ある作品だけ）
   const guide = getWorkGuide(id);
+  const opening = getOpeningOf(id);
 
   const bookJsonLd = {
     "@context": "https://schema.org",
@@ -105,6 +106,18 @@ export default async function WorkPage({ params }: Props) {
           text: `${work.author}『${work.title}』の名言には${topQuotes.join("、")}などがあります。ひとふみでは厳選した名言・名文${work.punchlines.length}選を紹介しています。`,
         },
       },
+      ...(opening
+        ? [
+            {
+              "@type": "Question",
+              name: `『${work.title}』の書き出しは？`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: `「${opening.text}」です。${opening.original ? `原文は「${opening.original}」。` : ""}`,
+              },
+            },
+          ]
+        : []),
       ...(work.year > 0
         ? [
             {
@@ -137,7 +150,7 @@ export default async function WorkPage({ params }: Props) {
       <JsonLd data={bookJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <WorkSummaryView work={work} guide={guide} />
+      <WorkSummaryView work={work} opening={opening} guide={guide} />
     </>
   );
 }

@@ -274,6 +274,11 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
                 <SentenceItem key={punchline.id} punchline={punchline} work={work} />
               ))}
             </div>
+            {activeSentenceTab.key === "opening" && (
+              <Link href="/openings" className="btn btn-line btn-sm mt-6">
+                すべての書きだし
+              </Link>
+            )}
           </div>
         </section>
       )}

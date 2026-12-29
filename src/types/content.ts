@@ -165,3 +165,20 @@ export interface AuthorBrief {
   /** 作品の数 */
   count: number;
 }
+
+/** 作品ページに出す書きだし */
+export interface WorkOpening {
+  /** 書きだしのページの id（<work_id>-opening） */
+  id: string;
+  text: string;
+  /** 読みやすくと違うときだけ */
+  original?: string;
+}
+
+/** 書きだしの一覧（/openings）のひとまとまり */
+export interface OpeningGroup {
+  /** ページの中の行き先（#genji など） */
+  key: string;
+  title: string;
+  items: { id: string; text: string; title: string; author: string }[];
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkMeta, WorkGuideView } from "@/types/content";
+import type { WorkMeta, WorkGuideView, WorkOpening } from "@/types/content";
 import DetailHeader from "@/components/DetailHeader";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import SentenceItem from "@/components/SentenceItem";
@@ -17,11 +17,12 @@ import { useMemo, useSyncExternalStore } from "react";
 
 interface Props {
   work: WorkMeta;
+  opening: WorkOpening | null;
   /** 本文を読んで書き足した読みどころ（ある作品だけ） */
   guide?: WorkGuideView;
 }
 
-export default function WorkSummaryView({ work, guide }: Props) {
+export default function WorkSummaryView({ work, opening, guide }: Props) {
   const { getWorkProgress, isInBookshelf, toggleBookshelf } = useUserData();
   const toast = useToast();
   const inShelf = isInBookshelf(work.work_id);
@@ -49,6 +50,9 @@ export default function WorkSummaryView({ work, guide }: Props) {
     { label: "文字数", value: work.char_count.toLocaleString(), unit: "字" },
     ...(work.year ? [{ label: yearLabel(work), value: String(work.year), unit: "年" }] : []),
   ];
+
+  // 書きだしと同じ文は、上の「書きだし」に出すので、一文の一覧には並べない
+  const sentences = work.punchlines.filter((pl) => pl.text !== opening?.text);
 
   const readLabel = hasProgress ? "続きを読む" : "本文を読む";
 
@@ -156,17 +160,19 @@ export default function WorkSummaryView({ work, guide }: Props) {
             </div>
           </section>
 
+          {opening && <OpeningSection opening={opening} />}
+
           {guide && <GuideStory guide={guide} />}
 
-          {work.punchlines.length > 0 && (
+          {sentences.length > 0 && (
             <section className="mt-16 lg:mt-20">
               <h2 className="mb-2 text-[15px] font-black">
                 この作品の一文
-                <span className="num ml-2 font-medium text-mute">{work.punchlines.length}</span>
+                <span className="num ml-2 font-medium text-mute">{sentences.length}</span>
               </h2>
               <div>
-                {work.punchlines.map((pl) => (
-                  <SentenceItem key={pl.id} punchline={pl} size="sm" note={pl.position === "冒頭" ? "書きだし" : undefined} />
+                {sentences.map((pl) => (
+                  <SentenceItem key={pl.id} punchline={pl} size="sm" />
                 ))}
               </div>
             </section>
@@ -191,6 +197,32 @@ export default function WorkSummaryView({ work, guide }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** 書きだし: 最初の一文と原文。押すと、意味を書いた書きだしのページへ */
+function OpeningSection({ opening }: { opening: WorkOpening }) {
+  return (
+    <section className="mt-14 lg:mt-16">
+      <h2 className="text-[15px] font-black">書きだし</h2>
+      <Link href={`/punchline/${opening.id}`} className="sentence-link group mt-4 block max-w-[34em] no-underline">
+        <p className="sentence sentence-display text-[19px] font-bold leading-[1.75] lg:text-[22px]">
+          <span className="sentence-text">
+            <Phrases text={opening.text} />
+          </span>
+        </p>
+        {opening.original && (
+          <p className="mt-4 text-[14px] leading-[1.95] text-mute">
+            <span className="mr-2.5 text-[12px]">原文</span>
+            <span className="font-mincho">{opening.original}</span>
+          </p>
+        )}
+        <p className="mt-4 flex items-center gap-0.5 text-[13px] font-bold">
+          この書きだしの意味
+          <Icon name="chevron-right" size={15} strokeWidth={2} />
+        </p>
+      </Link>
+    </section>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary } from "@/lib/data";
+import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary, getOpeningSentences } from "@/lib/data";
 import updated from "@/data/updated.json";
 
 /**
@@ -13,6 +13,8 @@ const DATES = updated as unknown as { work: Dates; read: Dates; guide: Dates; pu
 /** ページの作りそのものを変えた日（中身の日付がこれより古くても、この日に変わっている） */
 const DESIGN_CHANGED = "2026-12-12";
 const READ_PAGE_CHANGED = "2026-12-25";
+/** 作品ページに、書きだしを載せた日 */
+const WORK_PAGE_CHANGED = "2026-12-29";
 /** 一文のページに、一文の背景を載せた日 */
 const PUNCHLINE_PAGE_CHANGED = "2026-12-29";
 /** 一覧のページ（トップ・作品・作者・ジャンル）の題と説明から作品数を外した日 */
@@ -29,11 +31,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
   /** 作品を並べるページ（作家・ジャンル）は、載せている作品の中でいちばん新しい日 */
   const datesOf = (list: { work_id: string }[]) => latest(...list.map((w) => workDate(w.work_id)));
 
+  const openingDates = getOpeningSentences().map((p) => DATES.punchline[p.id]?.[0]);
+
   // 静的ページ
   const staticPages: MetadataRoute.Sitemap = [
     { url: baseUrl, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
     { url: `${baseUrl}/works`, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
     { url: `${baseUrl}/authors`, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
+    { url: `${baseUrl}/openings`, lastModified: latest(...openingDates) },
     { url: `${baseUrl}/search`, lastModified: DESIGN_CHANGED },
     { url: `${baseUrl}/genre`, lastModified: latestDate },
   ];
@@ -47,7 +52,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // 作品ページ
   const workPages: MetadataRoute.Sitemap = works.map((w) => ({
     url: `${baseUrl}/work/${w.work_id}`,
-    lastModified: workDate(w.work_id),
+    lastModified: latest(workDate(w.work_id), WORK_PAGE_CHANGED),
   }));
 
   // 全文を読むページ

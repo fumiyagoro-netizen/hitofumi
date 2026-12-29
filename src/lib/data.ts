@@ -9,7 +9,8 @@ import type {
   FeedData,
   FeedItem,
   Haikei,
-  Shelf,
+  WorkOpening,
+  OpeningGroup,
   AuthorInfo,
   AutoShelf,
   WorkGuide,
@@ -1019,6 +1020,34 @@ let openingsCache: (Punchline & { work: WorkMeta })[] | null = null;
 export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   if (!openingsCache) openingsCache = buildOpeningSentences();
   return [...openingsCache];
+}
+
+/** その作品の書きだし（原文は、読みやすくと違うときだけ） */
+export function getOpeningOf(workId: string): WorkOpening | null {
+  const opening = getOpeningSentences().find((p) => p.work.work_id === workId);
+  if (!opening) return null;
+  const original = OPENINGS[workId]?.original;
+  return { id: opening.id, text: opening.text, original: original && original !== opening.text ? original : undefined };
+}
+
+/** 書きだしの一覧。ジャンルごとに、載せている作品の多い作者から。『源氏物語』の帖は最後にまとめる */
+export function getOpeningGroups(): OpeningGroup[] {
+  const isGenji = (p: { work: WorkMeta }) => p.work.work_id.startsWith("genji_");
+  const all = getOpeningSentences();
+  const counts = new Map<string, number>();
+  for (const w of works) counts.set(w.author, (counts.get(w.author) ?? 0) + 1);
+  const order = [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
+  const groups = getGenreSummary().map(({ genre }, i) => ({
+    key: `genre-${i + 1}`,
+    title: genre,
+    items: all
+      .filter((p) => p.work.genre === genre && !isGenji(p))
+      .sort((a, b) => order.indexOf(a.work.author) - order.indexOf(b.work.author)),
+  }));
+  groups.push({ key: "genji", title: "源氏物語", items: all.filter(isGenji) });
+  return groups
+    .filter((g) => g.items.length > 0)
+    .map((g) => ({ ...g, items: g.items.map(({ id, text, work: { title, author } }) => ({ id, text, title, author })) }));
 }
 
 function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {

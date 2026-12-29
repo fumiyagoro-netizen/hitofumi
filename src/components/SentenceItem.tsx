@@ -13,6 +13,8 @@ interface Props {
   noRule?: boolean;
   /** 作品名の代わりに出す補足（感情など） */
   note?: string;
+  /** false: 目に入っただけでは、行き先を先に読み込まない（長い一覧で通信を増やさない） */
+  prefetch?: false;
 }
 
 const textSize: Record<Size, string> = {
@@ -25,10 +27,11 @@ const textSize: Record<Size, string> = {
  * 一文の行。明朝で大きく組み、下に作者『作品』。文節の途中では改行しない。
  * 触れるとマーカーが引かれる。
  */
-export default function SentenceItem({ punchline, work, size = "md", href, noRule = false, note }: Props) {
+export default function SentenceItem({ punchline, work, size = "md", href, noRule = false, note, prefetch }: Props) {
   return (
     <Link
       href={href ?? `/punchline/${punchline.id}`}
+      prefetch={prefetch}
       className={`sentence-link group block no-underline ${noRule ? "" : "border-t border-line"} ${
         size === "sm" ? "py-5" : "py-6 lg:py-8"
       }`}
