@@ -261,7 +261,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
             <SectionHead title="一文を選ぶ" link={{ href: "/openings", label: "すべての書きだし", prefetch: false }} />
           </div>
           <div className="hide-scrollbar overflow-x-auto">
-            <div className="wrap flex w-max gap-2 lg:w-full" role="group" aria-label="一文の種類">
+            <div className="wrap flex w-max max-lg:min-w-full gap-2 lg:w-full" role="group" aria-label="一文の種類">
               {sentenceTabs.map((t) => (
                 <button
                   key={t.key}
@@ -293,17 +293,18 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
             <SectionHead title="読む時間で選ぶ" link={{ href: "/works", label: "すべての作品" }} />
           </div>
           <div className="hide-scrollbar overflow-x-auto">
-            <div className="wrap flex w-max gap-2 lg:w-full" role="group" aria-label="読む時間">
+            {/* スマホでは6つを同じ幅で並べ、横に動かさずに全部見えるようにする */}
+            <div className="wrap flex w-max max-lg:min-w-full gap-2 max-sm:w-full lg:w-full" role="group" aria-label="読む時間">
               {timeTabs.map((t) => (
                 <button
                   key={t.key}
                   type="button"
-                  className="chip"
+                  className="chip num justify-center max-sm:flex-1 max-sm:px-0!"
+                  aria-label={t.name}
                   aria-pressed={t.key === activeTimeTab.key}
                   onClick={() => { setSwitched(true); setTimeTab(t.key); }}
                 >
-                  <span className="num mr-0.5">{t.value}</span>
-                  {t.unit}
+                  {t.key}
                 </button>
               ))}
             </div>
@@ -325,7 +326,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
           <SectionHead title="作家から選ぶ" link={{ href: "/authors", label: "すべての作家" }} />
         </div>
         <div className="hide-scrollbar overflow-x-auto">
-          <ul className="wrap flex w-max gap-5 lg:grid lg:w-full lg:grid-cols-8 lg:gap-x-6 lg:gap-y-10">
+          <ul className="wrap flex w-max max-lg:min-w-full gap-5 lg:grid lg:w-full lg:grid-cols-8 lg:gap-x-6 lg:gap-y-10">
             {authors.map((a) => (
               <li key={a.name}>
                 <Link

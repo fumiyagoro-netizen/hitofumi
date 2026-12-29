@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getAllWorks, getWork, getAuthorInfo, getOpeningOf, getWorkGuide } from "@/lib/data";
+import { getAllWorks, getWork, getAuthorInfo, getOpeningOf, getSentenceOriginalsOf, getWorkAnswers, getWorkGuide } from "@/lib/data";
 import WorkSummaryView from "./WorkSummaryView";
 import JsonLd from "@/components/JsonLd";
 import { sourceName } from "@/lib/genbun";
@@ -20,7 +20,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!work) return { title: "作品が見つかりません" };
 
   const title = `『${work.title}』のあらすじと名言 — ${work.author}｜${work.partial ? "冒頭を無料で読む" : "全文無料"}`;
-  const description = `${work.one_line} ${work.author}『${work.title}』のあらすじ・名言・格言${work.punchlines.length}選と${work.partial ? "冒頭" : "全文"}が無料で読める。${work.summary.slice(0, 80)}`;
+  const guide = getWorkGuide(id);
+  const answers = getWorkAnswers(id);
+  const parts = [
+    guide?.characters?.length ? "登場人物" : "",
+    guide?.ending?.length ? "結末" : "",
+    "名言",
+    answers?.questions.length ? "よくある疑問" : "",
+  ].filter(Boolean);
+  const description = `${work.author}『${work.title}』のあらすじ。${answers?.brief ?? work.one_line} ${parts.join("・")}と、読みやすく直した${work.partial ? "冒頭" : "全文"}を無料で読めます。`;
 
   return {
     title,
@@ -51,6 +59,7 @@ export default async function WorkPage({ params }: Props) {
   // 本文を読んで書き足した読みどころ（ある作品だけ）
   const guide = getWorkGuide(id);
   const opening = getOpeningOf(id);
+  const answers = getWorkAnswers(id);
 
   const bookJsonLd = {
     "@context": "https://schema.org",
@@ -83,9 +92,7 @@ export default async function WorkPage({ params }: Props) {
   };
 
   // FAQ structured data for あらすじ・名言
-  const topQuotes = work.punchlines.slice(0, 3).map((pl) =>
-    `「${pl.text.length > 25 ? pl.text.slice(0, 25) + "…" : pl.text}」`
-  );
+  const topQuotes = work.punchlines.filter((pl) => !answers?.inEnding?.includes(pl.id)).slice(0, 3).map((pl) => `「${pl.text}」`);
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -96,7 +103,7 @@ export default async function WorkPage({ params }: Props) {
         name: `『${work.title}』のあらすじは？`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: work.summary,
+          text: answers ? `${answers.brief}\n\n${work.summary}` : work.summary,
         },
       },
       {
@@ -104,7 +111,7 @@ export default async function WorkPage({ params }: Props) {
         name: `『${work.title}』の名言は？`,
         acceptedAnswer: {
           "@type": "Answer",
-          text: `${work.author}『${work.title}』の名言には${topQuotes.join("、")}などがあります。ひとふみでは厳選した名言・名文${work.punchlines.length}選を紹介しています。`,
+          text: `${work.author}『${work.title}』の名言には${topQuotes.join("、")}などがあります。`,
         },
       },
       ...(opening
@@ -131,6 +138,23 @@ export default async function WorkPage({ params }: Props) {
             },
           ]
         : []),
+      ...(answers?.questions ?? []).map(({ q, a }) => ({
+        "@type": "Question",
+        name: q.includes(work.title) ? q : `『${work.title}』: ${q}`,
+        acceptedAnswer: { "@type": "Answer", text: a },
+      })),
+      ...(answers?.last
+        ? [
+            {
+              "@type": "Question",
+              name: `『${work.title}』の最後の一文は？`,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: `「${answers.last.text}」です。${answers.last.original ? `${sourceName(id)}は「${answers.last.original}」。` : ""}`,
+              },
+            },
+          ]
+        : []),
       ...(guide?.ending?.length
         ? [
             {
@@ -151,7 +175,7 @@ export default async function WorkPage({ params }: Props) {
       <JsonLd data={bookJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
       <JsonLd data={faqJsonLd} />
-      <WorkSummaryView work={work} opening={opening} guide={guide} />
+      <WorkSummaryView work={work} opening={opening} guide={guide} answers={answers} originals={getSentenceOriginalsOf(work)} />
     </>
   );
 }

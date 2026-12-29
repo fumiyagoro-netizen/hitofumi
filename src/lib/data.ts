@@ -15,14 +15,17 @@ import type {
   AutoShelf,
   WorkGuide,
   WorkGuideView,
+  WorkAnswers,
 } from "@/types/content";
 import { hasHaikei } from "@/lib/feed";
+import { leadOf } from "@/lib/format";
 import { isTranslated } from "@/lib/genbun";
 import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import openingsData from "@/data/openings.json";
 import openingNotesData from "@/data/opening-notes.json";
 import sentenceOriginalsData from "@/data/sentence-originals.json";
+import answersData from "@/data/answers.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
 import amenimoGuide from "@/data/guides/amenimo.json";
 import amedamaGuide from "@/data/guides/amedama.json";
@@ -782,6 +785,13 @@ const guides: Record<string, WorkGuide> = {
   jikei: jikeiGuide as WorkGuide,
 };
 
+const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;
+
+/** ひと言でいうとどんな話かと、よくある疑問への答え */
+export function getWorkAnswers(workId: string): WorkAnswers | undefined {
+  return ANSWERS[workId];
+}
+
 export function getWorkGuide(workId: string): WorkGuideView | undefined {
   const g = guides[workId];
   if (!g) return undefined;
@@ -887,8 +897,8 @@ export function getSourceSentences(): Record<string, string> {
   return { ...sentenceOriginalsData, ...Object.fromEntries(openings) };
 }
 
-/** その作品の、読みやすく直した一文の原文（読書画面用）。「原文」で読んでいるときに、一文の場所を探すのに使う */
-export function getSentenceOriginalsOf(work: Work): Record<string, string> {
+/** その作品の、読みやすく直した一文の原文。作品ページで一文に並べるのと、「原文」で読んでいるときに一文の場所を探すのに使う */
+export function getSentenceOriginalsOf(work: Pick<Work, "punchlines">): Record<string, string> {
   return Object.fromEntries(work.punchlines.flatMap(({ id }) => (SENTENCE_ORIGINALS[id] ? [[id, SENTENCE_ORIGINALS[id]]] : [])));
 }
 
@@ -1060,7 +1070,8 @@ function openingSource(workId: string, text: string): string | undefined {
 export function getOpeningOf(workId: string): WorkOpening | null {
   const opening = getOpeningSentences().find((p) => p.work.work_id === workId);
   if (!opening) return null;
-  return { id: opening.id, text: opening.text, original: openingSource(workId, opening.text) };
+  const note = OPENING_NOTES[workId];
+  return { id: opening.id, text: opening.text, original: openingSource(workId, opening.text), note: note && leadOf(note) };
 }
 
 /** 書きだしの一覧。ジャンルごとに、載せている作品の多い作者から。『源氏物語』の帖は最後にまとめる */

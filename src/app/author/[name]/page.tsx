@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAllAuthors, getAuthorInfo } from "@/lib/data";
-import { getFamousQuotes } from "@/lib/famous-quotes";
+import { getFamousQuotes, sourceAnswer } from "@/lib/famous-quotes";
 import AuthorDetailView from "./AuthorDetailView";
 import JsonLd from "@/components/JsonLd";
 
@@ -102,7 +102,7 @@ export default async function AuthorPage({ params }: Props) {
       text: famousQuotes.length > 0
         ? `${name}の有名な名言には${famousQuotes
             .slice(0, 3)
-            .map((fq) => `「${fq.quote.length > 25 ? fq.quote.slice(0, 25) + "…" : fq.quote}」（${fq.source}）`)
+            .map((fq) => `「${fq.quote}」（${fq.source}）`)
             .join("、")}などがあります。ひとふみでは${name}の作品から厳選した名言・名文${allPunchlineCount}選を紹介しています。`
         : `ひとふみでは${name}の作品から厳選した名言・名文${allPunchlineCount}選を紹介しています。`,
     },
@@ -112,10 +112,10 @@ export default async function AuthorPage({ params }: Props) {
   for (const fq of famousQuotes.slice(0, 3)) {
     faqItems.push({
       "@type": "Question",
-      name: `${name}の名言「${fq.quote.length > 30 ? fq.quote.slice(0, 30) + "…" : fq.quote}」の出典は？`,
+      name: `${name}の名言「${fq.quote}」の出典は？`,
       acceptedAnswer: {
         "@type": "Answer",
-        text: `この名言は${name}の${fq.source}に収録されている言葉です。`,
+        text: sourceAnswer(name, fq),
       },
     });
   }

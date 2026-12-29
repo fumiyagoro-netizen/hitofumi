@@ -98,7 +98,10 @@ export default function MeigenView({
                   <blockquote className="sentence whitespace-pre-line text-[19px] font-bold leading-[1.75] lg:text-[22px]">
                     {fq.quote}
                   </blockquote>
-                  <figcaption className="mt-3 text-[13px] text-mute">{fq.source}</figcaption>
+                  <figcaption className="mt-3 text-[13px] text-mute">
+                    {fq.source}
+                    {fq.note && <span className="mt-1 block leading-[1.8]">{fq.note}</span>}
+                  </figcaption>
                 </figure>
               </li>
             ))}
@@ -115,7 +118,7 @@ export default function MeigenView({
         {/* Work filter chips */}
         {works.length > 1 && (
           <div className="hide-scrollbar mt-4 overflow-x-auto lg:mt-6">
-            <div className="wrap flex w-max gap-2 lg:w-full lg:flex-wrap" role="group" aria-label="作品で絞り込む">
+            <div className="wrap flex w-max max-lg:min-w-full gap-2 lg:w-full lg:flex-wrap" role="group" aria-label="作品で絞り込む">
               <button type="button" className="chip" aria-pressed={!selectedWork} onClick={() => setSelectedWork(null)}>
                 すべて
               </button>

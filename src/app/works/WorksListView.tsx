@@ -91,7 +91,7 @@ export default function WorksListView({ works }: Props) {
 
       {/* ジャンル */}
       <div className="hide-scrollbar mt-4 overflow-x-auto">
-        <div className="wrap flex w-max gap-2 lg:w-full lg:flex-wrap" role="group" aria-label="ジャンル">
+        <div className="wrap flex w-max max-lg:min-w-full gap-2 lg:w-full lg:flex-wrap" role="group" aria-label="ジャンル">
           <button type="button" className="chip" aria-pressed={genre === null} onClick={() => setGenre(null)}>
             すべて
           </button>

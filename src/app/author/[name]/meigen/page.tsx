@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAllAuthors, getAuthorInfo } from "@/lib/data";
-import { getFamousQuotes } from "@/lib/famous-quotes";
+import { getFamousQuotes, sourceAnswer } from "@/lib/famous-quotes";
 import MeigenView from "./MeigenView";
 import JsonLd from "@/components/JsonLd";
 
@@ -67,10 +67,10 @@ export default async function AuthorMeigenPage({ params }: Props) {
   // FAQ structured data with famous quotes
   const faqItems = famousQuotes.map((fq) => ({
     "@type": "Question" as const,
-    name: `${name}の名言「${fq.quote.length > 30 ? fq.quote.slice(0, 30) + "…" : fq.quote}」の出典は？`,
+    name: `${name}の名言「${fq.quote}」の出典は？`,
     acceptedAnswer: {
       "@type": "Answer" as const,
-      text: `${name}の${fq.source}に収録されている言葉です。`,
+      text: sourceAnswer(name, fq),
     },
   }));
 
@@ -83,7 +83,7 @@ export default async function AuthorMeigenPage({ params }: Props) {
       text: famousQuotes.length > 0
         ? `${name}の有名な名言には${famousQuotes
             .slice(0, 3)
-            .map((fq) => `「${fq.quote.length > 20 ? fq.quote.slice(0, 20) + "…" : fq.quote}」（${fq.source}）`)
+            .map((fq) => `「${fq.quote}」（${fq.source}）`)
             .join("、")}などがあります。ひとふみでは${name}の作品から厳選した名言・名文${allPunchlines.length}選を紹介しています。`
         : `ひとふみでは${name}の作品から厳選した名言・名文${allPunchlines.length}選を紹介しています。`,
     },

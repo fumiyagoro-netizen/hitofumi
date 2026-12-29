@@ -1,6 +1,6 @@
 "use client";
 
-import type { WorkMeta, WorkGuideView, WorkOpening } from "@/types/content";
+import type { Punchline, WorkAnswers, WorkMeta, WorkGuideView, WorkOpening } from "@/types/content";
 import DetailHeader from "@/components/DetailHeader";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import SentenceItem from "@/components/SentenceItem";
@@ -12,19 +12,26 @@ import Phrases from "@/components/Phrases";
 import ShareButton from "@/components/ShareButton";
 import { HAIKEI_HASH } from "@/lib/feed";
 import { sourceName } from "@/lib/genbun";
-import { readingTime, readingTimeText } from "@/lib/format";
+import { leadOf, readingTime, readingTimeText } from "@/lib/format";
 import { yearLabel } from "@/lib/year";
 import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
 import { useMemo, useSyncExternalStore } from "react";
+
+/** 案内から飛んできたとき、上に貼りつく帯に見出しが隠れないようにする */
+const ANCHOR = "scroll-mt-[72px] lg:scroll-mt-[104px]";
 
 interface Props {
   work: WorkMeta;
   opening: WorkOpening | null;
   /** 本文を読んで書き足した読みどころ（ある作品だけ） */
   guide?: WorkGuideView;
+  /** ひと言でいうとどんな話かと、よくある疑問への答え */
+  answers?: WorkAnswers;
+  /** 読みやすく直した一文の、もとの文（一文の id → もとの文） */
+  originals: Record<string, string>;
 }
 
-export default function WorkSummaryView({ work, opening, guide }: Props) {
+export default function WorkSummaryView({ work, opening, guide, answers, originals }: Props) {
   const { getWorkProgress, isInBookshelf, toggleBookshelf } = useUserData();
   const toast = useToast();
   const inShelf = isInBookshelf(work.work_id);
@@ -54,7 +61,24 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
   ];
 
   // 書きだしと同じ文は、上の「書きだし」に出すので、一文の一覧には並べない
-  const sentences = work.punchlines.filter((pl) => pl.text !== opening?.text);
+  const bare = (t?: string) => t?.replace(/\s/g, "");
+  // 結末の出来事そのものを言う一文は、押すと開く「結末まで」の中に出す
+  const inEnding = guide?.ending?.length ? (answers?.inEnding ?? []) : [];
+  const endingSentences = work.punchlines.filter((pl) => inEnding.includes(pl.id));
+  const sentences = work.punchlines.filter((pl) => bare(pl.text) !== bare(opening?.text) && !inEnding.includes(pl.id));
+  const lastSentence = endingSentences.find((pl) => bare(answers?.last?.text)?.includes(bare(pl.text) ?? ""));
+  const noteOf = (pl: Punchline) => answers?.notes?.[pl.id] ?? leadOf(pl.explanation);
+
+  // このページにあるもの（検索から来た人が、知りたい所へすぐ行けるように）
+  const contents = [
+    { id: "ketsumatsu", label: "結末", on: !!guide?.ending?.length },
+    { id: "jinbutsu", label: "登場人物", on: !!guide?.characters?.length },
+    { id: "kakidashi", label: "書きだし", on: !!opening },
+    { id: "meigen", label: "名言", on: sentences.length > 0 },
+    { id: "gimon", label: "よくある疑問", on: !!answers?.questions.length },
+    { id: "yomidokoro", label: "読みどころ", on: !!guide },
+    { id: "jidai", label: "時代と背景", on: !!guide },
+  ].filter((c) => c.on);
 
   const readLabel = hasProgress ? "続きを読む" : "本文を読む";
 
@@ -130,6 +154,23 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
             </ul>
           )}
 
+          {contents.length > 1 && (
+            <nav aria-label="このページにあるもの" className="mt-6 lg:mt-8">
+              <ul className="flex flex-wrap gap-x-5 text-[13px]">
+                {contents.map((c) => (
+                  <li key={c.id}>
+                    <a
+                      href={`#${c.id}`}
+                      className="block py-2 underline decoration-line decoration-1 underline-offset-[6px] hover:decoration-ink"
+                    >
+                      {c.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
           {/* 読む（デスクトップ） */}
           <div className="mt-10 hidden lg:block">
             {hasProgress && <ProgressLine pct={pct} />}
@@ -155,30 +196,65 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
               </p>
             )}
             <h2 className="mt-10 text-[15px] font-black">あらすじ</h2>
-            <div className="mt-3 max-w-[38em] space-y-4 text-[15px] leading-[2.05] lg:text-[16px]">
+            {answers && (
+              <p className="mt-3 max-w-[36em] text-[16px] font-bold leading-[1.95] lg:text-[17px]">{answers.brief}</p>
+            )}
+            <div className={`${answers ? "mt-4" : "mt-3"} max-w-[38em] space-y-4 text-[15px] leading-[2.05] lg:text-[16px]`}>
               {work.summary.split(/\n+/).map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
             </div>
           </section>
 
+          {guide?.ending && guide.ending.length > 0 && (
+            <Ending
+              ending={guide.ending}
+              last={answers?.last}
+              lastSentence={lastSentence && { id: lastSentence.id, note: noteOf(lastSentence) }}
+              sentences={endingSentences
+                .filter((pl) => pl !== lastSentence)
+                .map((pl) => ({ id: pl.id, text: pl.text, original: originals[pl.id], note: noteOf(pl) }))}
+              source={sourceName(work.work_id)}
+            />
+          )}
+
+          {guide?.characters && guide.characters.length > 0 && <Characters characters={guide.characters} />}
+
           {opening && <OpeningSection opening={opening} source={sourceName(work.work_id)} />}
 
-          {guide && <GuideStory guide={guide} />}
-
           {sentences.length > 0 && (
-            <section className="mt-16 lg:mt-20">
-              <h2 className="mb-2 text-[15px] font-black">
-                この作品の一文
+            <section id="meigen" className={`mt-16 lg:mt-20 ${ANCHOR}`}>
+              <h2 className="mb-3 text-[15px] font-black">
+                名言・心に残る一文
                 <span className="num ml-2 font-medium text-mute">{sentences.length}</span>
               </h2>
+              {endingSentences.length > 0 && (
+                <p className="mb-5 text-[13px] leading-[1.8] text-mute">
+                  結末を明かす一文は、上の
+                  <a href="#ketsumatsu" className="text-ink underline decoration-line underline-offset-[5px] hover:decoration-ink">
+                    結末まで
+                  </a>
+                  の中にあります。
+                </p>
+              )}
               <div>
                 {sentences.map((pl) => (
-                  <SentenceItem key={pl.id} punchline={pl} size="sm" />
+                  <SentenceItem
+                    key={pl.id}
+                    punchline={pl}
+                    size="sm"
+                    original={originals[pl.id]}
+                    originalLabel={sourceName(work.work_id)}
+                    note={noteOf(pl)}
+                  />
                 ))}
               </div>
             </section>
           )}
+
+          {answers && answers.questions.length > 0 && <Questions questions={answers.questions} />}
+
+          {guide && <GuideHighlights guide={guide} />}
 
           {guide && <GuideContext guide={guide} />}
         </div>
@@ -205,7 +281,7 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
 /** 書きだし: 最初の一文と原文。押すと、書きだしのページで意味の板が開く */
 function OpeningSection({ opening, source }: { opening: WorkOpening; source: string }) {
   return (
-    <section className="mt-14 lg:mt-16">
+    <section id="kakidashi" className={`mt-14 lg:mt-16 ${ANCHOR}`}>
       <h2 className="text-[15px] font-black">書きだし</h2>
       <Link href={`/punchline/${opening.id}#${HAIKEI_HASH}`} className="sentence-link group mt-4 block max-w-[34em] no-underline">
         <p className="sentence sentence-display text-[19px] font-bold leading-[1.75] lg:text-[22px]">
@@ -219,8 +295,9 @@ function OpeningSection({ opening, source }: { opening: WorkOpening; source: str
             <span className="font-mincho">{opening.original}</span>
           </p>
         )}
-        <p className="mt-4 flex items-center gap-0.5 text-[13px] font-bold">
-          この書きだしの意味
+        {opening.note && <p className="mt-3 text-[14px] leading-[1.95]">{opening.note}</p>}
+        <p className="mt-3 flex items-center gap-0.5 text-[13px] font-bold">
+          この書きだしをくわしく
           <Icon name="chevron-right" size={15} strokeWidth={2} />
         </p>
       </Link>
@@ -228,69 +305,149 @@ function OpeningSection({ opening, source }: { opening: WorkOpening; source: str
   );
 }
 
-/** 物語の中身: 主な登場人物と、結末まで（ネタバレなので閉じておく）。詩や評論など、ない作品では出さない */
-function GuideStory({ guide }: { guide: WorkGuideView }) {
-  const { characters, ending } = guide;
-  if (!characters?.length && !ending?.length) return null;
+/** 結末まで。ネタバレなので閉じておく。詩や評論など、結末のない作品では出さない */
+function Ending({
+  ending,
+  last,
+  lastSentence,
+  sentences,
+  source,
+}: {
+  ending: string[];
+  last?: WorkAnswers["last"];
+  /** 最後の一文（の中の文）が、一文のページも持っているとき */
+  lastSentence?: { id: string; note: string };
+  /** 結末の出来事そのものを言う一文 */
+  sentences: { id: string; text: string; original?: string; note: string }[];
+  source: string;
+}) {
   return (
-    <>
-      {characters && characters.length > 0 && (
-        <section className="mt-14 lg:mt-16">
-          <h2 className="text-[15px] font-black">主な登場人物</h2>
-          <dl className="mt-3 max-w-[40em] border-t border-line">
-            {characters.map((c) => (
-              <div key={c.name} className="grid grid-cols-1 gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
-                <dt className="text-[14px] font-bold leading-[1.9]">{c.name}</dt>
-                <dd className="text-[14px] leading-[1.95]">{c.note}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-
-      {ending && ending.length > 0 && (
-        <section className="mt-14 lg:mt-16">
-          <details className="group max-w-[40em]">
-            <summary className="flex cursor-pointer list-none items-center gap-3 border-y border-line py-4 [&::-webkit-details-marker]:hidden">
-              <h2 className="text-[15px] font-black">結末まで</h2>
-              <span className="text-[12px] text-mute">物語の終わりまで書いています</span>
-              <span className="ml-auto flex items-center gap-1 text-[13px] font-bold">
-                <span className="group-open:hidden">開く</span>
-                <span className="hidden group-open:inline">閉じる</span>
-                <Icon name="chevron-right" size={15} strokeWidth={2} className="transition-transform group-open:rotate-90" />
-              </span>
-            </summary>
-            <div className="pt-4">
-              {ending.map((p, i) => (
-                <p key={i} className="mt-3 text-[15px] leading-[2.05] first:mt-0 lg:text-[16px]">
-                  {p}
+    <section id="ketsumatsu" className={`mt-10 lg:mt-12 ${ANCHOR}`}>
+      <details className="group max-w-[40em]">
+        <summary className="flex cursor-pointer list-none items-center gap-3 border-y border-line py-4 [&::-webkit-details-marker]:hidden">
+          <h2 className="text-[15px] font-black">結末まで</h2>
+          <span className="text-[12px] text-mute">物語の終わりまで書いています</span>
+          <span className="ml-auto flex items-center gap-1 text-[13px] font-bold">
+            <span className="group-open:hidden">開く</span>
+            <span className="hidden group-open:inline">閉じる</span>
+            <Icon name="chevron-right" size={15} strokeWidth={2} className="transition-transform group-open:rotate-90" />
+          </span>
+        </summary>
+        <div className="pt-4">
+          {ending.map((p, i) => (
+            <p key={i} className="mt-3 text-[15px] leading-[2.05] first:mt-0 lg:text-[16px]">
+              {p}
+            </p>
+          ))}
+          {last && (
+            <div className="mt-7 max-w-[34em]">
+              <h3 className="text-[13px] font-bold">最後の一文</h3>
+              <p className="sentence mt-2 text-[17px] font-bold leading-[1.85]">
+                <Phrases text={last.text} />
+              </p>
+              {last.original && (
+                <p className="mt-3 text-[13px] leading-[1.9] text-mute lg:text-[14px]">
+                  <span className="mr-2 text-[11px]">{source}</span>
+                  <span className="font-mincho">{last.original}</span>
                 </p>
+              )}
+              {lastSentence && (
+                <>
+                  <p className="mt-3 text-[13px] leading-[1.6] text-mute">{lastSentence.note}</p>
+                  <Link
+                    href={`/punchline/${lastSentence.id}`}
+                    className="mt-1 inline-flex items-center gap-0.5 py-2 text-[13px] font-bold no-underline underline-offset-4 hover:underline"
+                  >
+                    この一文をくわしく
+                    <Icon name="chevron-right" size={15} strokeWidth={2} />
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+          {sentences.length > 0 && (
+            <div className="mt-8">
+              <h3 className="mb-3 text-[13px] font-bold">結末の名言</h3>
+              {sentences.map((s) => (
+                <SentenceItem key={s.id} punchline={s} size="sm" original={s.original} originalLabel={source} note={s.note} />
               ))}
             </div>
-          </details>
-        </section>
-      )}
-    </>
+          )}
+        </div>
+      </details>
+    </section>
   );
 }
 
-/** 読むための手がかり: 読みどころ、書かれた時代と背景、あわせて読みたい作品 */
+/** 主な登場人物 */
+function Characters({ characters }: { characters: NonNullable<WorkGuideView["characters"]> }) {
+  return (
+    <section id="jinbutsu" className={`mt-14 lg:mt-16 ${ANCHOR}`}>
+      <h2 className="text-[15px] font-black">主な登場人物</h2>
+      <dl className="mt-3 max-w-[40em] border-t border-line">
+        {characters.map((c) => (
+          <div key={c.name} className="grid grid-cols-1 gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
+            <dt className="text-[14px] font-bold leading-[1.9]">{c.name}</dt>
+            <dd className="text-[14px] leading-[1.95]">{c.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** 読みどころ */
+function GuideHighlights({ guide }: { guide: WorkGuideView }) {
+  return (
+    <section id="yomidokoro" className={`mt-16 lg:mt-20 ${ANCHOR}`}>
+      <h2 className="text-[15px] font-black">読みどころ</h2>
+      <div className="mt-4 max-w-[38em] space-y-6">
+        {guide.highlights.map((h) => (
+          <div key={h.title}>
+            <h3 className="text-[15px] font-bold lg:text-[16px]">{h.title}</h3>
+            <p className="mt-1.5 text-[15px] leading-[2.05] lg:text-[16px]">{h.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** よくある疑問と答え。結末にふれる答えは、押すまで見せない */
+function Questions({ questions }: { questions: WorkAnswers["questions"] }) {
+  return (
+    <section id="gimon" className={`mt-16 lg:mt-20 ${ANCHOR}`}>
+      <h2 className="text-[15px] font-black">よくある疑問</h2>
+      <div className="mt-3 max-w-[40em] border-t border-line">
+        {questions.map(({ q, a, spoiler }) =>
+          spoiler ? (
+            <details key={q} className="group border-b border-line">
+              <summary className="flex cursor-pointer list-none items-center gap-3 py-5 [&::-webkit-details-marker]:hidden">
+                <h3 className="text-[15px] font-bold leading-[1.7] lg:text-[16px]">{q}</h3>
+                <span className="ml-auto flex shrink-0 items-center gap-1 text-[12px] text-mute">
+                  <span className="group-open:hidden">結末にふれます</span>
+                  <Icon name="chevron-right" size={15} strokeWidth={2} className="text-ink transition-transform group-open:rotate-90" />
+                </span>
+              </summary>
+              <p className="pb-5 text-[15px] leading-[2.05] lg:text-[16px]">{a}</p>
+            </details>
+          ) : (
+            <div key={q} className="border-b border-line py-5">
+              <h3 className="text-[15px] font-bold leading-[1.7] lg:text-[16px]">{q}</h3>
+              <p className="mt-2 text-[15px] leading-[2.05] lg:text-[16px]">{a}</p>
+            </div>
+          ),
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** 書かれた時代と背景、あわせて読みたい作品 */
 function GuideContext({ guide }: { guide: WorkGuideView }) {
   return (
     <>
-      <section className="mt-16 lg:mt-20">
-        <h2 className="text-[15px] font-black">読みどころ</h2>
-        <div className="mt-4 max-w-[38em] space-y-6">
-          {guide.highlights.map((h) => (
-            <div key={h.title}>
-              <h3 className="text-[15px] font-bold lg:text-[16px]">{h.title}</h3>
-              <p className="mt-1.5 text-[15px] leading-[2.05] lg:text-[16px]">{h.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-16 lg:mt-20">
+      <section id="jidai" className={`mt-16 lg:mt-20 ${ANCHOR}`}>
         <h2 className="text-[15px] font-black">書かれた時代と背景</h2>
         <div className="mt-3 max-w-[38em]">
           {guide.background.map((p, i) => (

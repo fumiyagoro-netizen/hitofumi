@@ -44,13 +44,14 @@ const load = (dir, id) => {
 function current() {
   const openings = load("src/data", "openings");
   const notes = load("src/data", "opening-notes");
+  const answers = load("src/data", "answers");
   const now = { work: {}, read: {}, guide: {}, punchline: {} };
   for (const id of ids) {
     const w = load(WORKS, id);
     now.work[id] = hash(workContent(w));
     now.read[id] = hash(readContent(w));
     const g = load(GUIDES, id);
-    if (g) now.guide[id] = hash(g);
+    if (g) now.guide[id] = hash(answers?.[id] ? [g, answers[id]] : g);
     for (const p of w.punchlines) now.punchline[p.id] = hash(p);
     if (openings?.[id]) now.punchline[`${id}-opening`] = hash([openings[id], notes?.[id]]);
   }

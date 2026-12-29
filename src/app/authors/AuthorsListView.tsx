@@ -181,7 +181,7 @@ export default function AuthorsListView({ authors }: Props) {
           className="sticky top-14 z-30 mt-4 border-b border-line bg-ground lg:top-[72px]"
         >
           <div className="hide-scrollbar overflow-x-auto">
-            <div className="wrap flex w-max gap-1 py-2.5 lg:w-full">
+            <div className="wrap flex w-max max-lg:min-w-full gap-1 py-2.5 lg:w-full">
               {availableGroups.map((g) => (
                 <button
                   key={g}

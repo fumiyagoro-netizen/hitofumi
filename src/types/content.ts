@@ -77,6 +77,20 @@ export interface WorkGuide {
   sources?: string[];
 }
 
+/** 作品ページの、ひと言でいうとどんな話かと、よくある疑問への答え（src/data/answers.json。API を使わず、本文を読んで書いたもの） */
+export interface WorkAnswers {
+  /** どんな話かに一文で答える。結末は書かない */
+  brief: string;
+  /** spoiler: 結末にふれる答え。押すまで見せない */
+  questions: { q: string; a: string; spoiler?: boolean }[];
+  /** 本文の最後の一文（original: 読みやすくと言い回しが違うときの、もとの文）。「結末まで」の中に出す */
+  last?: { text: string; original?: string };
+  /** 一文の下に出す、だれの・どんな場面の言葉か。解説の初めの文ではそれがわからない一文だけ（一文の id → 文） */
+  notes?: Record<string, string>;
+  /** 結末の出来事そのものを言っている一文（id）。名言の一覧には並べず、「結末まで」の中に出す */
+  inEnding?: string[];
+}
+
 /** 作品ページに渡す形（あわせて読みたい作品は題名と著者つき） */
 export interface WorkGuideView extends Omit<WorkGuide, "related" | "sources"> {
   related: { work_id: string; title: string; author: string; reading_time_min: number; reason: string }[];
@@ -177,6 +191,8 @@ export interface WorkOpening {
   text: string;
   /** 読みやすくと違うときだけ */
   original?: string;
+  /** 意味（解説の初めの所） */
+  note?: string;
 }
 
 /** 書きだしの一覧（/openings）のひとまとまり */

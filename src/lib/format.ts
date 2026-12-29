@@ -66,3 +66,23 @@ export function sentenceSizeClass(text: string, where: "hero" | "feed" | "quote"
   const tier = fitTier < 0 ? lengthTier : Math.max(lengthTier, fitTier);
   return SIZE_TABLE[where][tier];
 }
+
+/**
+ * 解説の初めの文（だれの、どんな場面の言葉か）。作品ページの一文の下に出す。
+ * 短いときは次の文まで。かっこやかぎの中の「。」では切らない。
+ * 次の文が「けれど」などで始まるときは、意味が逆になるので、そこまで入れる
+ */
+export function leadOf(explanation: string): string {
+  let depth = 0;
+  let lead = "";
+  for (const c of explanation) {
+    lead += c;
+    if ("「『（".includes(c)) depth++;
+    else if ("」』）".includes(c)) depth = Math.max(0, depth - 1);
+    else if (c === "。" && depth === 0 && lead.length >= 50 && !TURN.test(explanation.slice(lead.length))) break;
+  }
+  return lead;
+}
+
+/** 前の文をひっくり返す言葉 */
+const TURN = /^(けれど|しかし|ところが|だが|でも|ただ、|ただし|それでも|とはいえ|なのに|それなのに|かといって)/;

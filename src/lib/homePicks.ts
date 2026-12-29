@@ -1,13 +1,14 @@
 /** トップページの選び方のうち、サーバーと画面の両方で使うもの */
 import type { FeedItem } from "@/types/content";
 
-/** 読む時間の区切り。作品の行に出る読む時間（分）で分ける。max までが入る */
+/** 読む時間の区切り。作品の行に出る読む時間（分）で分ける。max までが入る。name は読み上げ用 */
 export const TIME_TABS = [
-  { key: "5", value: "5", unit: "分", max: 6, note: "5分ほどで読み終える短い作品" },
-  { key: "20", value: "20", unit: "分", max: 20, note: "20分までで読める短編" },
-  { key: "40", value: "40", unit: "分", max: 40, note: "20〜40分で読める作品" },
-  { key: "60", value: "60", unit: "分", max: 60, note: "40分〜1時間で読める作品" },
-  { key: "60+", value: "60", unit: "分以上", max: Infinity, note: "1時間以上かけて読む長い作品" },
+  { key: "5m", name: "5分まで", max: 5, note: "5分以内で読み終える短い作品" },
+  { key: "10m", name: "10分まで", max: 10, note: "5〜10分で読める短い作品" },
+  { key: "30m", name: "30分まで", max: 30, note: "10〜30分で読める作品" },
+  { key: "1h", name: "1時間まで", max: 60, note: "30分〜1時間で読める作品" },
+  { key: "2h", name: "2時間まで", max: 120, note: "1〜2時間で読める作品" },
+  { key: "2h〜", name: "2時間以上", max: Infinity, note: "2時間以上かけて読む長い作品" },
 ] as const;
 export type TimeTabKey = (typeof TIME_TABS)[number]["key"];
 
