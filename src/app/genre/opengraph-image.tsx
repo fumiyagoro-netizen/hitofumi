@@ -6,7 +6,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default async function Image() {
-  const items = getGenreSummary().map((g) => `${g.genre} ${g.count}`);
+  const items = getGenreSummary().map((g) => g.genre);
   const sub = "名作文学をジャンルから読む";
 
   return ogImage({

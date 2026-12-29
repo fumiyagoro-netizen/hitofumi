@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { useUserData } from "@/contexts/UserDataContext";
 import Icon from "@/components/Icon";
 
@@ -39,6 +40,7 @@ export default function InstallPrompt() {
   const [visible, setVisible] = useState(false);
   const activeTrigger = useRef<Trigger | null>(null);
   const { favorites, history, readWorks, bookmarks } = useUserData();
+  const pathname = usePathname();
 
   useEffect(() => {
     // Already installed as PWA
@@ -72,7 +74,8 @@ export default function InstallPrompt() {
     }
   };
 
-  if (!visible) return null;
+  // 一文のページでは、下にある主なボタンを隠してしまうので出さない（ほかのページに移ったときに出る）
+  if (!visible || pathname.startsWith("/punchline/")) return null;
 
   return (
     <div

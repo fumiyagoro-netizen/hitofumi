@@ -5,6 +5,9 @@ import type {
   WorkBrief,
   Punchline,
   PunchlineBriefWithWork,
+  FeedData,
+  FeedItem,
+  Haikei,
   BriefShelf,
   Shelf,
   AuthorInfo,
@@ -854,6 +857,37 @@ export function getAllPunchlineBriefs(): PunchlineBriefWithWork[] {
  */
 export function getOpeningBriefs(): PunchlineBriefWithWork[] {
   return getAllPunchlineBriefs().filter((p) => p.id.endsWith("-opening"));
+}
+
+/** 一文のページで使う、画面に要る分だけの一文 */
+export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
+  const { id, text, emotion, situation, impact_type, position, work } = p;
+  const { work_id, title, author, year, reading_time_min } = work;
+  return {
+    punchline: { id, text, emotion, situation, impact_type, position },
+    work: { work_id, title, author, year, reading_time_min },
+  };
+}
+
+/** 一文のページで次々に見せる全部の一文（/data/feed.json）。作品は番号で指して、同じことを何度も書かない */
+export function getFeedData(): FeedData {
+  const index = new Map<string, number>();
+  const data: FeedData = { works: [], punchlines: [] };
+  for (const item of getAllPunchlines().map(toFeedItem)) {
+    let w = index.get(item.work.work_id);
+    if (w == null) {
+      w = data.works.push(item.work) - 1;
+      index.set(item.work.work_id, w);
+    }
+    data.punchlines.push({ ...item.punchline, w });
+  }
+  return data;
+}
+
+/** その作品の、一文の背景（/data/haikei/<work_id>） */
+export function getHaikeiOf(workId: string): Record<string, Haikei> {
+  const work = works.find((w) => w.work_id === workId);
+  return Object.fromEntries((work?.punchlines ?? []).map((p) => [p.id, { explanation: p.explanation, hook: p.hook }]));
 }
 
 /** 作家ごとの作品（軽いデータ） */

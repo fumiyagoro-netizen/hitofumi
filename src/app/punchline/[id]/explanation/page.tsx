@@ -30,8 +30,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    // 一文の背景のページは検索には出さない（アプリの中ではそのまま使う）。
-    // 短いページが 1,468 件並ぶとサイト全体の評価を下げるため。リンクはたどってもらう。
+    // このページは検索には出さない（アプリの中ではそのまま使う）。同じ文章を一文のページ（/punchline/[id]）に
+    // 載せていて、検索にはそちらを出す。一文ごとに薄いページが2枚ずつ並ばないようにするため。
     robots: { index: false, follow: true },
     openGraph: {
       title,

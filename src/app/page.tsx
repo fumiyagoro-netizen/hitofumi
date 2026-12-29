@@ -53,7 +53,7 @@ export default function Home() {
     alternateName: "一文から始まる読書体験",
     url: "https://hitofumi.jp",
     description:
-      "名作文学の心に刺さる一文（ひとふみ）から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介など80以上の名作を無料で読める。",
+      "名作文学の心に刺さる一文（ひとふみ）から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介などの名作を無料で読める。",
     inLanguage: "ja",
     potentialAction: {
       "@type": "SearchAction",

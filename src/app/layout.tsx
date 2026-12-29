@@ -9,12 +9,19 @@ import { ToastProvider } from "@/components/Toast";
 import BottomNav from "@/components/BottomNav";
 import ThemeSync from "@/components/ThemeSync";
 
+/*
+ * 和文の書体は preload: false にする。Google の和文は、太さごとに約120個の部品（使う字の組ごと）に分かれている。
+ * preload を付けると、next/font が2つ目以降の太さの部品を全部「先に読む」にしてしまい、どのページでも
+ * 844個・19.5MB を読んでいた（2026-12-29 に気づいた）。付けなければ、そのページで使う字の部品だけを読む。
+ */
+
 /** 一文・題名・本文 */
 const mincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700", "800"],
   subsets: ["latin"],
   variable: "--ff-mincho",
   display: "swap",
+  preload: false,
 });
 
 /** UI・見出し（和文） */
@@ -23,6 +30,7 @@ const gothic = Zen_Kaku_Gothic_New({
   subsets: ["latin"],
   variable: "--ff-gothic",
   display: "swap",
+  preload: false,
 });
 
 /** 欧文・数字 */
@@ -39,7 +47,7 @@ export const metadata: Metadata = {
     template: "%s | ひとふみ",
   },
   description:
-    "名作文学の名言・格言・名文から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介など150以上の名作を、名言集・あらすじ・全文つきで無料で読める。",
+    "名作文学の名言・格言・名文から始まる、新しい読書体験。太宰治・夏目漱石・芥川龍之介などの名作を、名言集・あらすじ・全文つきで無料で読める。",
   manifest: "/manifest.json",
   icons: {
     icon: [

@@ -1,4 +1,3 @@
-import { getAllAuthors } from "@/lib/data";
 import { getFamousQuotes } from "@/lib/famous-quotes";
 import { ogImage, OgHeadline, OgPhrases } from "@/lib/og";
 
@@ -13,15 +12,13 @@ export default async function Image({
 }) {
   const { name: rawName } = await params;
   const name = decodeURIComponent(rawName);
-  const entry = getAllAuthors().find((a) => a.name === name);
   const famousQuotes = getFamousQuotes(name);
-  const punchlineCount = entry ? entry.works.reduce((s, w) => s + w.punchlines.length, 0) : 0;
   const top = famousQuotes[0]?.quote ?? "";
   const quote = top.length > 40 ? top.slice(0, 40) + "…" : top;
 
   return ogImage({
     label: "名言・名文集",
-    footer: `${entry?.works.length ?? 0}作品から選んだ一文 ${punchlineCount}件`,
+    footer: "作品から選んだ、心に残る一文",
     text: name + quote + "「」",
     body: (
       <div style={{ display: "flex", flexDirection: "column" }}>

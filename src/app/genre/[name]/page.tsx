@@ -28,7 +28,7 @@ export async function generateMetadata({
   const desc = genreDescriptions[genre] || `${genre}の名作文学を全文無料で読める。`;
 
   return {
-    title: `${genre}の名作一覧 — ${works.length}作品が無料で読める`,
+    title: `${genre}の名作一覧 — 全文が無料で読める`,
     description: desc,
     alternates: {
       canonical: `/genre/${genre}`,

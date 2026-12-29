@@ -94,6 +94,21 @@ export type PunchlineBrief = Omit<Punchline, "explanation" | "hook" | "context_h
 /** 作品つきの軽い一文 */
 export type PunchlineBriefWithWork = PunchlineBrief & { work: WorkBrief };
 
+/** 一文のページで次々に見せる一文（画面と並べ替えに要る分だけ） */
+export interface FeedItem {
+  punchline: Pick<Punchline, "id" | "text" | "emotion" | "situation" | "impact_type" | "position">;
+  work: Pick<WorkMeta, "work_id" | "title" | "author" | "year" | "reading_time_min">;
+}
+
+/** /data/feed.json の形。作品は一度だけ書き、一文からは番号（w）で指す */
+export interface FeedData {
+  works: FeedItem["work"][];
+  punchlines: (FeedItem["punchline"] & { w: number })[];
+}
+
+/** 一文の背景（解説と、ひとこと） */
+export type Haikei = Pick<Punchline, "explanation" | "hook">;
+
 /** トップの一文の棚（軽いデータ） */
 export interface BriefShelf {
   title: string;

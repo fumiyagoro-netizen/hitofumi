@@ -8,7 +8,7 @@ export const contentType = "image/png";
 export default async function Image() {
   const works = getAllWorks();
   const titles = works.slice(0, 6).map((w) => `『${w.title}』`);
-  const sub = `名作文学${works.length}作品が無料で読めます`;
+  const sub = "名作文学の全文が無料で読めます";
 
   return ogImage({
     footer: "hitofumi.jp",

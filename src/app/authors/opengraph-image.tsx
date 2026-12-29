@@ -8,7 +8,7 @@ export const contentType = "image/png";
 export default async function Image() {
   const authors = getAllAuthors();
   const names = authors.slice(0, 8).map((a) => a.name);
-  const sub = `${authors.length}人の作家の作品が読めます`;
+  const sub = "作家ごとに、作品と名言が読めます";
 
   return ogImage({
     footer: "hitofumi.jp",

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary } from "@/lib/data";
+import { hasHaikei } from "@/lib/feed";
 import updated from "@/data/updated.json";
 
 /**
@@ -13,6 +14,10 @@ const DATES = updated as unknown as { work: Dates; read: Dates; guide: Dates; pu
 /** ページの作りそのものを変えた日（中身の日付がこれより古くても、この日に変わっている） */
 const DESIGN_CHANGED = "2026-12-12";
 const READ_PAGE_CHANGED = "2026-12-25";
+/** 一文のページに、一文の背景を載せた日 */
+const PUNCHLINE_PAGE_CHANGED = "2026-12-29";
+/** 一覧のページ（トップ・作品・作者・ジャンル）の題と説明から作品数を外した日 */
+const LIST_PAGE_CHANGED = "2026-12-29";
 
 const latest = (...dates: (string | undefined)[]) => dates.reduce<string>((a, b) => (b && b > a ? b : a), DESIGN_CHANGED);
 
@@ -27,9 +32,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // 静的ページ
   const staticPages: MetadataRoute.Sitemap = [
-    { url: baseUrl, lastModified: latestDate },
-    { url: `${baseUrl}/works`, lastModified: latestDate },
-    { url: `${baseUrl}/authors`, lastModified: latestDate },
+    { url: baseUrl, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
+    { url: `${baseUrl}/works`, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
+    { url: `${baseUrl}/authors`, lastModified: latest(latestDate, LIST_PAGE_CHANGED) },
     { url: `${baseUrl}/search`, lastModified: DESIGN_CHANGED },
     { url: `${baseUrl}/genre`, lastModified: latestDate },
   ];
@@ -37,7 +42,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // ジャンルページ
   const genrePages: MetadataRoute.Sitemap = getGenreSummary().map((g) => ({
     url: `${baseUrl}/genre/${encodeURIComponent(g.genre)}`,
-    lastModified: datesOf(works.filter((w) => w.genre === g.genre)),
+    lastModified: latest(datesOf(works.filter((w) => w.genre === g.genre)), LIST_PAGE_CHANGED),
   }));
 
   // 作品ページ
@@ -68,7 +73,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     return {
       url: `${baseUrl}/punchline/${p.id}`,
       // 書きだしの一文は、作品の本文からそのまま取っている
-      lastModified: latest(DATES.punchline[p.id]?.[0] ?? DATES.work[workId]?.[0]),
+      lastModified: latest(DATES.punchline[p.id]?.[0] ?? DATES.work[workId]?.[0], hasHaikei(p.id) ? PUNCHLINE_PAGE_CHANGED : undefined),
     };
   });
 

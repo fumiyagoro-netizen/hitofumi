@@ -5,13 +5,14 @@
  *
  * - Full-viewport cards with scroll-snap
  * - Loads punchlines in batches (BATCH_SIZE) for performance
+ * - 全部の一文は /data/feed.json から後で読み込む（ページには、開いた一文だけが入っている）
  * - URL updates as user scrolls via history.replaceState
  * - Records history for each viewed card
  * - Tracks dwell time per punchline and uses it for recommendation scoring
  */
 
-import { useState, useRef, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { PunchlineBrief, WorkBrief } from "@/types/content";
+import { useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import type { FeedItem, Haikei } from "@/types/content";
 import Icon from "@/components/Icon";
 import Phrases from "@/components/Phrases";
 import { useToast } from "@/components/Toast";
@@ -20,20 +21,50 @@ import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getDwellTimes, addDwellTime } from "@/lib/storage";
+import { hasHaikei, loadFeed, loadHaikei } from "@/lib/feed";
 import Logo from "@/components/Logo";
+import HaikeiSheet from "./HaikeiSheet";
 
 const BATCH_SIZE = 20;
 /** Minimum dwell time (ms) to count a punchline as "viewed" */
 const VIEWED_THRESHOLD_MS = 3000;
 
-interface FeedPunchline {
-  punchline: PunchlineBrief;
-  work: WorkBrief;
+interface Props {
+  initial: FeedItem;
+  /** 開いた一文の背景（書きだしの一文にはない） */
+  haikei: Haikei | null;
+  /** 開いた一文と同じ作品の、ほかの一文 */
+  siblings: FeedItem["punchline"][];
 }
 
-interface Props {
-  initial: FeedPunchline;
-  all: FeedPunchline[];
+/** この一文のあとに流す一文: 作家の名言集から来たらその作家だけ、書きだしからは書きだしだけ、ほかは書きだし以外 */
+function pickFeed(initial: FeedItem, all: FeedItem[], author: string | null): FeedItem[] {
+  if (author) return all.filter((p) => p.work.author === author);
+  const isOpening = initial.punchline.position === "冒頭";
+  return all.filter((p) => (p.punchline.position === "冒頭") === isOpening);
+}
+
+/**
+ * めくった並びの控え（開いた一文の id ごと）。めくると番地（URL）だけがその一文に変わるので、
+ * ほかのページへ行って「戻る」で帰ったとき、控えがないと最初の一文に戻ってしまう。
+ */
+const keptFeeds = new Map<string, FeedItem[]>();
+const KEPT_FEEDS_MAX = 10;
+
+function keepFeed(initialId: string, feed: FeedItem[]) {
+  keptFeeds.delete(initialId);
+  keptFeeds.set(initialId, feed);
+  if (keptFeeds.size > KEPT_FEEDS_MAX) keptFeeds.delete(keptFeeds.keys().next().value!);
+}
+
+/** いまの番地（URL）が指す一文の id */
+function idInUrl(): string {
+  return decodeURIComponent(window.location.pathname.split("/")[2] ?? "");
+}
+
+/** 板（シェア・意味と背景など）が開いているか */
+function isDialogOpen(): boolean {
+  return [...document.querySelectorAll('[aria-modal="true"]')].some((el) => el.getClientRects().length > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -46,9 +77,9 @@ interface Props {
  * with a randomness factor for serendipity.
  */
 function buildScoredFeed(
-  initial: FeedPunchline,
-  all: FeedPunchline[],
-): FeedPunchline[] {
+  initial: FeedItem,
+  all: FeedItem[],
+): FeedItem[] {
   const dwellTimes = getDwellTimes();
   const rest = all.filter((p) => p.punchline.id !== initial.punchline.id);
 
@@ -113,13 +144,12 @@ function buildScoredFeed(
 
 const subscribeNothing = () => () => {};
 
-export default function PunchlineFeed({ initial, all }: Props) {
+export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
   // サーバーと最初の描画では最初の一文だけを出し、閲覧記録（localStorage）を読むのはブラウザに載ってから。
   // こうしないとサーバーとブラウザで2枚目以降の並びが食い違う（ハイドレーションのずれ）。
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const feed = useMemo(() => (mounted ? buildScoredFeed(initial, all) : [initial]), [mounted]);
-
+  const [all, setAll] = useState<FeedItem[] | null>(null);
+  const [feed, setFeed] = useState<FeedItem[]>(() => [initial]);
   const [loaded, setLoaded] = useState(BATCH_SIZE);
   const containerRef = useRef<HTMLDivElement>(null);
   const visibleIdRef = useRef(initial.punchline.id);
@@ -127,6 +157,61 @@ export default function PunchlineFeed({ initial, all }: Props) {
   // Dwell time tracking refs
   const dwellStartRef = useRef<number>(Date.now());
   const dwellIdRef = useRef<string>(initial.punchline.id);
+
+  /** 「戻る」で帰ってきたとき、見ていた一文の所まで並びを戻す */
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const showFeed = useCallback((next: FeedItem[]) => {
+    const at = idInUrl();
+    const i = next.findIndex((p) => p.punchline.id === at);
+    setFeed(next);
+    if (i > 0) {
+      setLoaded((n) => Math.max(n, i + BATCH_SIZE));
+      setReturnTo(at);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    const kept = keptFeeds.get(initial.punchline.id);
+    // 描く前に並びを戻し、最初の一文が一瞬見えるのを防ぐ
+    if (kept && idInUrl() !== initial.punchline.id) showFeed(kept);
+  }, [initial.punchline.id, showFeed]);
+  useLayoutEffect(() => {
+    if (!returnTo) return;
+    const card = containerRef.current?.querySelector<HTMLElement>(`[data-punchline-id="${CSS.escape(returnTo)}"]`);
+    if (!card) return;
+    visibleIdRef.current = returnTo;
+    dwellIdRef.current = returnTo;
+    dwellStartRef.current = Date.now();
+    containerRef.current!.scrollTop = card.offsetTop;
+  }, [returnTo]);
+
+  // 続きの一文を読み込む。電波が切れていたら、つながったときに読み直す
+  useEffect(() => {
+    let on = true;
+    const author = new URLSearchParams(window.location.search).get("author");
+    const load = () => {
+      loadFeed().then(
+        (items) => {
+          if (!on) return;
+          window.removeEventListener("online", load);
+          setAll(items);
+          // 「戻る」で帰ってきて、並びを控えから戻したときは、並べ直さない
+          if (keptFeeds.has(initial.punchline.id) && idInUrl() !== initial.punchline.id) return;
+          const next = buildScoredFeed(initial, pickFeed(initial, items, author));
+          keepFeed(initial.punchline.id, next);
+          showFeed(next);
+        },
+        () => {},
+      );
+    };
+    load();
+    window.addEventListener("online", load);
+    return () => {
+      on = false;
+      window.removeEventListener("online", load);
+    };
+    // 開いた一文が変わったときだけ（initial はページごとに同じ）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial.punchline.id]);
 
   // Track which punchlines have been viewed (dwell > threshold) — for the indicator
   const storedViewedIds = useMemo(() => {
@@ -209,6 +294,9 @@ export default function PunchlineFeed({ initial, all }: Props) {
               dwellStartRef.current = Date.now();
 
               visibleIdRef.current = id;
+              // 前の一文のボタンが選ばれたままだと、Enter でそちらが動いてしまう
+              const focused = document.activeElement;
+              if (focused instanceof HTMLElement && containerRef.current?.contains(focused) && !entry.target.contains(focused)) focused.blur();
               window.history.replaceState(null, "", `/punchline/${id}`);
               const workId = entry.target.getAttribute("data-work-id");
               if (workId) addHistory(id, workId);
@@ -233,6 +321,20 @@ export default function PunchlineFeed({ initial, all }: Props) {
     return () => observerRef.current?.disconnect();
   }, [setupObserver, loaded, feed.length]);
 
+  // キーボードの ↓ ↑ PageDown PageUp でもめくれるようにする
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key];
+      const el = containerRef.current;
+      if (!step || !el || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isDialogOpen()) return;
+      e.preventDefault();
+      const at = Math.round(el.scrollTop / el.clientHeight);
+      el.scrollTo({ top: (at + step) * el.clientHeight, behavior: "smooth" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Record initial card on mount
   useEffect(() => {
     addHistory(initial.punchline.id, initial.work.work_id);
@@ -251,6 +353,14 @@ export default function PunchlineFeed({ initial, all }: Props) {
           item={item}
           viewed={storedViewedIds.has(item.punchline.id) || viewedIds.has(item.punchline.id)}
           isFirst={i === 0}
+          haikei={i === 0 ? haikei : null}
+          siblings={
+            i === 0
+              ? siblings
+              : (all ?? [])
+                  .filter((p) => p.work.work_id === item.work.work_id && p.punchline.id !== item.punchline.id && hasHaikei(p.punchline.id))
+                  .map((p) => p.punchline)
+          }
         />
       ))}
     </div>
@@ -262,10 +372,14 @@ function FeedCard({
   item,
   viewed,
   isFirst,
+  haikei: given,
+  siblings,
 }: {
-  item: FeedPunchline;
+  item: FeedItem;
   viewed: boolean;
   isFirst: boolean;
+  haikei: Haikei | null;
+  siblings: FeedItem["punchline"][];
 }) {
   const { punchline: pl, work } = item;
   const [showShareModal, setShowShareModal] = useState(false);
@@ -273,6 +387,42 @@ function FeedCard({
   const toast = useToast();
   const favorited = isFavorite(pl.id);
   const isOpening = pl.position === "冒頭";
+  const withHaikei = hasHaikei(pl.id);
+
+  const [open, setOpen] = useState(false);
+  const [haikei, setHaikei] = useState<Haikei | null | "error">(given);
+  const fetchHaikei = useCallback(() => {
+    loadHaikei(work.work_id).then(
+      (h) => setHaikei(h[pl.id] ?? "error"),
+      () => setHaikei("error"),
+    );
+  }, [work.work_id, pl.id]);
+  const showHaikei = useCallback(() => {
+    setOpen(true);
+    setHaikei((h) => (h === "error" ? null : h));
+    if (!given) fetchHaikei();
+  }, [given, fetchHaikei]);
+  // 板を開いたら履歴に1つ積む。スマホの「戻る」で板だけが閉じ、先のページから戻ったときは板が開いた所に帰る
+  const openHaikei = () => {
+    showHaikei();
+    window.history.pushState({ haikei: pl.id }, "");
+  };
+  const closeHaikei = useCallback(() => {
+    if (window.history.state?.haikei === pl.id) window.history.back();
+    else setOpen(false);
+  }, [pl.id]);
+  useEffect(() => {
+    const follow = () => {
+      if (window.history.state?.haikei === pl.id) showHaikei();
+      else setOpen(false);
+    };
+    if (window.history.state?.haikei === pl.id) follow();
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, [pl.id, showHaikei]);
+  const sheetId = `haikei-${pl.id}`;
+  /** 開いたページの一文だけが、そのページの見出し */
+  const Sentence = isFirst ? "h1" : "p";
 
   return (
     <section
@@ -287,7 +437,7 @@ function FeedCard({
           <span className="icon-btn">
             <Icon name="back" size={20} />
           </span>
-          <Logo title="" className="ml-1 hidden h-[18px] sm:block" />
+          <Logo title="" className="ml-1 h-[16px] sm:h-[18px]" />
         </Link>
         <div className="-mr-2 flex items-center gap-0.5">
           {viewed && (
@@ -326,9 +476,9 @@ function FeedCard({
       {/* Main content */}
       <div className="wrap flex min-h-0 flex-1 flex-col justify-center">
         {isOpening && <p className="mb-5 text-[13px] font-bold lg:mb-8">書きだし</p>}
-        <p className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
+        <Sentence className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
           <Phrases text={pl.text} />
-        </p>
+        </Sentence>
         <p className="mt-6 text-[14px] lg:mt-10 lg:text-[16px]">
           <Link href={`/author/${encodeURIComponent(work.author)}`} className="no-underline underline-offset-4 hover:underline">
             {work.author}
@@ -338,27 +488,40 @@ function FeedCard({
           </Link>
           {work.year ? <span className="num ml-2 text-mute">{work.year}</span> : null}
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Link href={`/search?q=${encodeURIComponent(pl.emotion)}`} className="chip !h-8 !px-3.5 !text-[12px]">
-            {pl.emotion}
-          </Link>
-          <Link href={`/search?q=${encodeURIComponent(pl.situation)}`} className="chip !h-8 !px-3.5 !text-[12px]">
-            {pl.situation}
-          </Link>
-        </div>
+        {/* 書きだしの一文には、気持ちや場面の札がない（「冒頭」「書き出し」とだけ入っている） */}
+        {withHaikei && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link href={`/search?q=${encodeURIComponent(pl.emotion)}`} className="chip !h-8 !px-3.5 !text-[12px]">
+              {pl.emotion}
+            </Link>
+            <Link href={`/search?q=${encodeURIComponent(pl.situation)}`} className="chip !h-8 !px-3.5 !text-[12px]">
+              {pl.situation}
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Bottom CTAs */}
       <div className="wrap shrink-0 pb-[calc(20px+env(safe-area-inset-bottom,0px))] lg:pb-12">
         <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
-          {isOpening ? (
+          {withHaikei ? (
+            <button
+              type="button"
+              onClick={openHaikei}
+              onPointerDown={() => {
+                if (!haikei) loadHaikei(work.work_id).catch(() => {});
+              }}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-controls={sheetId}
+              className="btn btn-solid !px-5"
+            >
+              意味と背景
+            </button>
+          ) : (
             <Link href={`/work/${work.work_id}/read`} className="btn btn-solid !px-5">
               作品を読む
               <span className="num font-medium opacity-60">{readingTimeText(work.reading_time_min)}</span>
-            </Link>
-          ) : (
-            <Link href={`/punchline/${pl.id}/explanation`} className="btn btn-solid !px-5">
-              一文の背景
             </Link>
           )}
           <Link href={`/work/${work.work_id}`} className="btn btn-line !px-5">
@@ -366,9 +529,22 @@ function FeedCard({
           </Link>
         </div>
         <p className={`mt-4 flex items-center justify-center gap-1.5 text-[12px] text-mute sm:justify-start ${isFirst ? "" : "invisible"}`}>
-          上にスワイプで次の一文
+          <span className="lg:hidden">上にスワイプで次の一文</span>
+          <span className="hidden lg:inline">下にスクロールするか、↓ キーで次の一文</span>
         </p>
       </div>
+
+      {withHaikei && (isFirst || open) && (
+        <HaikeiSheet
+          id={sheetId}
+          open={open}
+          item={item}
+          haikei={haikei}
+          siblings={siblings}
+          onRetry={showHaikei}
+          onClose={closeHaikei}
+        />
+      )}
     </section>
   );
 }

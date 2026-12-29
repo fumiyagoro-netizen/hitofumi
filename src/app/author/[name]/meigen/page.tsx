@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = `${name}の作品から厳選した名言・名文・格言${punchlineCount}選。${entry.works
     .slice(0, 3)
     .map((w) => `『${w.title}』`)
-    .join("")}など${entry.works.length}作品の名言を紹介。`;
+    .join("")}${entry.works.length > 3 ? "など" : ""}の名言を紹介。`;
 
   return {
     title,

@@ -29,7 +29,7 @@ export default function ExplanationView({ punchline: pl, work, siblings, related
             { label: "ホーム", href: "/" },
             { label: work.title, href: `/work/${work.work_id}` },
             { label: pl.text.slice(0, 12) + "…", href: `/punchline/${pl.id}` },
-            { label: "一文の背景" },
+            { label: "意味と背景" },
           ]}
         />
       </div>
@@ -61,7 +61,7 @@ export default function ExplanationView({ punchline: pl, work, siblings, related
         {/* 右: 背景の文章 */}
         <div>
           <article>
-            <h1 className="text-[15px] font-black">一文の背景</h1>
+            <h1 className="text-[15px] font-black">一文の意味と背景</h1>
             <p className="mt-4 max-w-[38em] text-[16px] leading-[2.05] lg:text-[17px]">{pl.explanation}</p>
 
             {pl.hook && (

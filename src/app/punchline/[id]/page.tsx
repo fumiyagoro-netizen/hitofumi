@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getPunchline, getAllPunchlines, getAllPunchlineBriefs, getWork } from "@/lib/data";
+import { getPunchline, getAllPunchlines, getSiblingPunchlines, getWork, toFeedItem } from "@/lib/data";
+import { hasHaikei } from "@/lib/feed";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
 
 interface Props {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ author?: string }>;
 }
 
 export function generateStaticParams() {
@@ -23,7 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const quote =
     data.text.length > 50 ? data.text.slice(0, 50) + "…" : data.text;
-  const title = `「${quote}」— ${data.work.author}『${data.work.title}』の名言`;
+  // 一文の背景（意味）をこのページで読めるので、題にも入れる。書きだしの一文には背景がない
+  const title = hasHaikei(id)
+    ? `「${quote}」の意味 — ${data.work.author}『${data.work.title}』の名言`
+    : `「${quote}」— ${data.work.author}『${data.work.title}』の書き出し`;
   const description = `${data.work.author}『${data.work.title}』より。${data.explanation ? data.explanation.slice(0, 100) : data.context_hint}`;
 
   return {
@@ -46,9 +49,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PunchlinePage({ params, searchParams }: Props) {
+/**
+ * 一文のページ。どの一文のページも同じ形で先に作っておく。
+ * 「?author=」（作家の名言集から来たとき）はブラウザ側で読む。ここで searchParams を読むと、開くたびに作り直しになる。
+ */
+export default async function PunchlinePage({ params }: Props) {
   const { id } = await params;
-  const { author: authorFilter } = await searchParams;
   const data = getPunchline(id);
   if (!data) {
     // 削除済みパンチライン → 同じ作品の有効なパンチラインへ301リダイレクト
@@ -62,28 +68,15 @@ export default async function PunchlinePage({ params, searchParams }: Props) {
     notFound();
   }
 
-  // フィードの全一文を渡すので、一文の背景・あらすじなどの長い文を省いた軽いデータを使う
-  const all = getAllPunchlineBriefs().map(({ work, ...punchline }) => ({ punchline, work }));
-
-  const initial = all.find((p) => p.punchline.id === id)!;
-
-  let filtered;
-  if (authorFilter) {
-    // 著者名言ページからの遷移: その著者のパンチラインのみ
-    const decodedAuthor = decodeURIComponent(authorFilter);
-    filtered = all.filter((p) => p.work.author === decodedAuthor);
-  } else {
-    const isOpening = initial.punchline.position === "冒頭";
-    // 書きだし→書きだしのみ、通常→書きだし除外
-    filtered = isOpening
-      ? all.filter((p) => p.punchline.position === "冒頭")
-      : all.filter((p) => p.punchline.position !== "冒頭");
-  }
+  // 続きの一文は、画面が /data/feed.json から読み込む
+  const haikei = hasHaikei(id) ? { explanation: data.explanation, hook: data.hook } : null;
+  const siblings = getSiblingPunchlines(id, data.work.work_id).map((p) => toFeedItem(p).punchline);
 
   const quotationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Quotation",
     text: data.text,
+    ...(haikei ? { description: haikei.explanation } : {}),
     creator: {
       "@type": "Person",
       name: data.work.author,
@@ -110,7 +103,7 @@ export default async function PunchlinePage({ params, searchParams }: Props) {
     <>
       <JsonLd data={quotationJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      <PunchlineFeed initial={initial} all={filtered} />
+      <PunchlineFeed initial={toFeedItem(data)} haikei={haikei} siblings={siblings} />
     </>
   );
 }

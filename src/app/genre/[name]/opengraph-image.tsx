@@ -1,4 +1,4 @@
-import { getGenreSummary, getAllWorks } from "@/lib/data";
+import { getAllWorks } from "@/lib/data";
 import type { Genre } from "@/types/content";
 import { ogImage, OgHeadline, OgSub, OgList } from "@/lib/og";
 
@@ -13,11 +13,10 @@ export default async function Image({
 }) {
   const { name } = await params;
   const genre = decodeURIComponent(name) as Genre;
-  const genreInfo = getGenreSummary().find((g) => g.genre === genre);
   const works = getAllWorks().filter((w) => w.genre === genre);
   const titles = works.slice(0, 5).map((w) => `『${w.title}』`);
-  if (works.length > 5) titles.push(`ほか${works.length - 5}作品`);
-  const sub = `${genreInfo?.count ?? works.length}作品`;
+  if (works.length > 5) titles.push("ほか");
+  const sub = "名作の全文が無料で読めます";
 
   return ogImage({
     label: "ジャンル",

@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/history", "/favorites", "/bookshelf"],
+      disallow: ["/api/", "/data/", "/history", "/favorites", "/bookshelf"],
     },
     sitemap: "https://hitofumi.jp/sitemap.xml",
   };

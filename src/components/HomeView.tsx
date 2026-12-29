@@ -316,7 +316,7 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
               href={hero.position !== "冒頭" ? `/punchline/${hero.id}/explanation` : `/work/${hero.work.work_id}`}
               className="btn btn-line !px-5"
             >
-              {hero.position !== "冒頭" ? "一文の背景" : "あらすじ"}
+              {hero.position !== "冒頭" ? "意味と背景" : "あらすじ"}
             </Link>
           </div>
           </div>
