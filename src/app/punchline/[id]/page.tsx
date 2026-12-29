@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { getPunchline, getAllPunchlines, getSiblingPunchlines, getWork, toFeedItem } from "@/lib/data";
+import { getPunchline, getAllPunchlines, getHaikeiOf, getSiblingPunchlines, getWork, toFeedItem } from "@/lib/data";
 import { hasHaikei } from "@/lib/feed";
+import type { Haikei } from "@/types/content";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
 
@@ -21,13 +22,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "ひとふみが見つかりません" };
   }
 
-  const quote =
-    data.text.length > 50 ? data.text.slice(0, 50) + "…" : data.text;
+  const quote = quoted(data.text, 50);
   // 一文の背景（意味）をこのページで読めるので、題にも入れる。書きだしの一文には背景がない
   const title = hasHaikei(id)
-    ? `「${quote}」の意味 — ${data.work.author}『${data.work.title}』の名言`
-    : `「${quote}」— ${data.work.author}『${data.work.title}』の書き出し`;
-  const description = `${data.work.author}『${data.work.title}』より。${data.explanation ? data.explanation.slice(0, 100) : data.context_hint}`;
+    ? `${quote}の意味 — ${data.work.author}『${data.work.title}』の名言`
+    : `${quote}— ${data.work.author}『${data.work.title}』の書き出し`;
+  const description = hasHaikei(id)
+    ? `${data.work.author}『${data.work.title}』より。${data.explanation.slice(0, 100)}`
+    : openingDescription(data.text, data.work.author, data.work.title, getHaikeiOf(data.work.work_id)[id]);
 
   return {
     title,
@@ -47,6 +49,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       canonical: `/punchline/${id}`,
     },
   };
+}
+
+/** 「」に入れる。長ければ n 字で切る。もとから全体が「」に入っている会話の文はかっこを重ねず、中の「」は『』にする */
+function quoted(text: string, n: number): string {
+  const speech = /^「[^「」]*」$/.test(text);
+  const inner = speech ? text.slice(1, -1) : text.replace(/「/g, "『").replace(/」/g, "』");
+  return `「${inner.length > n ? `${inner.slice(0, n)}…` : inner}」`;
+}
+
+/** 書きだしのページの説明文。原文が読みやすくと違うときは、原文も入れる */
+function openingDescription(text: string, author: string, title: string, { original, explanation }: Haikei): string {
+  const genbun = original && original !== text ? `原文は${quoted(original, 60)}。` : "";
+  return `${author}『${title}』の書き出し。${genbun}${explanation}`;
 }
 
 /**
@@ -69,14 +84,14 @@ export default async function PunchlinePage({ params }: Props) {
   }
 
   // 続きの一文は、画面が /data/feed.json から読み込む
-  const haikei = hasHaikei(id) ? { explanation: data.explanation, hook: data.hook } : null;
+  const haikei = getHaikeiOf(data.work.work_id)[id];
   const siblings = getSiblingPunchlines(id, data.work.work_id).map((p) => toFeedItem(p).punchline);
 
   const quotationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Quotation",
     text: data.text,
-    ...(haikei ? { description: haikei.explanation } : {}),
+    ...(hasHaikei(id) ? { description: haikei.explanation } : {}),
     creator: {
       "@type": "Person",
       name: data.work.author,

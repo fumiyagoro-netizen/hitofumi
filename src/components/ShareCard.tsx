@@ -43,9 +43,9 @@ function drawShareCard(
   const mincho = fontFamily("--ff-mincho", "serif");
   const gothic = fontFamily("--ff-gothic", "sans-serif");
 
-  // 字の大きさは一文の長さで3段階（サイトの一文ページと同じ考え方）
+  // 字の大きさは一文の長さで4段階（サイトの一文ページと同じ考え方）
   const len = Array.from(punchline.text).length;
-  const size = len <= 20 ? 76 : len <= 36 ? 64 : 54;
+  const size = len <= 20 ? 76 : len <= 36 ? 64 : len <= 60 ? 54 : 48;
   const lineHeight = Math.round(size * 1.55);
 
   ctx.fillStyle = "#111111";

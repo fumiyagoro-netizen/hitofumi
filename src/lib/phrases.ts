@@ -9,6 +9,7 @@
  *       ひらがな は、直前が 句読点 なら新しいまとまりを始める（閉じかっこの後の助詞は続ける: 「我々」に）。
  *       「この・その・あの・どの」などは、直前がひらがなでも新しいまとまりを始め、後ろの語とは離さない（この町に）。
  *       「〜ことは」「〜のが」などの後にひらがなが続くときは、そこで区切る（防ぐことは｜できないし、）。
+ *       「思い出す」「書き方」のような、送りがなをはさんだ一つの語は、途中で区切らない。
  * 例: 人間は｜堕落する。｜義士も｜聖女も｜堕落する。
  *       10字を超えるまとまりは、さらに助詞・て形のあとで区切る（任せて｜おきましてはできようの｜ないことかと）。
  *
@@ -28,6 +29,23 @@ const SMALL = /[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョ�
 const PHRASE_STARTERS = ["この", "その", "あの", "どの", "こんな", "そんな", "あんな", "どんな"];
 /** 「〜ことは」「〜のが」のあとにひらがなが続くときは、そこで区切ってよい（防ぐことは｜できないし、） */
 const TOPIC_ENDINGS = ["ことは", "ことが", "ことを", "ことも", "ものは", "ものが", "ものを", "のは", "のが"];
+
+/** 送りがなをはさんでも一つの語になる、前の側（思い・取り・受け）と、後ろの側の頭の字（出す・返す・方） */
+const COMPOUND_HEAD = /(?:[一-龠々][りきぎしちみびえけげせべめれ]|[思言買食違笑洗使拭追縫争救吸誘狂酔舞生]い)$/;
+const COMPOUND_TAIL = /[出上込返切合続付立抜捨散取消寄去変明殺過尽得始終越戻入離分落壊果直通回当残掛抱向巻茂留詰開広慣着違乱竦歩物方端殻]/;
+/** 決まりでは拾えない、一つの語 */
+const WHOLE_WORDS = ["見返り柳", "お歯ぐろ溝"];
+
+/** i 番目の字の前が、一つの語の途中か */
+function insideWord(chars: string[], i: number): boolean {
+  const before = chars.slice(Math.max(0, i - 4), i).join("");
+  if (COMPOUND_HEAD.test(before) && COMPOUND_TAIL.test(chars[i])) return true;
+  const after = chars.slice(i, i + 4).join("");
+  return WHOLE_WORDS.some((w) => {
+    for (let k = 1; k < w.length; k++) if (before.endsWith(w.slice(0, k)) && after.startsWith(w.slice(k))) return true;
+    return false;
+  });
+}
 
 function classOf(ch: string): CharClass {
   if (HIRAGANA.test(ch)) return "kana";
@@ -63,6 +81,7 @@ export function splitPhraseUnits(text: string): PhraseUnit[][] {
     const startsNew =
       prev !== null &&
       !afterStarter &&
+      !(c === "other" && prev === "kana" && insideWord(chars, i)) &&
       (((c === "other" || c === "open") && (prev === "kana" || prev === "punct" || prev === "close")) ||
         (c === "kana" && prev === "punct") ||
         (c === "kana" && prev === "kana" && PHRASE_STARTERS.some((w) => rest.startsWith(w))) ||
@@ -90,6 +109,8 @@ const LONG_GROUP = 10;
 const SOFT_END = /[てはをがにのも]$/;
 /** ただし次がこの字で始まるときは続ける（では・には・ので・ことか などを離さない） */
 const SOFT_BLOCK_NEXT = /^[はもをがのにでとへやかねよばけ]/;
+/** 「上がらない」「広がり」の「が」は助詞ではないので、区切らない */
+const VERB_GA = /^[らりるれろっ]/;
 
 /**
  * ひらがなが長く続くまとまり（任せておきましてはできようのないことかと 等）は、
@@ -111,7 +132,7 @@ function softSplit(group: PhraseUnit[]): PhraseUnit[][] {
     const next = group[k + 1];
     if (next === undefined || curLen < 3 || rest < 3) continue;
     const nextClass = classOf(Array.from(next)[0]);
-    if (SOFT_END.test(group[k]) && (nextClass === "kana" || nextClass === "other") && !SOFT_BLOCK_NEXT.test(next)) {
+    if (SOFT_END.test(group[k]) && (nextClass === "kana" || nextClass === "other") && !SOFT_BLOCK_NEXT.test(next) && !(group[k].endsWith("が") && VERB_GA.test(next))) {
       out.push(cur);
       cur = [];
       curLen = 0;

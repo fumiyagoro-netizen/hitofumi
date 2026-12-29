@@ -6,6 +6,7 @@ import type { FeedItem, Haikei } from "@/types/content";
 import Icon from "@/components/Icon";
 import Phrases from "@/components/Phrases";
 import SentenceItem from "@/components/SentenceItem";
+import { hasHaikei } from "@/lib/feed";
 import { readingTimeText } from "@/lib/format";
 
 interface Props {
@@ -28,6 +29,7 @@ const DRAG_TO_CLOSE = 80;
  */
 export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry, onClose }: Props) {
   const { punchline: pl, work } = item;
+  const title = hasHaikei(pl.id) ? "一文の意味と背景" : "書きだしの原文";
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -70,7 +72,7 @@ export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry,
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="一文の意味と背景"
+        aria-label={title}
         className="animate-fade-in fixed inset-0 z-[100] flex items-end bg-black/40 lg:items-stretch lg:justify-end"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
@@ -99,7 +101,7 @@ export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry,
           >
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line lg:hidden" aria-hidden />
             <div className="flex items-center justify-between gap-4 pb-2">
-              <h2 className="text-[15px] font-black">一文の意味と背景</h2>
+              <h2 className="text-[15px] font-black">{title}</h2>
               <button ref={closeRef} type="button" onClick={onClose} className="icon-btn -mr-2 shrink-0" aria-label="閉じる">
                 <Icon name="close" size={20} />
               </button>
@@ -118,6 +120,21 @@ export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry,
                   もう一度読み込む
                 </button>
               </div>
+            ) : haikei && !hasHaikei(pl.id) ? (
+              <>
+                {haikei.original === pl.text ? (
+                  <p className="text-[14px] text-mute">原文も、この文のままです。</p>
+                ) : haikei.original ? (
+                  <section className="border-t border-line pt-5">
+                    <h3 className="text-[13px] font-bold text-mute">原文</h3>
+                    <p className="sentence mt-2 max-w-[32em] text-[17px] leading-[2] lg:text-[19px]">{haikei.original}</p>
+                  </section>
+                ) : null}
+                <section className="mt-7 border-t border-line pt-5">
+                  <h3 className="text-[13px] font-bold text-mute">どんな作品か</h3>
+                  <p className="mt-2 max-w-[38em] text-[16px] leading-[2] lg:text-[17px]">{haikei.explanation}</p>
+                </section>
+              </>
             ) : haikei ? (
               <>
                 <p className="max-w-[38em] text-[16px] leading-[2] lg:text-[17px] lg:leading-[2.05]">{haikei.explanation}</p>

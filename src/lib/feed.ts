@@ -35,7 +35,7 @@ export function loadHaikei(workId: string): Promise<Record<string, Haikei>> {
   return p;
 }
 
-/** 書きだしの一文（作品の最初の一文をそのまま取ったもの）には、背景の文章がない */
+/** 書きだしの一文（作品の最初の文をそのまま取ったもの）には、解説がない。代わりに原文を見せる */
 export function hasHaikei(punchlineId: string): boolean {
   return !punchlineId.endsWith("-opening");
 }

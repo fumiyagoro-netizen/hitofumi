@@ -106,8 +106,11 @@ export interface FeedData {
   punchlines: (FeedItem["punchline"] & { w: number })[];
 }
 
-/** 一文の背景（解説と、ひとこと） */
-export type Haikei = Pick<Punchline, "explanation" | "hook">;
+/**
+ * 一文の背景（解説と、ひとこと）。
+ * 書きだしの一文では、original が原文の書きだし、explanation がどんな作品かの一言になる（hook は空）
+ */
+export type Haikei = Pick<Punchline, "explanation" | "hook"> & { original?: string };
 
 /** トップの一文の棚（軽いデータ） */
 export interface BriefShelf {

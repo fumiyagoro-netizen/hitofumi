@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { getAllWorks, getAllPunchlines, getAllAuthors, getGenreSummary } from "@/lib/data";
-import { hasHaikei } from "@/lib/feed";
 import updated from "@/data/updated.json";
 
 /**
@@ -72,8 +71,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const workId = p.id.replace(/-\d+$/, "").replace(/-opening$/, "");
     return {
       url: `${baseUrl}/punchline/${p.id}`,
-      // 書きだしの一文は、作品の本文からそのまま取っている
-      lastModified: latest(DATES.punchline[p.id]?.[0] ?? DATES.work[workId]?.[0], hasHaikei(p.id) ? PUNCHLINE_PAGE_CHANGED : undefined),
+      // 書きだしの一文には自分の日付がないので、作品の日付を使う
+      lastModified: latest(DATES.punchline[p.id]?.[0] ?? DATES.work[workId]?.[0], PUNCHLINE_PAGE_CHANGED),
     };
   });
 

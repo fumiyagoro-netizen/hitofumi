@@ -17,6 +17,7 @@ import type {
 } from "@/types/content";
 import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
+import openingsData from "@/data/openings.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
 import amenimoGuide from "@/data/guides/amenimo.json";
 import amedamaGuide from "@/data/guides/amedama.json";
@@ -884,10 +885,15 @@ export function getFeedData(): FeedData {
   return data;
 }
 
-/** その作品の、一文の背景（/data/haikei/<work_id>） */
+/** その作品の、一文の背景（/data/haikei/<work_id>）。書きだしの一文には、原文の書きだしと作品の一言を入れる */
 export function getHaikeiOf(workId: string): Record<string, Haikei> {
   const work = works.find((w) => w.work_id === workId);
-  return Object.fromEntries((work?.punchlines ?? []).map((p) => [p.id, { explanation: p.explanation, hook: p.hook }]));
+  if (!work) return {};
+  const data: Record<string, Haikei> = Object.fromEntries(
+    work.punchlines.map((p) => [p.id, { explanation: p.explanation, hook: p.hook }]),
+  );
+  data[`${workId}-opening`] = { original: OPENINGS[workId]?.original, explanation: work.one_line, hook: "" };
+  return data;
 }
 
 /** 作家ごとの作品（軽いデータ） */
@@ -998,7 +1004,13 @@ export function getWorksByAuthor(): { author: string; works: WorkMeta[] }[] {
     .sort((a, b) => b.works.length - a.works.length);
 }
 
-/** 各作品の書き出しの一文を抽出（中身は使い回し、配列だけ毎回新しくする） */
+/**
+ * 手で選んだ書きだし（読みやすくと原文）。題・献辞・目次・人物表などは飛ばし、文の途中で切れない所を選んである。
+ * 本文どおりかは scripts/check-openings.mjs で確かめる。ここにない作品は、本文の頭から機械で取る。
+ */
+const OPENINGS: Record<string, { text: string; original: string } | undefined> = openingsData;
+
+/** 各作品の書き出しの一文（中身は使い回し、配列だけ毎回新しくする） */
 let openingsCache: (Punchline & { work: WorkMeta })[] | null = null;
 export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
   if (!openingsCache) openingsCache = buildOpeningSentences();
@@ -1006,49 +1018,12 @@ export function getOpeningSentences(): (Punchline & { work: WorkMeta })[] {
 }
 
 function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {
-  return works.map((work) => {
-    const firstSection = work.sections[0];
-    if (!firstSection) return null;
-    // ルビの｜は外す（書き出しの一文はルビを付けずに、読みをかっこのまま見せる）
-    let text = dropRubyMarks(firstSection.readable || firstSection.original || "").trim();
-    // ヘッダー・タイトル行を除去してから本文を抽出
-    // markdownヘッダー、作品タイトル、作者名、章番号（一、二...）、「はしがき」等をスキップ
-    const lines = text.split("\n");
-    const bodyLines: string[] = [];
-    let foundBody = false;
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!foundBody) {
-        // 空行、markdownヘッダー、短いタイトル行をスキップ
-        if (
-          trimmed === "" ||
-          trimmed.startsWith("#") ||
-          trimmed === work.title ||
-          trimmed === work.author ||
-          trimmed === "はしがき" ||
-          /^[一二三四五六七八九十]+$/.test(trimmed) ||
-          (/^[一二三四五六七八九十]+\s/.test(trimmed) && trimmed.length < 15)
-        ) continue;
-        foundBody = true;
-      }
-      bodyLines.push(line);
-    }
-    text = bodyLines.join("\n").trim();
-    // 最初の句点（。）までを抽出。なければ最初の60文字
-    const match = text.match(/^[\s\S]*?。/);
-    let opening = match ? match[0].replace(/\n/g, "") : text.replace(/\n/g, "").slice(0, 60);
-    // 60字超の場合は最初の読点（、）か60字で切って「……」を付加
-    if (opening.length > 60) {
-      const commaIdx = opening.indexOf("、", 20);
-      if (commaIdx > 0 && commaIdx <= 55) {
-        opening = opening.slice(0, commaIdx + 1) + "……";
-      } else {
-        opening = opening.slice(0, 57) + "……";
-      }
-    }
-    return {
+  return works.flatMap((work) => {
+    const text = OPENINGS[work.work_id]?.text ?? firstSentenceOf(work);
+    if (!text) return [];
+    return [{
       id: `${work.work_id}-opening`,
-      text: opening,
+      text,
       emotion: "冒頭",
       situation: "書き出し",
       impact_type: "驚き" as const,
@@ -1058,8 +1033,52 @@ function buildOpeningSentences(): (Punchline & { work: WorkMeta })[] {
       hook: "",
       gradient: work.gradient,
       work: stripSections(work),
-    };
-  }).filter(Boolean) as (Punchline & { work: WorkMeta })[];
+    }];
+  });
+}
+
+/** 本文の頭から、最初の一文を機械で取る */
+function firstSentenceOf(work: Work): string {
+  const firstSection = work.sections[0];
+  if (!firstSection) return "";
+  // 書きだしの一文にはふりがなを付けない。読みも、説明のかっこ書きも外す
+  let text = dropRubyMarks(firstSection.readable || firstSection.original || "").replace(/（[^（）]*）/g, "").trim();
+  // ヘッダー・タイトル行を除去してから本文を抽出
+  // markdownヘッダー、作品タイトル、作者名、章番号（一、二...）、「はしがき」等をスキップ
+  const lines = text.split("\n");
+  const bodyLines: string[] = [];
+  let foundBody = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!foundBody) {
+      // 空行、markdownヘッダー、短いタイトル行をスキップ
+      if (
+        trimmed === "" ||
+        trimmed.startsWith("#") ||
+        trimmed === work.title ||
+        trimmed === work.author ||
+        trimmed === "はしがき" ||
+        /^[一二三四五六七八九十]+$/.test(trimmed) ||
+        (/^[一二三四五六七八九十]+\s/.test(trimmed) && trimmed.length < 15)
+      ) continue;
+      foundBody = true;
+    }
+    bodyLines.push(line);
+  }
+  text = bodyLines.join("\n").trim();
+  // 最初の句点（。）までを抽出。なければ最初の60文字
+  const match = text.match(/^[\s\S]*?。/);
+  let opening = match ? match[0].replace(/\n/g, "") : text.replace(/\n/g, "").slice(0, 60);
+  // 60字超の場合は最初の読点（、）か60字で切って「……」を付加
+  if (opening.length > 60) {
+    const commaIdx = opening.indexOf("、", 20);
+    if (commaIdx > 0 && commaIdx <= 55) {
+      opening = opening.slice(0, commaIdx + 1) + "……";
+    } else {
+      opening = opening.slice(0, 57) + "……";
+    }
+  }
+  return opening;
 }
 
 /**

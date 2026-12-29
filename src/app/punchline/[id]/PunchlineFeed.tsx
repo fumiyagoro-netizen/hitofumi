@@ -421,6 +421,16 @@ function FeedCard({
     return () => window.removeEventListener("popstate", follow);
   }, [pl.id, showHaikei]);
   const sheetId = `haikei-${pl.id}`;
+  /** 板を開くボタン。ふつうの一文は「意味と背景」、書きだしの一文は「原文を見る」 */
+  const sheetButton = {
+    onClick: openHaikei,
+    onPointerDown: () => {
+      if (!haikei) loadHaikei(work.work_id).catch(() => {});
+    },
+    "aria-haspopup": "dialog",
+    "aria-expanded": open,
+    "aria-controls": sheetId,
+  } as const;
   /** 開いたページの一文だけが、そのページの見出し */
   const Sentence = isFirst ? "h1" : "p";
 
@@ -505,17 +515,7 @@ function FeedCard({
       <div className="wrap shrink-0 pb-[calc(20px+env(safe-area-inset-bottom,0px))] lg:pb-12">
         <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
           {withHaikei ? (
-            <button
-              type="button"
-              onClick={openHaikei}
-              onPointerDown={() => {
-                if (!haikei) loadHaikei(work.work_id).catch(() => {});
-              }}
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              aria-controls={sheetId}
-              className="btn btn-solid !px-5"
-            >
+            <button type="button" {...sheetButton} className="btn btn-solid !px-5">
               意味と背景
             </button>
           ) : (
@@ -524,9 +524,15 @@ function FeedCard({
               <span className="num font-medium opacity-60">{readingTimeText(work.reading_time_min)}</span>
             </Link>
           )}
-          <Link href={`/work/${work.work_id}`} className="btn btn-line !px-5">
-            あらすじ
-          </Link>
+          {withHaikei ? (
+            <Link href={`/work/${work.work_id}`} className="btn btn-line !px-5">
+              あらすじ
+            </Link>
+          ) : (
+            <button type="button" {...sheetButton} className="btn btn-line !px-5">
+              原文を見る
+            </button>
+          )}
         </div>
         <p className={`mt-4 flex items-center justify-center gap-1.5 text-[12px] text-mute sm:justify-start ${isFirst ? "" : "invisible"}`}>
           <span className="lg:hidden">上にスワイプで次の一文</span>
@@ -534,7 +540,7 @@ function FeedCard({
         </p>
       </div>
 
-      {withHaikei && (isFirst || open) && (
+      {(isFirst || open) && (
         <HaikeiSheet
           id={sheetId}
           open={open}
