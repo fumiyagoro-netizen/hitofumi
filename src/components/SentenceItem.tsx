@@ -13,6 +13,8 @@ interface Props {
   noRule?: boolean;
   /** 読みやすく直した文のとき、下に小さく並べる原文 */
   original?: string;
+  /** その呼び方（日本語訳の作品では「訳文」） */
+  originalLabel?: string;
   /** 作品名の代わりに出す補足（感情など） */
   note?: string;
   /** false: 目に入っただけでは、行き先を先に読み込まない（長い一覧で通信を増やさない） */
@@ -29,7 +31,7 @@ const textSize: Record<Size, string> = {
  * 一文の行。明朝で大きく組み、下に作者『作品』。文節の途中では改行しない。
  * 触れるとマーカーが引かれる。
  */
-export default function SentenceItem({ punchline, work, size = "md", href, noRule = false, original, note, prefetch }: Props) {
+export default function SentenceItem({ punchline, work, size = "md", href, noRule = false, original, originalLabel = "原文", note, prefetch }: Props) {
   return (
     <Link
       href={href ?? `/punchline/${punchline.id}`}
@@ -45,7 +47,7 @@ export default function SentenceItem({ punchline, work, size = "md", href, noRul
       </p>
       {original && (
         <p className="mt-3 text-[13px] leading-[1.9] text-mute lg:text-[14px]">
-          <span className="mr-2 text-[11px]">原文</span>
+          <span className="mr-2 text-[11px]">{originalLabel}</span>
           <span className="font-mincho">{original}</span>
         </p>
       )}

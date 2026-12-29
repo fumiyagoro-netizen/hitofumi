@@ -203,7 +203,8 @@ interface Work extends WorkMeta {
 | `getOpeningSentences()` | `(Punchline & { work })[]` | 各作品の書き出し一文（`src/data/openings.json`。なければ本文の頭から機械で取る） |
 | `getOpeningOf(workId)` | `WorkOpening \| null` | 作品ページに出す書き出し（一文と、読みやすくと違うときの原文） |
 | `getOpeningGroups()` | `OpeningGroup[]` | 書き出しの一覧（`/openings`）。ジャンルごと、『源氏物語』は最後にまとめる |
-| `getHaikeiOf(workId)` | `Record<string, Haikei>` | 一文の意味と背景。書き出しは、短い解説（`src/data/opening-notes.json`）・原文・作品の一言 |
+| `getHaikeiOf(workId)` | `Record<string, Haikei>` | 一文の意味と背景。読みやすく直した一文には、もとの文も（`src/data/sentence-originals.json`）。書き出しは、短い解説（`src/data/opening-notes.json`）・原文・作品の一言 |
+| `getSourceSentences()` | `Record<string, string>` | 読みやすく直した一文と書き出しの、もとの文（一文の id → もとの文）。`/data/genbun.json` で検索の画面だけが読む |
 | `getPunchlinesByTag(tag)` | `(Punchline & { work })[]` | タグ別フィルタ |
 | `getAutoShelves()` | `AutoShelf[]` | 自動生成棚 |
 
@@ -352,7 +353,7 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 | `/openings` | `OpeningsList` | 名作の書きだし（全作品の最初の一文と原文。作品名・作者・言葉で絞れる。押すと意味の板が開く。日本語訳の作品では、もとの本文を「原文」と呼ばない: `src/lib/genbun.ts`） |
 | `/works` | 作品一覧 | 全作品（著者別ソート） |
 | `/authors` | 著者一覧 | 著者グループ・作品数表示 |
-| `/search` | `SearchView` | 全文検索 |
+| `/search` | `SearchView` | 作品（題・作者・一言）と一文（読みやすくの文・原文・感情・場面）をさがす。空白で並べた言葉は、全部に合うものだけ。句読点や、ひらがな・かたかなの違いは気にしない（`src/lib/searchKey.ts`）。言葉は `?q=` に残し、「戻る」で結果に帰れる |
 | `/favorites` | `FavoritesView` | お気に入り一覧 |
 | `/history` | `HistoryView` | 閲覧履歴 |
 | `/stats` | `StatsView` | 読書統計・活動ヒートマップ |
@@ -915,6 +916,7 @@ readableは「解説」でも「要約」でもなく**「作品そのもの」*
    node scripts/validate-works.mjs [work_id]
    node scripts/check-ruby.mjs [work_id]   # ルビが違う字にかかっていないか（§11.1）
    node scripts/check-marks.mjs            # 本文を直したとき: 読者の栞・付箋が元の所に戻るか（§11.2）
+   node scripts/check-sentence-originals.mjs  # 一文に添える原文が、もとの本文にそのままあるか。一文を足したら sentence-originals.json にも足す
    node scripts/check-openings.mjs         # 書き出しの一文と解説が、いまの本文どおりか。作品を足したら openings.json と opening-notes.json にも足す
    node scripts/update-dates.mjs           # 直した作品・一文・読みどころの日付を今日にする（サイトマップ用、§8）
    ```

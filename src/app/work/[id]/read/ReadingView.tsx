@@ -34,6 +34,8 @@ type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; co
 
 interface Props {
   work: Work;
+  /** 読みやすく直した一文の原文（一文の id → 原文） */
+  originals: Record<string, string>;
   nextLists: NextList[];
 }
 
@@ -46,7 +48,7 @@ const FONT_STORAGE_KEY = "hitofumi:reader-font-size";
 
 const subscribeNothing = () => () => {};
 
-export default function ReadingView({ work, nextLists }: Props) {
+export default function ReadingView({ work, originals, nextLists }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
 
   /**
@@ -480,16 +482,10 @@ export default function ReadingView({ work, nextLists }: Props) {
     () => sections.map((s) => (readable && s.readable ? "readable" : "original")),
     [sections, readable],
   );
-  // 一文の印（原文では読みやすく版と突き合わせるので重め）と付箋の印は別に求めて重ねる
+  // 一文の印と付箋の印は別に求めて重ねる
   const punchlineMarks = useMemo(
-    () =>
-      computeWorkMarks(
-        sectionTexts,
-        work.punchlines,
-        readable ? undefined : sections.map((s) => s.readable),
-        sections.map((s) => s.readable_split),
-      ),
-    [sectionTexts, work.punchlines, readable, sections],
+    () => computeWorkMarks(sectionTexts, work.punchlines, readable ? undefined : originals),
+    [sectionTexts, work.punchlines, readable, originals],
   );
   // 貼ったあとで本文を直していたら、いまの本文での置き場所に直した付箋
   const workBookmarks = useMemo(
@@ -1202,6 +1198,7 @@ export default function ReadingView({ work, nextLists }: Props) {
       {showPunchlines && (
         <PunchlinePanel
           punchlines={work.punchlines}
+          originals={readable ? undefined : originals}
           workTitle={work.title}
           onClose={() => setShowPunchlines(false)}
           onJumpTo={(punchlineId) => {

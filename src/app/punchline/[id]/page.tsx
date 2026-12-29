@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getPunchline, getAllPunchlines, getHaikeiOf, getSiblingPunchlines, getWork, toFeedItem } from "@/lib/data";
 import { hasHaikei } from "@/lib/feed";
-import { sourceName, sourceShortName } from "@/lib/genbun";
+import { isTranslated, sourceName, sourceShortName } from "@/lib/genbun";
 import type { Haikei, WorkMeta } from "@/types/content";
 import PunchlineFeed from "./PunchlineFeed";
 import JsonLd from "@/components/JsonLd";
@@ -24,13 +24,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const quote = quoted(data.text, 50);
-  // 一文の意味をこのページで読めるので、題にも入れる
+  const haikei = getHaikeiOf(data.work.work_id)[id];
+  // 一文の意味（と原文）をこのページで読めるので、題にも入れる
+  const meaning = haikei.original && !isTranslated(data.work.work_id) ? "意味と原文" : "意味";
   const title = hasHaikei(id)
-    ? `${quote}の意味 — ${data.work.author}『${data.work.title}』の名言`
+    ? `${quote}の${meaning} — ${data.work.author}『${data.work.title}』の名言`
     : `${quote}— ${data.work.author}『${data.work.title}』の書き出し｜意味と${sourceShortName(data.work.work_id)}`;
   const description = hasHaikei(id)
-    ? `${data.work.author}『${data.work.title}』より。${data.explanation.slice(0, 100)}`
-    : openingDescription(data.text, data.work, getHaikeiOf(data.work.work_id)[id]);
+    ? `${data.work.author}『${data.work.title}』より。${sourceSentence(data.text, data.work, haikei)}${data.explanation.slice(0, 100)}`
+    : `${data.work.author}『${data.work.title}』の書き出し。${sourceSentence(data.text, data.work, haikei)}${haikei.explanation || haikei.about}`;
 
   return {
     title,
@@ -59,10 +61,9 @@ function quoted(text: string, n: number): string {
   return `「${inner.length > n ? `${inner.slice(0, n)}…` : inner}」`;
 }
 
-/** 書きだしのページの説明文。原文が読みやすくと違うときは、原文も入れる */
-function openingDescription(text: string, work: WorkMeta, { original, explanation, about }: Haikei): string {
-  const source = original && original !== text ? `${sourceName(work.work_id)}は${quoted(original, 40)}。` : "";
-  return `${work.author}『${work.title}』の書き出し。${source}${explanation || about}`;
+/** 説明文に入れる「原文は「…」。」。読みやすくと同じ文なら、何も入れない */
+function sourceSentence(text: string, work: WorkMeta, { original }: Haikei): string {
+  return original && original !== text ? `${sourceName(work.work_id)}は${quoted(original.replace(/\n/g, ""), 40)}。` : "";
 }
 
 /**
@@ -91,7 +92,8 @@ export default async function PunchlinePage({ params }: Props) {
   const quotationJsonLd = {
     "@context": "https://schema.org",
     "@type": "Quotation",
-    text: data.text,
+    // 作者の言葉として書き出すので、読みやすく直した文ではなく、原文を入れる
+    text: haikei.original?.replace(/……$/, "") ?? data.text,
     ...(haikei.explanation ? { description: haikei.explanation } : {}),
     creator: {
       "@type": "Person",

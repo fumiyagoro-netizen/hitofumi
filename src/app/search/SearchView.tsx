@@ -3,6 +3,9 @@
 import { useState, useMemo, useRef, useEffect, Suspense } from "react";
 import type { FeedItem, WorkBrief } from "@/types/content";
 import { useFeed } from "@/lib/useFeed";
+import { loadSources, readySources } from "@/lib/feed";
+import { sourceShortName } from "@/lib/genbun";
+import { searchKey, searchTerms } from "@/lib/searchKey";
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SentenceItem from "@/components/SentenceItem";
@@ -12,14 +15,23 @@ import FeedStatus from "@/components/FeedStatus";
 
 interface Props {
   allWorks: WorkBrief[];
+  /** 作品のタグ（「恋愛 孤独」のように並べたもの。作品の id → タグ） */
+  tags: Record<string, string>;
   /** 入力のきっかけに出す、一文に多い感情のことば */
   suggestions: string[];
 }
 
-/** 一度に出す一文の数 */
-const PUNCHLINES_SHOWN = 20;
+/** 一度に出す一文の数。「もっと見る」で、同じ数ずつ足す */
+const STEP = 20;
+/** はじめに出す作品の数。「もっと見る」で全部出す */
+const WORKS_FIRST = 10;
 
-function SearchViewInner({ allWorks, suggestions }: Props) {
+/** 「もっと見る」で開いた分は履歴に残し、「戻る」で帰ったときに同じ所まで出す */
+function keepOpened(opened: { shown?: number; allWorksShown?: boolean }) {
+  window.history.replaceState({ ...window.history.state, searchOpened: { ...window.history.state?.searchOpened, ...opened } }, "");
+}
+
+function SearchViewInner({ allWorks, tags, suggestions }: Props) {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
   const [query, setQuery] = useState(initialQuery);
@@ -29,34 +41,91 @@ function SearchViewInner({ allWorks, suggestions }: Props) {
   // 一文は、画面が出てから読み込む。読み終わるまでは、作品だけで結果を出す
   const { feed, failed, retry } = useFeed(true);
 
-  // Auto-focus
+  // 原文の言葉（「石炭をば」など）でも探せるように、もとの文も読み込む。読めなくても、ほかの検索はそのまま使える
+  const [sources, setSources] = useState(readySources);
   useEffect(() => {
-    inputRef.current?.focus();
+    let alive = true;
+    loadSources().then(
+      (s) => alive && setSources(s),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
   }, []);
 
-  // Debounce
+  /** 出している一文の数 */
+  const [shown, setShown] = useState<number>(() => (typeof window === "undefined" ? null : window.history.state?.searchOpened?.shown) ?? STEP);
+  const [allWorksShown, setAllWorksShown] = useState<boolean>(() => (typeof window === "undefined" ? null : window.history.state?.searchOpened?.allWorksShown) ?? false);
+
+  // はじめから入力できるようにする。結果から「戻る」で帰ったときは、見ていた所を動かさない
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 200);
+    if (!initialQuery) inputRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 打ち終わるのを待ってから探す。言葉は番地に残し、一文や作品から「戻る」で帰っても、結果が消えないようにする
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const q = query.trim();
+      if (q === debouncedQuery) return;
+      setDebouncedQuery(q);
+      setShown(STEP);
+      setAllWorksShown(false);
+      window.history.replaceState(null, "", q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+    }, 200);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, debouncedQuery]);
+
+  /** 一文ごとの、探すための字。打つたびに作り直さない */
+  const index = useMemo(
+    () =>
+      (feed ?? []).map((item) => {
+        const { id, text, emotion, situation } = item.punchline;
+        return {
+          item,
+          text: searchKey(text),
+          original: searchKey(sources?.[id] ?? ""),
+          mood: `${searchKey(emotion)} ${searchKey(situation)}`,
+          work: `${searchKey(item.work.title)} ${searchKey(item.work.author)}`,
+        };
+      }),
+    [feed, sources],
+  );
+  const workIndex = useMemo(
+    () =>
+      allWorks.map((work) => {
+        const name = [work.title, work.author].map(searchKey).join(" ");
+        return { work, name, key: [name, ...[work.one_line, work.genre, tags[work.work_id] ?? ""].map(searchKey)].join(" ") };
+      }),
+    [allWorks, tags],
+  );
 
   const results = useMemo(() => {
-    if (!debouncedQuery) return { punchlines: [] as FeedItem[], works: [] };
-    const q = debouncedQuery.toLowerCase();
+    const terms = searchTerms(debouncedQuery);
+    if (terms.length === 0) return { punchlines: [], works: [] };
 
-    const punchlines = (feed ?? [])
-      .filter(({ punchline: { text, emotion, situation } }) => [text, emotion, situation].some((s) => s.toLowerCase().includes(q)))
-      .slice(0, PUNCHLINES_SHOWN);
+    // 言葉を並べたら、全部に合うものだけ。「漱石 猫」のように作者や作品名と並べてもよい（1つだけのときは、作品のほうに出る）
+    const seen = new Set<string>();
+    const punchlines: { item: FeedItem; original?: string }[] = [];
+    for (const { item, text, original, mood, work } of index) {
+      const words = [text, original, mood].join(" ");
+      if (!terms.some((t) => words.includes(t))) continue;
+      if (!terms.every((t) => words.includes(t) || work.includes(t))) continue;
+      // 書きだしと同じ文が、ふつうの一文にもあるときは1つにする
+      const key = `${item.work.work_id} ${text}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const byOriginal = terms.some((t) => original.includes(t) && !text.includes(t));
+      punchlines.push({ item, original: byOriginal ? sources?.[item.punchline.id] : undefined });
+    }
 
-    const works = allWorks.filter(
-      (w) =>
-        w.title.toLowerCase().includes(q) ||
-        w.author.toLowerCase().includes(q) ||
-        w.one_line.toLowerCase().includes(q),
-    );
-
+    // 題や作者に合うものを先に、あらすじ・種類・タグ（恋愛など）に合うものを後に並べる
+    const found = workIndex.filter(({ key }) => terms.every((t) => key.includes(t)));
+    const named = ({ name }: { name: string }) => terms.every((t) => name.includes(t));
+    const works = [...found.filter(named), ...found.filter((w) => !named(w))].map(({ work }) => work);
     return { punchlines, works };
-  }, [debouncedQuery, feed, allWorks]);
+  }, [debouncedQuery, index, workIndex, sources]);
 
   const hasResults = results.punchlines.length > 0 || results.works.length > 0;
 
@@ -81,8 +150,8 @@ function SearchViewInner({ allWorks, suggestions }: Props) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="作品名、作者、感情でさがす"
-            aria-label="作品名、作者、感情でさがす"
+            placeholder="作品名、作者、おぼえている言葉"
+            aria-label="作品名、作者、おぼえている言葉でさがす"
             enterKeyHint="search"
             className="h-14 w-full appearance-none rounded-2xl border-none bg-surface pl-11 pr-12 text-[16px] text-ink outline-none placeholder:text-mute focus:shadow-[inset_0_0_0_1.5px_var(--ink)] [&::-webkit-search-cancel-button]:hidden"
           />
@@ -120,7 +189,7 @@ function SearchViewInner({ allWorks, suggestions }: Props) {
             </div>
           </div>
         ) : (
-          <div className="grid gap-14 lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 gap-14 lg:grid-cols-2 lg:gap-x-16">
             {/* Works results */}
             {results.works.length > 0 && (
               <section className={feed && results.punchlines.length === 0 ? "max-w-[720px] lg:col-span-2" : ""}>
@@ -129,10 +198,23 @@ function SearchViewInner({ allWorks, suggestions }: Props) {
                   <span className="num ml-2 font-medium text-mute">{results.works.length}</span>
                 </h2>
                 <div>
-                  {results.works.map((w) => (
+                  {results.works.slice(0, allWorksShown ? undefined : WORKS_FIRST).map((w) => (
                     <WorkRow key={w.work_id} work={w} note={w.genre} />
                   ))}
                 </div>
+                {!allWorksShown && results.works.length > WORKS_FIRST && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAllWorksShown(true);
+                      keepOpened({ allWorksShown: true });
+                    }}
+                    className="btn btn-quiet btn-sm mt-6"
+                  >
+                    もっと見る
+                    <span className="num font-medium opacity-60">あと{results.works.length - WORKS_FIRST}</span>
+                  </button>
+                )}
               </section>
             )}
 
@@ -150,11 +232,31 @@ function SearchViewInner({ allWorks, suggestions }: Props) {
                   一文
                   <span className="num ml-2 font-medium text-mute">{results.punchlines.length}</span>
                 </h2>
-                <div className={results.works.length === 0 ? "grid lg:grid-cols-2 lg:gap-x-16" : ""}>
-                  {results.punchlines.map(({ punchline, work }) => (
-                    <SentenceItem key={punchline.id} punchline={punchline} work={work} size="sm" />
+                <div className={results.works.length === 0 ? "grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16" : ""}>
+                  {results.punchlines.slice(0, shown).map(({ item: { punchline, work }, original }) => (
+                    <SentenceItem
+                      key={punchline.id}
+                      punchline={punchline}
+                      work={work}
+                      size="sm"
+                      original={original}
+                      originalLabel={sourceShortName(work.work_id)}
+                    />
                   ))}
                 </div>
+                {results.punchlines.length > shown && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShown(shown + STEP);
+                      keepOpened({ shown: shown + STEP });
+                    }}
+                    className="btn btn-quiet btn-sm mt-6"
+                  >
+                    もっと見る
+                    <span className="num font-medium opacity-60">あと{results.punchlines.length - shown}</span>
+                  </button>
+                )}
               </section>
             )}
           </div>

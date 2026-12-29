@@ -119,6 +119,7 @@ export interface FeedData {
 
 /**
  * 一文の背景（解説と、ひとこと）。
+ * original は、読みやすく直した一文の、もとの文。
  * 書きだしの一文では、original が原文の書きだし、about がどんな作品かの一言になる（hook は空）
  */
 export type Haikei = Pick<Punchline, "explanation" | "hook"> & { original?: string; about?: string };

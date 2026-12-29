@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllWorkBriefs, getTopEmotions } from "@/lib/data";
+import { getAllWorks, getAllWorkBriefs, getTopEmotions } from "@/lib/data";
 import SearchView from "./SearchView";
 
 export const metadata: Metadata = {
@@ -24,5 +24,6 @@ export const metadata: Metadata = {
 };
 
 export default function SearchPage() {
-  return <SearchView allWorks={getAllWorkBriefs()} suggestions={getTopEmotions(12)} />;
+  const tags = Object.fromEntries(getAllWorks().map((w) => [w.work_id, w.tags?.join(" ") ?? ""]));
+  return <SearchView allWorks={getAllWorkBriefs()} tags={tags} suggestions={getTopEmotions(12)} />;
 }

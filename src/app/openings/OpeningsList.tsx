@@ -6,10 +6,9 @@ import type { OpeningGroup } from "@/types/content";
 import Icon from "@/components/Icon";
 import SentenceItem from "@/components/SentenceItem";
 import { HAIKEI_HASH } from "@/lib/feed";
+import { searchKey, searchTerms } from "@/lib/searchKey";
 
 const subscribeNothing = () => () => {};
-/** 句読点・かっこ・空きを気にせずに比べる */
-const bare = (s: string) => s.replace(/[\s、。，．「」『』（）()・…―—！？!?]/g, "").toLowerCase();
 
 /**
  * 書きだしの一覧。作品名・作者・書きだしの言葉（原文でも）で絞れる。
@@ -26,18 +25,21 @@ export default function OpeningsList({ groups }: { groups: OpeningGroup[] }) {
     window.history.replaceState({ ...window.history.state, openingsQuery: value }, "");
   };
 
-  const needle = bare(useDeferredValue(query));
+  /** 探すための字。打つたびに作り直さない */
+  const keyed = useMemo(
+    () => groups.map((g) => ({ ...g, keys: g.items.map((i) => [i.title, i.author, i.text, i.original ?? ""].map(searchKey).join(" ")) })),
+    [groups],
+  );
+  const terms = searchTerms(useDeferredValue(query));
+  const needle = terms.join(" ");
   const shown = useMemo(
     () =>
       needle
-        ? groups
-            .map((g) => ({
-              ...g,
-              items: g.items.filter((i) => [i.title, i.author, i.text, i.original ?? ""].some((s) => bare(s).includes(needle))),
-            }))
+        ? keyed
+            .map(({ keys, ...g }) => ({ ...g, items: g.items.filter((_, i) => needle.split(" ").every((t) => keys[i].includes(t))) }))
             .filter((g) => g.items.length > 0)
         : groups,
-    [groups, needle],
+    [groups, keyed, needle],
   );
   const count = shown.reduce((sum, g) => sum + g.items.length, 0);
 
@@ -109,7 +111,7 @@ export default function OpeningsList({ groups }: { groups: OpeningGroup[] }) {
             </h2>
           </div>
           {g.note && <p className="mb-4 max-w-[40em] text-[13px] leading-[1.8] text-mute">{g.note}</p>}
-          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {g.items.map(({ id, text, original, title, author }) => (
               <SentenceItem
                 key={id}

@@ -35,7 +35,7 @@ export default function NotFound() {
 
       <section className="wrap">
         <SectionHead title="おすすめ作品" />
-        <div className="grid lg:grid-cols-2 lg:gap-x-16">
+        <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
           {works.map((w) => (
             <WorkRow key={w.work_id} work={w} />
           ))}

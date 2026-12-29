@@ -199,7 +199,7 @@ export default function StatsView() {
               </Link>
             </div>
           ) : (
-            <div className="mt-6 grid gap-12 lg:mt-8 lg:grid-cols-2 lg:gap-16">
+            <div className="mt-6 grid grid-cols-1 gap-12 lg:mt-8 lg:grid-cols-2 lg:gap-16">
               {topEmotions.length > 0 && (
                 <RankList title="好きな感情タグ" rows={topEmotions} hrefFor={(e) => `/search?q=${encodeURIComponent(e)}`} />
               )}
@@ -224,7 +224,7 @@ export default function StatsView() {
               </Link>
             </div>
           ) : (
-            <div className="grid lg:grid-cols-2 lg:gap-x-16">
+            <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
               {workProgressList.map(({ work, ratio }) => {
                 const isComplete = Math.round(ratio * 100) >= 95;
                 return (

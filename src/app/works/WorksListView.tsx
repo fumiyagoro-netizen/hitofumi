@@ -134,7 +134,7 @@ export default function WorksListView({ works }: Props) {
       {/* 作品 */}
       <div className="wrap mt-4">
         {filtered.length > 0 ? (
-          <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-16">
             {filtered.map((w) => (
               <WorkListRow key={w.work_id} work={w} />
             ))}

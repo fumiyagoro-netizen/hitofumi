@@ -38,7 +38,7 @@ export default function GenreIndexView({ genres }: Props) {
       </div>
 
       <div className="wrap mt-8 lg:mt-12">
-        <ul className="grid border-t border-line sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 border-t border-line sm:grid-cols-2 lg:grid-cols-3">
           {genres.map((g) => (
             <li key={g.genre} className="border-b border-line sm:odd:pr-6 lg:pr-8">
               <Link

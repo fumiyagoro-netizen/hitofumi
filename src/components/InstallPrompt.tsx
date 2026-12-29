@@ -20,6 +20,11 @@ const PREFIX = "hitofumi:installDismissed:";
 
 type Trigger = "history10" | "favorite" | "readWork" | "bookmark";
 
+/** iPhone・iPad か（iPad の Safari は Mac と名のるので、指で触れるかも見る） */
+function isIos(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 function isDismissed(trigger: Trigger): boolean {
   try {
     return !!localStorage.getItem(PREFIX + trigger);
@@ -38,6 +43,7 @@ function dismiss(trigger: Trigger): void {
 
 export default function InstallPrompt() {
   const [visible, setVisible] = useState(false);
+  const [ios, setIos] = useState(false);
   const activeTrigger = useRef<Trigger | null>(null);
   const { favorites, history, readWorks, bookmarks } = useUserData();
   const pathname = usePathname();
@@ -45,6 +51,8 @@ export default function InstallPrompt() {
   useEffect(() => {
     // Already installed as PWA
     if (window.matchMedia("(display-mode: standalone)").matches) return;
+    // パソコンには「ホーム画面」がない
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
 
     // Check triggers in priority order — show the first unmet one
     const checks: [Trigger, boolean][] = [
@@ -57,7 +65,10 @@ export default function InstallPrompt() {
     for (const [trigger, met] of checks) {
       if (met && !isDismissed(trigger)) {
         activeTrigger.current = trigger;
-        const timer = setTimeout(() => setVisible(true), 2000);
+        const timer = setTimeout(() => {
+          setIos(isIos());
+          setVisible(true);
+        }, 2000);
         return () => clearTimeout(timer);
       }
     }
@@ -74,8 +85,8 @@ export default function InstallPrompt() {
     }
   };
 
-  // 一文のページでは、下にある主なボタンを隠してしまうので出さない（ほかのページに移ったときに出る）
-  if (!visible || pathname.startsWith("/punchline/")) return null;
+  // 一文のページでは下のボタンを、読書画面では本文を隠してしまうので出さない（ほかのページに移ったときに出る）
+  if (!visible || pathname.startsWith("/punchline/") || pathname.endsWith("/read")) return null;
 
   return (
     <div
@@ -94,7 +105,10 @@ export default function InstallPrompt() {
         </button>
         <p className="text-[14px] font-bold">ホーム画面に追加できます</p>
         <p className="mt-1 text-[12px] leading-[1.7] text-mute">
-          追加すると、履歴やお気に入りが消えずに残ります。ブラウザの共有ボタンかメニューから「ホーム画面に追加」を選んでください。
+          {/* iPhone では、追加したアプリと Safari の記録は別（追加した直後は空）。Safari の記録は、7日使わないと消される */}
+          {ios
+            ? "Safariでは、しばらく開かないと、栞やお気に入りが消えることがあります。追加したほうは消えにくくなりますが、いまの記録は移りません。使いはじめの今がおすすめです。共有ボタンから「ホーム画面に追加」を選んでください。"
+            : "アプリのように、すぐ開けるようになります。ブラウザのメニューから「ホーム画面に追加」を選んでください。"}
         </p>
       </div>
     </div>

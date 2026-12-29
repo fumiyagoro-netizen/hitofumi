@@ -57,7 +57,7 @@ export default function HistoryView() {
             </Link>
           </div>
         ) : (
-          <ul className="grid lg:grid-cols-2 lg:gap-x-16">
+          <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {entries.map((entry) => (
               <li key={`${entry.punchline.id}-${entry.timestamp}`}>
                 <Link

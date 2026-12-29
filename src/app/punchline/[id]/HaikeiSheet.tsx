@@ -141,6 +141,12 @@ export default function HaikeiSheet({ id, open, item, haikei, siblings, onRetry,
               </>
             ) : haikei ? (
               <>
+                {haikei.original && (
+                  <p className="-mt-2 mb-6 max-w-[38em] text-[14px] leading-[1.9] text-mute lg:-mt-4 lg:mb-8 lg:text-[15px]">
+                    <span className="mr-2 text-[12px]">{sourceName(work.work_id)}</span>
+                    <span className="whitespace-pre-line font-mincho">{haikei.original}</span>
+                  </p>
+                )}
                 <p className="max-w-[38em] text-[16px] leading-[2] lg:text-[17px] lg:leading-[2.05]">{haikei.explanation}</p>
                 {haikei.hook && (
                   <p className="sentence mt-7 max-w-[30em] border-t border-ink pt-5 text-[18px] font-bold leading-[1.75] lg:mt-10 lg:text-[21px]">

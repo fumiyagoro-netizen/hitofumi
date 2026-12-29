@@ -61,7 +61,7 @@ export default function AuthorDetailView({ name, info, works }: Props) {
         <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "作者一覧", href: "/authors" }, { label: name }]} />
       </div>
 
-      <div className="wrap grid gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
+      <div className="wrap grid grid-cols-1 gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
         {/* 左: 名前と基本情報 */}
         <div className="lg:sticky lg:top-[104px] lg:self-start">
           <AuthorImage src={info?.image} name={name} size={96} />

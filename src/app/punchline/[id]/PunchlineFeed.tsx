@@ -145,6 +145,12 @@ function buildScoredFeed(
 
 const subscribeNothing = () => () => {};
 
+/** 送った先の一文に、画面の題も合わせる（ブックマークやブラウザの履歴で見分けられるように） */
+function retitle(card: Element) {
+  const title = card.getAttribute("data-title");
+  if (title) document.title = title;
+}
+
 export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
   // サーバーと最初の描画では最初の一文だけを出し、閲覧記録（localStorage）を読むのはブラウザに載ってから。
   // こうしないとサーバーとブラウザで2枚目以降の並びが食い違う（ハイドレーションのずれ）。
@@ -185,6 +191,7 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
     dwellIdRef.current = returnTo;
     dwellStartRef.current = Date.now();
     containerRef.current!.scrollTop = card.offsetTop;
+    retitle(card);
   }, [returnTo]);
 
   // 続きの一文を読み込む。電波が切れていたら、つながったときに読み直す
@@ -216,7 +223,7 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.punchline.id]);
 
-  // Track which punchlines have been viewed (dwell > threshold) — for the indicator
+  /** 前に来たときに、しばらく見ていた一文（いま見ているものは、また開くまで数えない） */
   const storedViewedIds = useMemo(() => {
     if (!mounted) return new Set<string>();
     return new Set(
@@ -225,7 +232,6 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
         .map(([id]) => id),
     );
   }, [mounted]);
-  const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
 
   const visible = feed.slice(0, loaded);
 
@@ -234,18 +240,6 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
     const elapsed = Date.now() - dwellStartRef.current;
     if (elapsed > 200 && dwellIdRef.current) {
       addDwellTime(dwellIdRef.current, elapsed);
-      // Update viewed set if crossed threshold
-      const updated = getDwellTimes();
-      if (
-        (updated[dwellIdRef.current] ?? 0) >= VIEWED_THRESHOLD_MS
-      ) {
-        setViewedIds((prev) => {
-          if (prev.has(dwellIdRef.current)) return prev;
-          const next = new Set(prev);
-          next.add(dwellIdRef.current);
-          return next;
-        });
-      }
     }
   }, []);
 
@@ -301,6 +295,7 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
               const focused = document.activeElement;
               if (focused instanceof HTMLElement && containerRef.current?.contains(focused) && !entry.target.contains(focused)) focused.blur();
               window.history.replaceState(null, "", `/punchline/${id}`);
+              retitle(entry.target);
               const workId = entry.target.getAttribute("data-work-id");
               if (workId) addHistory(id, workId);
             }
@@ -354,7 +349,7 @@ export default function PunchlineFeed({ initial, haikei, siblings }: Props) {
         <FeedCard
           key={item.punchline.id}
           item={item}
-          viewed={storedViewedIds.has(item.punchline.id) || viewedIds.has(item.punchline.id)}
+          viewed={storedViewedIds.has(item.punchline.id)}
           isFirst={i === 0}
           landed={landed}
           haikei={i === 0 ? haikei : null}
@@ -452,6 +447,7 @@ function FeedCard({
       style={{ scrollSnapAlign: "start" }}
       data-punchline-id={pl.id}
       data-work-id={work.work_id}
+      data-title={`「${pl.text.length > 40 ? `${pl.text.slice(0, 40)}…` : pl.text}」— ${work.author}『${work.title}』 | ひとふみ`}
     >
       {/* Top bar */}
       <div className="wrap flex h-14 shrink-0 items-center justify-between lg:h-[72px]">
@@ -474,7 +470,7 @@ function FeedCard({
           {viewed && (
             <span className="mr-2 flex items-center gap-1 text-[12px] text-mute">
               <Icon name="check" size={14} strokeWidth={2} />
-              読んだ
+              前に見た一文
             </span>
           )}
           <button

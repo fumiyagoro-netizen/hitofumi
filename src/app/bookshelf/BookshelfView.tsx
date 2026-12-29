@@ -48,7 +48,7 @@ export default function BookshelfView({ allWorks }: Props) {
             </Link>
           </div>
         ) : (
-          <ul className="grid lg:grid-cols-2 lg:gap-x-16">
+          <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {works.map((work) => {
               const progress = getWorkProgress(work.work_id);
               const ratio = progress

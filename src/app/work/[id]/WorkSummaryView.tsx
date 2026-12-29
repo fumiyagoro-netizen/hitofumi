@@ -88,7 +88,7 @@ export default function WorkSummaryView({ work, opening, guide }: Props) {
         <Breadcrumbs items={[{ label: "ホーム", href: "/" }, { label: "作品一覧", href: "/works" }, { label: work.title }]} />
       </div>
 
-      <div className="wrap grid gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
+      <div className="wrap grid grid-cols-1 gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
         {/* 左: 題名と基本情報 */}
         <div className="lg:sticky lg:top-[104px] lg:self-start">
           <p className="text-[13px] text-mute">
@@ -239,7 +239,7 @@ function GuideStory({ guide }: { guide: WorkGuideView }) {
           <h2 className="text-[15px] font-black">主な登場人物</h2>
           <dl className="mt-3 max-w-[40em] border-t border-line">
             {characters.map((c) => (
-              <div key={c.name} className="grid gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
+              <div key={c.name} className="grid grid-cols-1 gap-1 border-b border-line py-3.5 sm:grid-cols-[9.5em_minmax(0,1fr)] sm:gap-5">
                 <dt className="text-[14px] font-bold leading-[1.9]">{c.name}</dt>
                 <dd className="text-[14px] leading-[1.95]">{c.note}</dd>
               </div>

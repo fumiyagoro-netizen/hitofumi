@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FeedItem } from "@/types/content";
-import { loadFeed } from "@/lib/feed";
+import { loadFeed, readyFeed } from "@/lib/feed";
 
 /**
  * 全部の一文（/data/feed.json）を、要るときにだけ読み込む。
  * enabled が true になるまでは読まない（お気に入りが0件の人などに、大きなデータを読ませない）。
  */
 export function useFeed(enabled: boolean): { feed: FeedItem[] | null; failed: boolean; retry: () => void } {
-  const [feed, setFeed] = useState<FeedItem[] | null>(null);
+  const [feed, setFeed] = useState<FeedItem[] | null>(() => (enabled ? readyFeed() : null));
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 

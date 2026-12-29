@@ -8,16 +8,41 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 let feed: Promise<FeedItem[]> | null = null;
+let feedItems: FeedItem[] | null = null;
+
+/** もう読み込んである全部の一文。「戻る」で一覧に帰ったとき、待たずに前と同じ画面を出すために使う */
+export function readyFeed(): FeedItem[] | null {
+  return feedItems;
+}
 
 /** 全部の一文。一度読み込んだら使い回す（失敗したら、次に呼ばれたときに読み直す） */
 export function loadFeed(): Promise<FeedItem[]> {
   feed ??= getJson<FeedData>("/data/feed.json")
-    .then((d) => d.punchlines.map(({ w, ...punchline }) => ({ punchline, work: d.works[w] })))
+    .then((d) => (feedItems = d.punchlines.map(({ w, ...punchline }) => ({ punchline, work: d.works[w] }))))
     .catch((e) => {
       feed = null;
       throw e;
     });
   return feed;
+}
+
+let sources: Promise<Record<string, string>> | null = null;
+let sourceSentences: Record<string, string> | null = null;
+
+/** もう読み込んである原文 */
+export function readySources(): Record<string, string> | null {
+  return sourceSentences;
+}
+
+/** 読みやすく直した一文の、もとの文（一文の id → もとの文）。検索の画面で使う */
+export function loadSources(): Promise<Record<string, string>> {
+  sources ??= getJson<Record<string, string>>("/data/genbun.json")
+    .then((d) => (sourceSentences = d))
+    .catch((e) => {
+      sources = null;
+      throw e;
+    });
+  return sources;
 }
 
 const haikei = new Map<string, Promise<Record<string, Haikei>>>();

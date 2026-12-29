@@ -18,10 +18,11 @@ import type {
 } from "@/types/content";
 import { hasHaikei } from "@/lib/feed";
 import { isTranslated } from "@/lib/genbun";
-import { dropRubyMarks, stripRuby } from "@/lib/ruby";
+import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import openingsData from "@/data/openings.json";
 import openingNotesData from "@/data/opening-notes.json";
+import sentenceOriginalsData from "@/data/sentence-originals.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
 import amenimoGuide from "@/data/guides/amenimo.json";
 import amedamaGuide from "@/data/guides/amedama.json";
@@ -841,22 +842,8 @@ export function getAllWorkBriefs(): WorkBrief[] {
   return works.map(toWorkBrief);
 }
 
-/** 言い回しだけを比べるための字（ルビ・句読点・かぎ・空白を除く） */
-function wording(text: string): string {
-  return stripRuby(text).replace(/[\s、。，．・！？!?…―—「」『』]/g, "");
-}
-
-const sourceWordings = new Map<string, string>();
-
-/** もとの本文に、この言い回しのままでは出てこない一文か（読みやすく直した文か） */
-function isRewritten(workId: string, text: string): boolean {
-  let source = sourceWordings.get(workId);
-  if (source == null) {
-    source = wording(getWorkFull(workId)?.sections.map((s) => s.original).join("\n") ?? "");
-    sourceWordings.set(workId, source);
-  }
-  return !source.includes(wording(text));
-}
+/** 読みやすく直した一文の、もとの文（一文の id → 原文）。ここにない一文は、原文どおり（scripts/check-sentence-originals.mjs で確かめる） */
+const SENTENCE_ORIGINALS: Record<string, string | undefined> = sentenceOriginalsData;
 
 /** 一文のページで使う、画面に要る分だけの一文 */
 export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
@@ -870,7 +857,7 @@ export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
       situation,
       impact_type,
       position,
-      ...((hasHaikei(id) ? isRewritten(work_id, text) : openingSource(work_id, text)) ? { rewritten: true as const } : {}),
+      ...((hasHaikei(id) ? SENTENCE_ORIGINALS[id] : openingSource(work_id, text)) ? { rewritten: true as const } : {}),
     },
     work: { work_id, title, author, year, reading_time_min, genre },
   };
@@ -891,12 +878,26 @@ export function getFeedData(): FeedData {
   return data;
 }
 
+/** 読みやすく直した一文と書きだしの、もとの文（/data/genbun.json）。一文の id → もとの文 */
+export function getSourceSentences(): Record<string, string> {
+  const openings = Object.entries(OPENINGS).flatMap(([workId, o]) => {
+    const original = o && openingSource(workId, o.text);
+    return original ? [[`${workId}-opening`, original]] : [];
+  });
+  return { ...sentenceOriginalsData, ...Object.fromEntries(openings) };
+}
+
+/** その作品の、読みやすく直した一文の原文（読書画面用）。「原文」で読んでいるときに、一文の場所を探すのに使う */
+export function getSentenceOriginalsOf(work: Work): Record<string, string> {
+  return Object.fromEntries(work.punchlines.flatMap(({ id }) => (SENTENCE_ORIGINALS[id] ? [[id, SENTENCE_ORIGINALS[id]]] : [])));
+}
+
 /** その作品の、一文の背景（/data/haikei/<work_id>）。書きだしの一文には、書きだしの解説・原文・作品の一言を入れる */
 export function getHaikeiOf(workId: string): Record<string, Haikei> {
   const work = works.find((w) => w.work_id === workId);
   if (!work) return {};
   const data: Record<string, Haikei> = Object.fromEntries(
-    work.punchlines.map((p) => [p.id, { explanation: p.explanation, hook: p.hook }]),
+    work.punchlines.map((p) => [p.id, { explanation: p.explanation, original: SENTENCE_ORIGINALS[p.id], hook: p.hook }]),
   );
   data[`${workId}-opening`] = {
     explanation: OPENING_NOTES[workId] ?? "",

@@ -47,7 +47,7 @@ export default function FavoritesView() {
             </Link>
           </div>
         ) : (
-          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {items.map(({ punchline, work }) => (
               <SentenceItem key={punchline.id} punchline={punchline} work={work} />
             ))}

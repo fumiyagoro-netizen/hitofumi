@@ -1,7 +1,7 @@
 import React, { Fragment } from "react";
 import type { Bookmark } from "@/lib/storage";
 import type { ReadableSplit } from "@/types/content";
-import { afterSplit, lineBeforeSplit } from "@/lib/line-split";
+import { afterSplit } from "@/lib/line-split";
 import { findPassage, type Passage } from "@/lib/passage";
 import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, visibleIndices } from "@/lib/ruby";
 
@@ -11,9 +11,8 @@ import { dropRubyMarks, renderWithRuby, rubyGroups, stripRuby, unmarkedIndex, vi
  * 貼ったときと違う本文（読みやすく／原文）で読んでいるときは、付箋の文を本文から探して最初の1か所に置く。
  * 本文の言い回しを直して同じ文がなくなった付箋は、いちばん似ている文に置く。
  * 一文は本文に線を引かず、一覧から飛ぶときの行き先として位置だけを持つ（飛んだときに一瞬光らせる）。
- * 一文は「読みやすく」の文から選ばれているので、空白・記号・ルビの違いを無視して探す。
- * 原文で読んでいてそのままでは見つからない一文は、「読みやすく」の同じ行に当たる原文の行から、
- * 句読点で区切ったまとまりのうち一文にいちばん似ている部分に印をつける（似ていなければつけない）。
+ * 一文は「読みやすく」の文から選ばれているので、原文で読んでいるときは、その一文の原文（src/data/sentence-originals.json）を探す。
+ * どちらも、空白・記号・ルビの違いは無視する。
  */
 
 export type MarkKind = "pl" | "bm";
@@ -141,110 +140,6 @@ function markAcrossLines(
   }
 }
 
-/** 2 文字ずつの組（数つき） */
-function bigrams(text: string): Map<string, number> {
-  const m = new Map<string, number>();
-  for (let i = 0; i < text.length - 1; i++) {
-    const b = text.slice(i, i + 2);
-    m.set(b, (m.get(b) ?? 0) + 1);
-  }
-  return m;
-}
-
-/** 似ている度合い（0〜1）。2 文字ずつの組がどれだけ重なるか */
-function similarity(a: Map<string, number>, aCount: number, text: string): number {
-  const b = bigrams(text);
-  let bCount = 0;
-  let inter = 0;
-  for (const [k, v] of b) {
-    bCount += v;
-    inter += Math.min(v, a.get(k) ?? 0);
-  }
-  return aCount + bCount > 0 ? (2 * inter) / (aCount + bCount) : 0;
-}
-
-/** これ以上似ていれば同じ文とみなす（全作品の例を目で確かめて決めた値） */
-const ALIGN_MIN = 0.55;
-/** 行の位置の比率から見当をつけた行のまわりを、全体の行数のこの割合だけ探す */
-const ALIGN_REACH = 0.03;
-/** 見当をつけた行のまわり（同じ行番号の前後 2 行より遠い）で採る似ている度合いの下限 */
-const ALIGN_MIN_FAR = 0.65;
-/** 章が短いときも、見当をつけた所の前後これだけの字は見る */
-const ALIGN_REACH_CHARS = 400;
-/** まとまりの区切り（この字のあとで始まり・終わる） */
-const CLAUSE_END = "、。！？!?」』　 ―…";
-const CLAUSE_OPEN = "「『";
-
-interface ClauseRange {
-  start: number;
-  end: number;
-  score: number;
-}
-
-/** 原文の行の中で、一文（needle）にいちばん似ている句読点区切りの範囲 */
-function bestClauseRange(line: string, needle: string): ClauseRange | null {
-  // ルビの中は区切りにしない
-  const inRuby = new Uint8Array(line.length + 1);
-  for (const m of line.matchAll(/（[ぁ-んァ-ヺー、・ゝゞヽヾ]+）/g)) {
-    for (let i = m.index + 1; i < m.index + m[0].length; i++) inRuby[i] = 1;
-  }
-  const starts = [0];
-  const ends: number[] = [];
-  for (let i = 0; i < line.length; i++) {
-    if (inRuby[i]) continue;
-    const c = line[i];
-    if (CLAUSE_END.includes(c)) {
-      starts.push(i + 1);
-      ends.push(i + 1);
-    } else if (CLAUSE_OPEN.includes(c)) {
-      starts.push(i + 1);
-    }
-  }
-  ends.push(line.length);
-
-  // 行を一度だけ整えて、区切りの位置を整えたあとの位置に直す
-  const norm = normalizeWithMap(line, true);
-  const before = new Int32Array(line.length + 1);
-  for (let i = 0, k = 0; i <= line.length; i++) {
-    while (k < norm.map.length && norm.map[k] < i) k++;
-    before[i] = k;
-  }
-  const minLen = needle.length * 0.6;
-  const maxLen = needle.length * 1.6;
-
-  const a = bigrams(needle);
-  let aCount = 0;
-  for (const v of a.values()) aCount += v;
-  let best: ClauseRange | null = null;
-  for (const st of starts) {
-    const ns = before[st];
-    // ends は前から順に並んでいる: 短すぎるものは飛ばし、長すぎたら止める
-    for (const en of ends) {
-      if (en <= st) continue;
-      const len = before[en] - ns;
-      if (len < minLen) continue;
-      if (len > maxLen) break;
-      const score = similarity(a, aCount, norm.text.slice(ns, before[en]));
-      if (!best || score > best.score) best = { start: st, end: en, score };
-    }
-  }
-  if (!best) return null;
-  // 前の空白・ダッシュは含めない
-  while (best.start < best.end && /[\s　―]/.test(line[best.start])) best.start++;
-  return best;
-}
-
-/** かっこの中（読みと、「読みやすく」に足した短い説明）を除いた字。原文での位置の見当に使う */
-function withoutNotes(text: string): string {
-  return normalize(text.replace(/（[^（）]*）/g, ""), true);
-}
-
-/** 行ごとの、章の頭からの字数（その行の終わりまで） */
-function lineEnds(lines: string[]): number[] {
-  let n = 0;
-  return lines.map((l) => (n += l.length));
-}
-
 function pushMark(marks: LineMarks, li: number, mark: MarkRange) {
   const list = marks.get(li);
   if (list) list.push(mark);
@@ -258,13 +153,11 @@ function pushMark(marks: LineMarks, li: number, mark: MarkRange) {
 export function computeWorkMarks(
   texts: string[],
   punchlines: { id: string; text: string }[],
-  /** 原文で読んでいるときの「読みやすく」の本文（章ごと）。一文を原文に当てるのに使う */
-  alignTexts?: (string | undefined)[],
-  /** 「読みやすく」の長い段落を分けた記録（章ごと） */
-  splits?: (ReadableSplit | undefined)[],
+  /** 原文で読んでいるときの、読みやすく直した一文の原文（一文の id → 原文） */
+  originals?: Record<string, string>,
 ): { marks: LineMarks[]; punchlineSection: Map<string, number> } {
   const needles = punchlines
-    .map((p) => ({ id: p.id, needle: normalize(p.text, true) }))
+    .map((p) => ({ id: p.id, needle: normalize(originals?.[p.id] ?? p.text, true) }))
     .filter((p) => p.needle.length >= 4);
   const found = new Set<string>();
   const punchlineSection = new Map<string, number>();
@@ -307,52 +200,6 @@ export function computeWorkMarks(
         markAcrossLines(marks[si], lines, joined, idx, p.needle.length, p.id);
       }
     });
-  }
-
-  // 原文でそのままは見つからない一文: 「読みやすく」の同じ行 → 原文の行の似ている部分
-  if (alignTexts && found.size < needles.length) {
-    const readableLines = alignTexts.map((t) => (t ? t.split("\n").map((l) => normalize(l, true)) : null));
-    for (const p of needles) {
-      if (found.has(p.id)) continue;
-      let best: (ClauseRange & { si: number; li: number }) | null = null;
-      for (let si = 0; si < readableLines.length; si++) {
-        const rLines = readableLines[si];
-        if (!rLines) continue;
-        const li = rLines.findIndex((l) => l.includes(p.needle));
-        if (li < 0) continue;
-        const oLines = texts[si].split("\n");
-        // 行の数が同じなら同じ行（段落を分けた章は、分ける前の行で比べる）。違うときは、章の頭からの字の割合で見当をつけた所の前後を見る
-        const candidates = new Map<number, number>();
-        const split = splits?.[si];
-        if (rLines.length - (split?.lines.length ?? 0) === oLines.length) {
-          candidates.set(split ? lineBeforeSplit(split, li) : li, ALIGN_MIN);
-        } else {
-          // 足した説明の字は数えない（説明が多い作品で、見当が後ろへずれるため）
-          const rPlain = alignTexts[si]!.split("\n").map(withoutNotes);
-          const rEnds = lineEnds(rPlain);
-          const oEnds = lineEnds(oLines.map(withoutNotes));
-          const total = oEnds[oEnds.length - 1];
-          const at = ((rEnds[li] - rPlain[li].length + Math.max(0, rPlain[li].indexOf(p.needle))) / Math.max(1, rEnds[rEnds.length - 1])) * total;
-          const reach = Math.max(ALIGN_REACH_CHARS, total * ALIGN_REACH);
-          oEnds.forEach((end, oi) => {
-            const start = oi ? oEnds[oi - 1] : 0;
-            if (end < at - reach || start > at + reach) return;
-            candidates.set(oi, start <= at && at < end ? ALIGN_MIN : ALIGN_MIN_FAR);
-          });
-          for (let oi = li - 2; oi <= li + 2; oi++) candidates.set(oi, ALIGN_MIN);
-        }
-        for (const [oi, min] of candidates) {
-          if (oi < 0 || oi >= oLines.length || !oLines[oi]) continue;
-          const r = bestClauseRange(oLines[oi], p.needle);
-          if (r && r.score >= min && (!best || r.score > best.score)) best = { ...r, si, li: oi };
-        }
-      }
-      if (best) {
-        found.add(p.id);
-        punchlineSection.set(p.id, best.si);
-        pushMark(marks[best.si], best.li, { start: best.start, end: best.end, kind: "pl", id: p.id });
-      }
-    }
   }
 
   return { marks, punchlineSection };

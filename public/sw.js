@@ -71,8 +71,7 @@ async function networkFirst(request) {
 
     // Offline fallback for navigation
     if (request.mode === 'navigate') {
-      const fallback = await cache.match('/');
-      if (fallback) return fallback;
+      return offlinePage(cache);
     }
 
     return new Response('Offline', {
@@ -81,6 +80,38 @@ async function networkFirst(request) {
       headers: { 'Content-Type': 'text/plain' },
     });
   }
+}
+
+// つながっていなくて、前に開いたこともないページ: そのことを伝え、いま読める作品を並べる
+async function offlinePage(cache) {
+  const works = [];
+  try {
+    const seen = new Set();
+    for (const request of (await cache.keys()).reverse()) {
+      const { pathname, search } = new URL(request.url);
+      if (search || seen.has(pathname) || !/^\/work\/[^/]+\/read$/.test(pathname)) continue;
+      seen.add(pathname);
+      const html = await (await cache.match(request)).text();
+      const title = /<title>(『[^』]+』)[^<]*? — ([^｜<]+)｜/.exec(html);
+      if (title) works.push(`<li><a href="${pathname}">${title[1]}<small>${title[2]}</small></a></li>`);
+      if (works.length >= 20) break;
+    }
+  } catch (error) {
+    // 並べられなくても、つながっていないことは伝える
+  }
+  const list = works.length
+    ? `<h2>いま読める作品</h2><ul>${works.join('')}</ul>`
+    : '';
+  const html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>つながっていません | ひとふみ</title><style>
+:root{color-scheme:light dark;--g:#fff;--i:#111;--m:#6b6b68;--l:#e4e4e0}
+@media(prefers-color-scheme:dark){:root{--g:#0f0f0e;--i:#f1f1ed;--m:#9d9d98;--l:#2a2a28}}
+body{margin:0;background:var(--g);color:var(--i);font-family:"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.9}
+main{max-width:560px;margin:0 auto;padding:72px 20px 48px}
+h1{font-size:24px;line-height:1.5;margin:0 0 12px}h2{font-size:15px;margin:48px 0 0}p{margin:0;font-size:15px;color:var(--m)}
+button{margin-top:28px;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--i);color:var(--g);font:700 15px/1 inherit;font-family:inherit}
+ul{list-style:none;margin:12px 0 0;padding:0}li{border-top:1px solid var(--l)}a{display:block;padding:14px 0;color:inherit;text-decoration:none;font-size:16px;font-weight:700}small{margin-left:8px;font-size:12px;font-weight:400;color:var(--m)}
+</style></head><body><main><h1>インターネットに<br>つながっていません</h1><p>つながったら、もう一度ひらいてください。</p><button type="button" onclick="location.reload()">もう一度ひらく</button>${list}</main></body></html>`;
+  return new Response(html, { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
 // Cache-First: for immutable content-hashed assets only

@@ -29,7 +29,7 @@ export default function GenreDetailView({ genre, works }: Props) {
 
       <div className="wrap mt-8 lg:mt-12">
         {works.length > 0 ? (
-          <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-16">
             {works.map((w) => (
               <WorkListRow key={w.work_id} work={w} />
             ))}

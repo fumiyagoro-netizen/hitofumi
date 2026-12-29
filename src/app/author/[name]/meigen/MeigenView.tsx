@@ -91,7 +91,7 @@ export default function MeigenView({
       {famousQuotes.length > 0 && (
         <section className="wrap mt-14 lg:mt-20">
           <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">{name}の有名な名言</h2>
-          <ul className="mt-4 grid border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
+          <ul className="mt-4 grid grid-cols-1 border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
             {famousQuotes.map((fq, i) => (
               <li key={i} className="border-t border-line py-6 lg:py-8">
                 <figure>
@@ -152,7 +152,7 @@ export default function MeigenView({
       {/* Works list */}
       <section className="wrap mt-16 lg:mt-24">
         <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">{name}の作品</h2>
-        <div className="mt-4 grid border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
+        <div className="mt-4 grid grid-cols-1 border-b border-line lg:mt-6 lg:grid-cols-2 lg:gap-x-16">
           {works.map((w) => (
             <WorkRow key={w.work_id} work={w} hideAuthor note={`名言${w.punchlines.length}選`} />
           ))}
@@ -188,7 +188,7 @@ function PunchlineGroup({
           </span>
         </p>
       )}
-      <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+      <div className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-16">
         {punchlines.map((pl) => (
           <SentenceItem key={pl.id} punchline={pl} size="sm" href={`/punchline/${pl.id}?author=${authorParam}`} />
         ))}

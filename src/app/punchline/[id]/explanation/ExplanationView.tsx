@@ -34,7 +34,7 @@ export default function ExplanationView({ punchline: pl, work, siblings, related
         />
       </div>
 
-      <div className="wrap grid gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
+      <div className="wrap grid grid-cols-1 gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
         {/* 左: 一文 */}
         <div className="lg:sticky lg:top-[104px] lg:self-start">
           <Link href={`/punchline/${pl.id}`} className="sentence-link block no-underline">

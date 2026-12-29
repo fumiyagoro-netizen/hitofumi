@@ -215,7 +215,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
             title={<span id="new-works-heading">新しく入った作品</span>}
             link={{ href: "/works?sort=new", label: "新しい順に見る" }}
           />
-          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {newWorks.map((w, i) => (
               // スマホは 4 作品、PC は 6 作品（2 列 × 3 行）
               <div key={w.work_id} className={i >= 4 ? "hidden lg:block" : undefined}>
@@ -230,7 +230,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
       {continueReading.length > 0 && (
         <section className="wrap pb-16 lg:pb-24">
           <SectionHead title="読みかけ" />
-          <div className="grid lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">
             {continueReading.slice(0, 4).map((w) => {
               const prog = getWorkProgress(w.work_id);
               const ratio = prog

@@ -31,6 +31,12 @@ export function sourceName(workId: string): string {
   return TRANSLATED.has(workId) ? "もとの訳文" : "原文";
 }
 
+/** もとにした本文の呼び方（読書画面の題に入れる、検索で探されやすいほう） */
+export function sourceTitleName(workId: string): string {
+  if (isGenji(workId)) return "与謝野晶子訳";
+  return TRANSLATED.has(workId) ? "日本語訳" : "原文";
+}
+
 /** もとにした本文の呼び方（ボタンや題に入れる、短いほう） */
 export function sourceShortName(workId: string): "原文" | "訳文" {
   return isTranslated(workId) ? "訳文" : "原文";

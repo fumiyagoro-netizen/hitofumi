@@ -223,7 +223,7 @@ export default function AuthorsListView({ authors }: Props) {
                 <span className="font-mincho text-[28px] font-extrabold leading-none lg:text-[34px]">{group.label}</span>
                 <span className="text-[12px] text-mute">行</span>
               </h2>
-              <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+              <div className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-16">
                 {group.authors.map((a) => (
                   <AuthorRow key={a.name} author={a} />
                 ))}
@@ -231,7 +231,7 @@ export default function AuthorsListView({ authors }: Props) {
             </div>
           ))
         ) : (
-          <div className="grid border-b border-line lg:grid-cols-2 lg:gap-x-16">
+          <div className="grid grid-cols-1 border-b border-line lg:grid-cols-2 lg:gap-x-16">
             {sorted.map((a) => (
               <AuthorRow key={a.name} author={a} />
             ))}
