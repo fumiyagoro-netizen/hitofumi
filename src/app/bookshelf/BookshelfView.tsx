@@ -46,6 +46,11 @@ export default function BookshelfView({ allWorks }: Props) {
             <Link href="/works" className="btn btn-solid mt-7">
               作品をさがす
             </Link>
+            <p className="mt-6 text-[13px] text-mute">
+              <Link href="/stats/transfer" className="underline decoration-line underline-offset-4 hover:decoration-ink">
+                ほかのブラウザや端末の記録を移す
+              </Link>
+            </p>
           </div>
         ) : (
           <ul className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">

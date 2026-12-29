@@ -48,7 +48,7 @@ export interface HistoryEntry {
   timestamp: number;
 }
 
-const MAX_HISTORY = 200;
+export const MAX_HISTORY = 200;
 
 export function getHistory(): HistoryEntry[] {
   return getItem<HistoryEntry[]>("history", []);
@@ -168,6 +168,11 @@ export function subscribeShiori(onChange: () => void): () => void {
   };
 }
 
+/** 栞をまとめて書きかえたとき（記録を移したとき）に、開いている画面へ知らせる */
+export function notifyShiori(): void {
+  window.dispatchEvent(new Event(SHIORI_EVENT));
+}
+
 /** 保存している栞の生の文字列（変わったかどうかを比べるため） */
 export function shioriSnapshot(): string | null {
   try {
@@ -207,7 +212,8 @@ export interface Bookmark {
   createdAt: number;
 }
 
-const MAX_BOOKMARKS = 500;
+/** 超えると古い付箋から消えるので、ふつうに使って届かない数にしておく（1枚は多くて1KBほど） */
+const MAX_BOOKMARKS = 3000;
 
 export function getBookmarks(): Bookmark[] {
   return getItem<Bookmark[]>("bookmarks", []);

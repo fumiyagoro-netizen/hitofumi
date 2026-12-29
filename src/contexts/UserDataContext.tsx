@@ -28,6 +28,8 @@ interface UserData {
   removeBookmark: (id: string) => void;
   isInBookshelf: (workId: string) => boolean;
   toggleBookshelf: (workId: string) => void;
+  /** 端末の記録を読み直す（ほかの端末の記録を入れたあとに呼ぶ） */
+  reload: () => void;
 }
 
 const UserDataContext = createContext<UserData>({
@@ -51,6 +53,7 @@ const UserDataContext = createContext<UserData>({
   removeBookmark: () => {},
   isInBookshelf: () => false,
   toggleBookshelf: () => {},
+  reload: () => {},
 });
 
 export function UserDataProvider({ children }: { children: ReactNode }) {
@@ -62,8 +65,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [bookshelf, setBookshelf] = useState<string[]>([]);
 
-  // Hydrate from localStorage after mount
-  useEffect(() => {
+  const reload = useCallback(() => {
     setFavorites(storage.getFavorites());
     setHistory(storage.getHistory());
     setReadWorks(storage.getReadWorks());
@@ -72,6 +74,11 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
     setBookshelf(storage.getBookshelf());
     setIsLoaded(true);
   }, []);
+
+  // Hydrate from localStorage after mount
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   const isFavorite = useCallback(
     (id: string) => favorites.includes(id),
@@ -167,6 +174,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
       bookshelf,
       isInBookshelf,
       toggleBookshelf: toggleBookshelfCb,
+      reload,
     }}>
       {children}
     </UserDataContext>

@@ -13,6 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "@/components/Icon";
 import Link from "next/link";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
+import { keepForToday } from "@/lib/todayPicks";
 import { TIME_TABS, fillByAuthor, type TimeTabKey } from "@/lib/homePicks";
 import { HAIKEI_HASH } from "@/lib/feed";
 import { useFeed } from "@/lib/useFeed";
@@ -85,21 +86,28 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
     return getContinueReading(readingProgress, [...works.values()]);
   }, [readingProgress, feed]);
 
-  // 今日の一文。足りない分は、その日の並びから足す
+  // 今日の一文。足りない分は、その日の並びから足す。一度出したら、日が変わるまで入れ替えない
+  const isNewcomer = isLoaded && !hasTaste;
   const todayItems = useMemo(() => {
+    if (isNewcomer) return keepForToday("today", today, () => today);
     if (!personalFeed) return today;
     const pool = personalFeed.filter((item) => item.punchline.position !== "冒頭");
-    const picked = getRecommendedToday(pool, favorites, history, readWorks, today.length);
-    return fillByAuthor(picked, seededShuffle(pool, dateSeed()), today.length);
-  }, [personalFeed, today, favorites, history, readWorks]);
+    return keepForToday("today", pool, () => {
+      const picked = getRecommendedToday(pool, favorites, history, readWorks, today.length);
+      return fillByAuthor(picked, seededShuffle(pool, dateSeed()), today.length);
+    });
+  }, [isNewcomer, personalFeed, today, favorites, history, readWorks]);
 
   // 書きだしの一文
   const openingItems = useMemo(() => {
+    if (isNewcomer) return keepForToday("openings", openings, () => openings);
     if (!personalFeed) return openings;
     const pool = personalFeed.filter((item) => item.punchline.id.endsWith("-opening"));
-    const picked = getRecommendedOpenings(pool, personalFeed, favorites, history, readWorks, openings.length);
-    return fillByAuthor(picked, seededShuffle(pool, dateSeed() + 7), openings.length);
-  }, [personalFeed, openings, favorites, history, readWorks]);
+    return keepForToday("openings", pool, () => {
+      const picked = getRecommendedOpenings(pool, personalFeed, favorites, history, readWorks, openings.length);
+      return fillByAuthor(picked, seededShuffle(pool, dateSeed() + 7), openings.length);
+    });
+  }, [isNewcomer, personalFeed, openings, favorites, history, readWorks]);
 
   // ヒーローパンチライン
   const hero = todayItems[0];

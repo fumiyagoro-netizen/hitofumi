@@ -79,6 +79,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  // これがないと env(safe-area-inset-*) がいつも 0 になり、ホーム画面から開いた iPhone で、下のナビが画面の下の横棒に重なる
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0f0f0e" },
@@ -139,6 +141,8 @@ export default function RootLayout({
         />
         <Script id="gtag-init" strategy="afterInteractive">
           {`
+            // 手元での試し読みは数えない
+            if (location.hostname === 'localhost') window['ga-disable-G-FNDVVDENNH'] = true;
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());

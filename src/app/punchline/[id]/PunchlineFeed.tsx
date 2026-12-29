@@ -503,16 +503,16 @@ function FeedCard({
       {/* Main content */}
       <div className="wrap flex min-h-0 flex-1 flex-col justify-center">
         {!withHaikei && (
-          <p className="mb-5 text-[13px] font-bold lg:mb-8">
+          <p className="hide-when-short mb-5 text-[13px] font-bold lg:mb-8">
             <Link href="/openings" className="-m-3 inline-block p-3 no-underline underline-offset-4 hover:underline">
               書きだし
             </Link>
           </p>
         )}
-        <Sentence className={`sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
+        <Sentence className={`feed-sentence ${Array.from(pl.text).length > 60 ? "is-long" : ""} sentence sentence-display whitespace-pre-line font-extrabold ${sentenceSizeClass(pl.text, "feed")}`}>
           <Phrases text={pl.text} />
         </Sentence>
-        <p className="mt-6 flex flex-wrap items-baseline gap-x-2.5 text-[14px] lg:mt-10 lg:text-[16px]">
+        <p className="feed-byline mt-6 flex flex-wrap items-baseline gap-x-2.5 text-[14px] lg:mt-10 lg:text-[16px]">
           <span>
             <Link href={`/author/${encodeURIComponent(work.author)}`} className="no-underline underline-offset-4 hover:underline">
               {work.author}
@@ -527,7 +527,7 @@ function FeedCard({
         </p>
         {/* 書きだしの一文には、気持ちや場面の札がない（「冒頭」「書き出し」とだけ入っている） */}
         {withHaikei && (
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="hide-when-short mt-5 flex flex-wrap gap-2">
             <Link href={`/search?q=${encodeURIComponent(pl.emotion)}`} className="chip !h-8 !px-3.5 !text-[12px]">
               {pl.emotion}
             </Link>
@@ -539,7 +539,7 @@ function FeedCard({
       </div>
 
       {/* Bottom CTAs */}
-      <div className="wrap shrink-0 pb-[calc(20px+env(safe-area-inset-bottom,0px))] lg:pb-12">
+      <div className="feed-cta wrap shrink-0 pb-[calc(20px+env(safe-area-inset-bottom,0px))] lg:pb-12">
         <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-3">
           {withHaikei ? (
             <button type="button" {...sheetButton} className="btn btn-solid !px-5">
@@ -561,7 +561,7 @@ function FeedCard({
             </button>
           )}
         </div>
-        <p className={`mt-4 flex items-center justify-center gap-1.5 text-[12px] text-mute sm:justify-start ${isFirst ? "" : "invisible"}`}>
+        <p className={`hide-when-short mt-4 flex items-center justify-center gap-1.5 text-[12px] text-mute sm:justify-start ${isFirst ? "" : "invisible"}`}>
           <span className="lg:hidden">上にスワイプで次の一文</span>
           <span className="hidden lg:inline">下にスクロールするか、↓ キーで次の一文</span>
         </p>

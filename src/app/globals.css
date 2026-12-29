@@ -260,6 +260,40 @@ rt {
   .wrap { padding-inline: 40px; }
 }
 
+/* 横向きの iPhone で、カメラの切り欠きに字がかからないように（縦向きでは 0） */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* 横向きのスマホ（背が低い画面） */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* 一文のページは1画面に収めるので、大きいままだと上の題や下のボタンに重なる */
+  .feed-sentence {
+    font-size: clamp(18px, 7.4vh, 30px) !important;
+    line-height: 1.55 !important;
+  }
+  .feed-sentence.is-long {
+    font-size: clamp(15px, 5.2vh, 22px) !important;
+  }
+  .feed-byline {
+    margin-top: 12px !important;
+  }
+  .feed-cta {
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .feed-cta .btn {
+    min-height: 44px;
+  }
+  .hide-when-short {
+    display: none !important;
+  }
+  .fixed.inset-x-0,
+  .fixed.inset-0 {
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+}
+
 /* 下のナビの分の余白（モバイルのみ） */
 .pb-nav {
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));

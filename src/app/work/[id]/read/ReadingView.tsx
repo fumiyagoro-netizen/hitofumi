@@ -159,6 +159,16 @@ export default function ReadingView({ work, originals, nextLists }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [work.work_id]);
 
+  // 読んでいる作品を、つながっていないときも開けるように残してもらう（public/sw.js の keepPage）
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      navigator.serviceWorker?.ready
+        .then((r) => r.active?.postMessage({ type: "KEEP_PAGE", path: `/work/${work.work_id}/read` }))
+        .catch(() => {});
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [work.work_id]);
+
   const changeFontSize = useCallback((delta: number) => {
     setFontSize((s) => {
       const next = Math.min(FONT_MAX, Math.max(FONT_MIN, s + delta));

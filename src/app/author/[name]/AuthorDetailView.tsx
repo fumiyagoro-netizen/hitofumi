@@ -93,8 +93,8 @@ export default function AuthorDetailView({ name, info, works }: Props) {
           )}
 
           <Link href={meigenHref} className="btn btn-line mt-8 w-full lg:mt-10">
-            {name}の名言・名文集
-            <span className="num font-medium opacity-60">{allPunchlines.length}選</span>
+            <span className="min-w-0 truncate">{name}の名言・名文集</span>
+            <span className="num shrink-0 font-medium opacity-60">{allPunchlines.length}選</span>
           </Link>
         </div>
 

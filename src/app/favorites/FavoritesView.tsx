@@ -45,6 +45,11 @@ export default function FavoritesView() {
             <Link href="/" className="btn btn-solid mt-7">
               一文を見に行く
             </Link>
+            <p className="mt-6 text-[13px] text-mute">
+              <Link href="/stats/transfer" className="underline decoration-line underline-offset-4 hover:decoration-ink">
+                ほかのブラウザや端末の記録を移す
+              </Link>
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-16">

@@ -133,6 +133,9 @@ export default function StatsView() {
       <div className="wrap pb-10 pt-6 lg:pb-14 lg:pt-14">
         <h1 className="text-[32px] font-black leading-[1.3] tracking-[0.02em] lg:text-[48px]">読書の記録</h1>
         <p className="mt-2 text-[13px] text-mute">この端末に残っている記録から数えています</p>
+        <Link href="/stats/transfer" className="btn btn-quiet btn-sm mt-5">
+          記録を移す
+        </Link>
       </div>
 
       <div className="wrap">

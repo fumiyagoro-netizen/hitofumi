@@ -99,6 +99,8 @@ async function offlinePage(cache) {
   } catch (error) {
     // 並べられなくても、つながっていないことは伝える
   }
+  // ホーム画面から開いたひとふみには「戻る」がないので、最初のページへ帰れるようにする
+  const home = (await cache.match('/').catch(() => null)) ? '<a class="home" href="/">最初のページへ</a>' : '';
   const list = works.length
     ? `<h2>いま読める作品</h2><ul>${works.join('')}</ul>`
     : '';
@@ -109,9 +111,36 @@ body{margin:0;background:var(--g);color:var(--i);font-family:"Hiragino Sans","No
 main{max-width:560px;margin:0 auto;padding:72px 20px 48px}
 h1{font-size:24px;line-height:1.5;margin:0 0 12px}h2{font-size:15px;margin:48px 0 0}p{margin:0;font-size:15px;color:var(--m)}
 button{margin-top:28px;min-height:48px;padding:0 24px;border:0;border-radius:999px;background:var(--i);color:var(--g);font:700 15px/1 inherit;font-family:inherit}
-ul{list-style:none;margin:12px 0 0;padding:0}li{border-top:1px solid var(--l)}a{display:block;padding:14px 0;color:inherit;text-decoration:none;font-size:16px;font-weight:700}small{margin-left:8px;font-size:12px;font-weight:400;color:var(--m)}
-</style></head><body><main><h1>インターネットに<br>つながっていません</h1><p>つながったら、もう一度ひらいてください。</p><button type="button" onclick="location.reload()">もう一度ひらく</button>${list}</main></body></html>`;
+ul{list-style:none;margin:12px 0 0;padding:0}li{border-top:1px solid var(--l)}a{display:block;padding:14px 0;color:inherit;text-decoration:none;font-size:16px;font-weight:700}.home{display:inline-block;margin:0 0 0 20px;padding:4px 0;font-size:14px;border-bottom:1px solid var(--l)}small{margin-left:8px;font-size:12px;font-weight:400;color:var(--m)}
+</style></head><body><main><h1>インターネットに<br>つながっていません</h1><p>つながったら、もう一度ひらいてください。</p><button type="button" onclick="location.reload()">もう一度ひらく</button>${home}${list}</main></body></html>`;
   return new Response(html, { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+// 読んでいる作品のページを、つながっていないときも開けるように残す（読書画面から知らせが来る）。
+// サイトの中のリンクで開いたときは、ページそのもの（HTML）を読み込まないので、ここで取っておく
+const KEEP_FOR = 7 * 24 * 60 * 60 * 1000;
+const MAX_RSC = 150;
+
+async function keepPage(path) {
+  const cache = await caches.open(CACHE_VERSION);
+  const kept = await cache.match(path);
+  if (!kept || !(Date.now() - Date.parse(kept.headers.get('date')) < KEEP_FOR)) {
+    const response = await fetch(path);
+    if (!response.ok || response.redirected) return;
+    // ページが使う部品を先に残す（部品が足りないと、本文が出ないことがある）
+    const html = await response.clone().text();
+    const parts = new Set(html.match(/\/_next\/static\/[^"'\\ )]+/g) || []);
+    await Promise.all([...parts].map(async (part) => {
+      if (await cache.match(part)) return;
+      const file = await fetch(part);
+      if (!file.ok) throw new Error(part);
+      await cache.put(part, file);
+    }));
+    await cache.put(path, response);
+  }
+  // 中の移動のためのデータ（_rsc）は開くたびに増えるので、新しいものだけにする
+  const moves = (await cache.keys()).filter((request) => new URL(request.url).searchParams.has('_rsc'));
+  await Promise.all(moves.slice(0, -MAX_RSC).map((request) => cache.delete(request)));
 }
 
 // Cache-First: for immutable content-hashed assets only
@@ -145,5 +174,9 @@ function isImmutableAsset(pathname) {
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'KEEP_PAGE' && /^\/work\/[A-Za-z0-9_-]+\/read$/.test(event.data.path)) {
+    // 残せなくても、読むのには困らない
+    event.waitUntil(keepPage(event.data.path).catch(() => {}));
   }
 });
