@@ -1,4 +1,4 @@
-import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
+import type { FeedItem, WorkBrief } from "@/types/content";
 import type { HistoryEntry } from "@/lib/storage";
 
 /**
@@ -8,7 +8,7 @@ import type { HistoryEntry } from "@/lib/storage";
  * 夜（17-23時）: 長い作品・深い感情を優先
  * 深夜（23-5時）: 短い作品を優先
  */
-function getTimeBonus(work: WorkBrief, emotion: string): number {
+function getTimeBonus(work: Pick<WorkBrief, "reading_time_min">): number {
   const hour = new Date().getHours();
   let bonus = 0;
 
@@ -39,13 +39,13 @@ function getTimeBonus(work: WorkBrief, emotion: string): number {
  * 今日のひとふみをユーザー履歴ベースでレコメンドする。
  * 各作品から最大1つに制限して多様性を確保。
  */
-export function getRecommendedToday<T extends PunchlineBriefWithWork>(
-  allPunchlines: T[],
+export function getRecommendedToday(
+  all: FeedItem[],
   favorites: string[],
   history: HistoryEntry[],
   readWorks: string[],
   count: number = 8,
-): T[] {
+): FeedItem[] {
   if (favorites.length === 0 && history.length === 0) {
     return []; // caller will fall back to shuffled display
   }
@@ -57,28 +57,28 @@ export function getRecommendedToday<T extends PunchlineBriefWithWork>(
   const impactCounts = new Map<string, number>();
   const authorCounts = new Map<string, number>();
 
-  // Build profile from allPunchlines lookup
-  const plMap = new Map(allPunchlines.map((p) => [p.id, p]));
+  // Build profile from all punchlines
+  const plMap = new Map(all.map((p) => [p.punchline.id, p]));
   const profileIds = [...favorites, ...history.slice(0, 30).map((h) => h.punchlineId)];
   for (const id of profileIds) {
     const pl = plMap.get(id);
     if (!pl) continue;
     const weight = favoriteSet.has(id) ? 3 : 1;
-    emotionCounts.set(pl.emotion, (emotionCounts.get(pl.emotion) || 0) + weight);
-    impactCounts.set(pl.impact_type, (impactCounts.get(pl.impact_type) || 0) + weight);
+    emotionCounts.set(pl.punchline.emotion, (emotionCounts.get(pl.punchline.emotion) || 0) + weight);
+    impactCounts.set(pl.punchline.impact_type, (impactCounts.get(pl.punchline.impact_type) || 0) + weight);
     authorCounts.set(pl.work.author, (authorCounts.get(pl.work.author) || 0) + weight);
   }
 
-  const scored = allPunchlines
-    .filter((pl) => !favoriteSet.has(pl.id) && !seenIds.has(pl.id))
+  const scored = all
+    .filter((pl) => !favoriteSet.has(pl.punchline.id) && !seenIds.has(pl.punchline.id))
     .map((pl) => {
       let score = 0;
-      score += (emotionCounts.get(pl.emotion) || 0) * 3;
-      score += (impactCounts.get(pl.impact_type) || 0) * 2;
+      score += (emotionCounts.get(pl.punchline.emotion) || 0) * 3;
+      score += (impactCounts.get(pl.punchline.impact_type) || 0) * 2;
       score += (authorCounts.get(pl.work.author) || 0) * 2;
       if (!readWorks.includes(pl.work.work_id)) score += 1;
       score += Math.random() * 1.0;
-      score += getTimeBonus(pl.work, pl.emotion);
+      score += getTimeBonus(pl.work);
       return { pl, score };
     })
     .sort((a, b) => b.score - a.score);
@@ -86,7 +86,7 @@ export function getRecommendedToday<T extends PunchlineBriefWithWork>(
   // 各作品・各著者から最大1つ（多様性確保）
   const seenWork = new Set<string>();
   const seenAuthor = new Set<string>();
-  const result: T[] = [];
+  const result: FeedItem[] = [];
   for (const { pl } of scored) {
     if (seenWork.has(pl.work.work_id)) continue;
     if (seenAuthor.has(pl.work.author)) continue;
@@ -101,14 +101,14 @@ export function getRecommendedToday<T extends PunchlineBriefWithWork>(
 /**
  * 書きだしのひとふみをユーザー履歴ベースでレコメンドする。
  */
-export function getRecommendedOpenings<T extends PunchlineBriefWithWork>(
-  openings: T[],
-  allPunchlines: T[],
+export function getRecommendedOpenings(
+  openings: FeedItem[],
+  all: FeedItem[],
   favorites: string[],
   history: HistoryEntry[],
   readWorks: string[],
   count: number = 8,
-): T[] {
+): FeedItem[] {
   if (favorites.length === 0 && history.length === 0) {
     return openings; // caller will shuffle
   }
@@ -118,7 +118,7 @@ export function getRecommendedOpenings<T extends PunchlineBriefWithWork>(
   const genreCounts = new Map<string, number>();
   const favoriteSet = new Set(favorites);
 
-  const plMap = new Map(allPunchlines.map((p) => [p.id, p]));
+  const plMap = new Map(all.map((p) => [p.punchline.id, p]));
   const profileIds = [...favorites, ...history.slice(0, 30).map((h) => h.punchlineId)];
   for (const id of profileIds) {
     const pl = plMap.get(id);
@@ -136,14 +136,14 @@ export function getRecommendedOpenings<T extends PunchlineBriefWithWork>(
     score += (authorCounts.get(op.work.author) || 0) * 2;
     score += (genreCounts.get(op.work.genre) || 0);
     score += Math.random() * 1.5;
-    score += getTimeBonus(op.work, op.emotion);
+    score += getTimeBonus(op.work);
     return { op, score };
   });
 
   scored.sort((a, b) => b.score - a.score);
   // 著者が重複しないように選択（多様性確保）
   const seenAuthor = new Set<string>();
-  const result: T[] = [];
+  const result: FeedItem[] = [];
   for (const { op } of scored) {
     if (seenAuthor.has(op.work.author)) continue;
     seenAuthor.add(op.work.author);
@@ -156,7 +156,7 @@ export function getRecommendedOpenings<T extends PunchlineBriefWithWork>(
 /**
  * 読書中の作品を「続きを読む」として返す
  */
-export function getContinueReading<W extends WorkBrief>(
+export function getContinueReading<W extends Pick<WorkBrief, "work_id">>(
   readingProgress: { workId: string; page: number; totalPages: number; direction: string; scrollRatio?: number }[],
   allWorks: W[],
 ): W[] {
@@ -171,32 +171,3 @@ export function getContinueReading<W extends WorkBrief>(
     .filter(Boolean) as W[];
 }
 
-/**
- * 完成した作品に基づいて関連作品をスコアリングして返す
- */
-export function getRelatedWorks<W extends WorkBrief>(
-  completedWorkId: string,
-  otherWorks: W[],
-  allWorks: W[],
-  readWorks: string[],
-  count: number = 3,
-): W[] {
-  const completedWork = otherWorks.find((w) => w.work_id === completedWorkId);
-  const baseWork = completedWork ?? allWorks.find((w) => w.work_id === completedWorkId);
-  if (!baseWork) return otherWorks.slice(0, count);
-
-  const readSet = new Set(readWorks);
-
-  const scored = otherWorks.map((w) => {
-    let score = 0;
-    if (w.author === baseWork.author) score += 5;
-    if (Math.abs(w.year - baseWork.year) <= 10) score += 3;
-    if (Math.abs(w.reading_time_min - baseWork.reading_time_min) <= 10) score += 1;
-    if (!readSet.has(w.work_id)) score += 2;
-    score += Math.random() * 1.5;
-    return { work: w, score };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, count).map((s) => s.work);
-}

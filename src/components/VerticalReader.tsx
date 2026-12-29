@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import type { Section, Work, WorkBrief } from "@/types/content";
+import type { NextList, Section, Work } from "@/types/content";
 import type { Bookmark } from "@/lib/storage";
 import { indentedLines, indentRule } from "@/lib/paragraph";
 import { renderWithRuby, stripRuby } from "@/lib/ruby";
 import { renderMarkedLine, visibleMap, type LineMarks } from "@/lib/highlight";
 import { charRectAt } from "@/lib/text-pick";
-import { getRelatedWorks } from "@/lib/recommend";
-import { getReadWorks } from "@/lib/storage";
 import WorkRow from "@/components/WorkRow";
 import SentenceItem from "@/components/SentenceItem";
 import Link from "next/link";
@@ -18,10 +16,7 @@ interface Props {
   readable: boolean;
   fontSize: number;
   work: Work;
-  allWorks: WorkBrief[];
-  otherWorks: WorkBrief[];
-  sameAuthorWorks?: WorkBrief[];
-  sameGenreWorks?: WorkBrief[];
+  nextLists: NextList[];
   /** 0-1 progress ratio through the work */
   initialProgress?: number;
   /** 栞の位置（開いたときに一度だけ、そのページを開いて栞を見せる） */
@@ -107,10 +102,7 @@ export default function VerticalReader({
   readable,
   fontSize,
   work,
-  allWorks,
-  otherWorks,
-  sameAuthorWorks = [],
-  sameGenreWorks = [],
+  nextLists,
   initialProgress,
   resumeAt,
   switchAt,
@@ -215,11 +207,6 @@ export default function VerticalReader({
     el.style.opacity = "0";
     window.setTimeout(() => setCue(null), 170);
   }, []);
-
-  const recommendedWorks = useMemo(() => {
-    const readWorks = getReadWorks();
-    return getRelatedWorks(work.work_id, otherWorks, allWorks, readWorks, 3);
-  }, [work.work_id, otherWorks, allWorks]);
 
   const highlightedPunchlines = useMemo(() => work.punchlines.slice(0, 3), [work.punchlines]);
 
@@ -876,14 +863,6 @@ export default function VerticalReader({
   const currentIndents = useMemo(() => indentedLines(currentText.split("\n"), indent), [currentText, indent]);
   const currentMarks = sectionMarks?.[currentSectionIndex];
   const currentCount = punchlineCounts?.[currentSectionIndex] ?? currentSection?.punchline_ids.length ?? 0;
-
-  const nextLists: { key: string; title: string; works: WorkBrief[] }[] = [
-    ...(sameAuthorWorks.length > 0 ? [{ key: "author", title: `${work.author}のほかの作品`, works: sameAuthorWorks }] : []),
-    ...(sameGenreWorks.length > 0 ? [{ key: "genre", title: `${work.genre}のほかの作品`, works: sameGenreWorks }] : []),
-    ...(sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && recommendedWorks.length > 0
-      ? [{ key: "rec", title: "この作品が好きなら", works: recommendedWorks }]
-      : []),
-  ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pt-3 lg:px-8">

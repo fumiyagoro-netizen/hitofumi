@@ -2,23 +2,23 @@
 
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { PunchlineBriefWithWork } from "@/types/content";
+import type { FeedItem } from "@/types/content";
+import { useFeed } from "@/lib/useFeed";
 import SiteHeader from "@/components/SiteHeader";
 import SentenceItem from "@/components/SentenceItem";
+import FeedStatus from "@/components/FeedStatus";
 import Link from "next/link";
 
-interface Props {
-  allPunchlines: PunchlineBriefWithWork[];
-}
-
-export default function FavoritesView({ allPunchlines }: Props) {
+export default function FavoritesView() {
   const { isLoaded, favorites } = useUserData();
+  const { feed, failed, retry } = useFeed(isLoaded && favorites.length > 0);
 
-  const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
-
-  const items = favorites
-    .map((id) => plMap.get(id))
-    .filter(Boolean) as PunchlineBriefWithWork[];
+  const items = useMemo(() => {
+    if (!feed) return [];
+    const byId = new Map(feed.map((item) => [item.punchline.id, item]));
+    return favorites.map((id) => byId.get(id)).filter((item): item is FeedItem => item !== undefined);
+  }, [feed, favorites]);
+  const loading = favorites.length > 0 && !feed;
 
   return (
     <div className="min-h-dvh pb-nav">
@@ -34,7 +34,9 @@ export default function FavoritesView({ allPunchlines }: Props) {
       </div>
 
       <div className="wrap">
-        {!isLoaded ? null : items.length === 0 ? (
+        {!isLoaded ? null : loading ? (
+          <FeedStatus failed={failed} onRetry={retry} />
+        ) : items.length === 0 ? (
           <div className="max-w-[640px] border-t border-line pt-10 lg:pt-14">
             <p className="text-[20px] font-bold leading-[1.6] lg:text-[24px]">お気に入りの一文はまだありません</p>
             <p className="mt-2 text-[14px] leading-[1.9] text-mute">
@@ -46,8 +48,8 @@ export default function FavoritesView({ allPunchlines }: Props) {
           </div>
         ) : (
           <div className="grid lg:grid-cols-2 lg:gap-x-16">
-            {items.map((pl) => (
-              <SentenceItem key={pl.id} punchline={pl} work={pl.work} />
+            {items.map(({ punchline, work }) => (
+              <SentenceItem key={punchline.id} punchline={punchline} work={work} />
             ))}
           </div>
         )}

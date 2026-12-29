@@ -21,7 +21,7 @@ import ShareModal from "@/components/ShareModal";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getDwellTimes, addDwellTime } from "@/lib/storage";
-import { hasHaikei, loadFeed, loadHaikei } from "@/lib/feed";
+import { HAIKEI_HASH, hasHaikei, loadFeed, loadHaikei } from "@/lib/feed";
 import Logo from "@/components/Logo";
 import HaikeiSheet from "./HaikeiSheet";
 
@@ -420,6 +420,13 @@ function FeedCard({
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, [pl.id, showHaikei]);
+  // トップの「意味と背景」から来たら、板を開いて始める。履歴は積まないので、「戻る」でそのままトップへ帰る
+  useEffect(() => {
+    if (!isFirst || window.location.hash !== `#${HAIKEI_HASH}`) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // 一文が先に出てから、板がせり上がる
+    setTimeout(showHaikei, 0);
+  }, [isFirst, showHaikei]);
   const sheetId = `haikei-${pl.id}`;
   /** 板を開くボタン。ふつうの一文は「意味と背景」、書きだしの一文は「原文を見る」 */
   const sheetButton = {

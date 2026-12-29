@@ -86,18 +86,26 @@ export interface WorkGuideView extends Omit<WorkGuide, "related" | "sources"> {
  * 一覧・フィード用の軽い作品データ（あらすじと一文の一覧を持たない）。
  * 全作品をまとめて画面に渡すときはこちらを使う。ページが重くなりすぎるため。
  */
-export type WorkBrief = Omit<WorkMeta, "summary" | "punchlines">;
+export type WorkBrief = Pick<
+  WorkMeta,
+  "work_id" | "title" | "author" | "year" | "reading_time_min" | "genre" | "one_line"
+>;
 
-/** 一覧・フィード用の軽い一文（一文の背景・フック・場面の説明を持たない） */
-export type PunchlineBrief = Omit<Punchline, "explanation" | "hook" | "context_hint">;
+/** 作品の行（WorkRow）に要る分だけの作品 */
+export type WorkRowData = Pick<WorkMeta, "work_id" | "title" | "author" | "reading_time_min">;
 
-/** 作品つきの軽い一文 */
-export type PunchlineBriefWithWork = PunchlineBrief & { work: WorkBrief };
+/** 本文の読み終わりに出す「ほかの作品」の一覧 */
+export interface NextList {
+  key: string;
+  title: string;
+  href: string;
+  works: WorkRowData[];
+}
 
 /** 一文のページで次々に見せる一文（画面と並べ替えに要る分だけ） */
 export interface FeedItem {
   punchline: Pick<Punchline, "id" | "text" | "emotion" | "situation" | "impact_type" | "position">;
-  work: Pick<WorkMeta, "work_id" | "title" | "author" | "year" | "reading_time_min">;
+  work: Pick<WorkMeta, "work_id" | "title" | "author" | "year" | "reading_time_min" | "genre">;
 }
 
 /** /data/feed.json の形。作品は一度だけ書き、一文からは番号（w）で指す */
@@ -112,10 +120,19 @@ export interface FeedData {
  */
 export type Haikei = Pick<Punchline, "explanation" | "hook"> & { original?: string };
 
-/** トップの一文の棚（軽いデータ） */
-export interface BriefShelf {
-  title: string;
-  punchlines: PunchlineBriefWithWork[];
+/** トップページに渡すデータ。その日に出す分だけを、サーバーで選んでおく */
+export interface HomeData {
+  /** 今日の一文。先頭が、いちばん上に大きく出すもの */
+  today: FeedItem[];
+  /** 書きだしの一文 */
+  openings: FeedItem[];
+  /** テーマのある棚（ハッとする・考えたくなる・クライマックス） */
+  shelves: { title: string; items: FeedItem[] }[];
+  newWorks: WorkRowData[];
+  /** 読む時間の区切り（TIME_TABS）と同じ順 */
+  worksByTime: WorkRowData[][];
+  authors: { name: string; image?: string; count: number }[];
+  genreCounts: Partial<Record<Genre, number>>;
 }
 
 /** フィード用の棚 */
@@ -137,4 +154,14 @@ export interface AuthorInfo {
   death_year: number;
   description: string;
   image?: string;
+}
+
+/** 作家の一覧の1行 */
+export interface AuthorBrief {
+  name: string;
+  info: AuthorInfo | undefined;
+  /** 代表として出す作品の題名（2つまで） */
+  titles: string[];
+  /** 作品の数 */
+  count: number;
 }

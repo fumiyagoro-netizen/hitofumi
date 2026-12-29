@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import type { WorkBrief, PunchlineBriefWithWork, AuthorInfo, Genre, BriefShelf } from "@/types/content";
+import type { Genre, HomeData } from "@/types/content";
 import FeedbackModal from "@/components/FeedbackModal";
 import WorkRequestModal from "@/components/WorkRequestModal";
 import AuthorImage from "@/components/AuthorImage";
@@ -12,45 +12,16 @@ import WorkRow from "@/components/WorkRow";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "@/components/Icon";
 import Link from "next/link";
-import { dateSeed, seededShuffle, randomShuffle } from "@/lib/shuffle";
+import { dateSeed, seededShuffle } from "@/lib/shuffle";
+import { TIME_TABS, fillByAuthor, type TimeTabKey } from "@/lib/homePicks";
+import { HAIKEI_HASH } from "@/lib/feed";
+import { useFeed } from "@/lib/useFeed";
 import { readingTimeText, sentenceSizeClass } from "@/lib/format";
 import { splitPhraseUnits } from "@/lib/phrases";
 import { useUserData } from "@/contexts/UserDataContext";
 import { getContinueReading, getRecommendedOpenings, getRecommendedToday } from "@/lib/recommend";
 import Onboarding from "@/components/Onboarding";
 import Logo from "@/components/Logo";
-
-/** セクション内で著者が重複しないようにフィルタする */
-function uniqueByAuthor<T extends { work: { author: string } }>(items: T[], limit: number): T[] {
-  const result: T[] = [];
-  const usedAuthors = new Set<string>();
-  for (const item of items) {
-    if (usedAuthors.has(item.work.author)) continue;
-    usedAuthors.add(item.work.author);
-    result.push(item);
-    if (result.length >= limit) break;
-  }
-  return result;
-}
-
-interface AuthorGroup {
-  name: string;
-  info: AuthorInfo | undefined;
-  works: WorkBrief[];
-}
-
-interface Props {
-  /** テーマのある棚（ハッとする・考えたくなる・クライマックス） */
-  shelves: BriefShelf[];
-  works: WorkBrief[];
-  allPunchlines: PunchlineBriefWithWork[];
-  authors: AuthorGroup[];
-  openings: PunchlineBriefWithWork[];
-  defaultToday: PunchlineBriefWithWork[];
-  defaultOpenings: PunchlineBriefWithWork[];
-}
-
-type PL = PunchlineBriefWithWork;
 
 const GENRES: Genre[] = ["小説", "童話", "エッセイ", "評論・思想", "詩・短歌・俳句", "戯曲"];
 
@@ -65,24 +36,14 @@ const SHELF_NOTE: Record<string, string> = {
   クライマックス: "物語が大きく動く場面の一文",
 };
 
-/** 読む時間の区切り。作品の行に出る読む時間（分）で分ける。max までが入る */
-const TIME_TABS = [
-  { key: "5", value: "5", unit: "分", max: 6, note: "5分ほどで読み終える短い作品" },
-  { key: "20", value: "20", unit: "分", max: 20, note: "20分までで読める短編" },
-  { key: "40", value: "40", unit: "分", max: 40, note: "20〜40分で読める作品" },
-  { key: "60", value: "60", unit: "分", max: 60, note: "40分〜1時間で読める作品" },
-  { key: "60+", value: "60", unit: "分以上", max: Infinity, note: "1時間以上かけて読む長い作品" },
-] as const;
-type TimeTabKey = (typeof TIME_TABS)[number]["key"];
-
-/** トップに出す新しい作品の数 */
-const NEW_WORKS_COUNT = 6;
+/** 履歴のある人に合わせた一文を待つ時間。これを過ぎたら、その日の一文のままにする（出したあとで入れ替えない） */
+const FEED_WAIT_MS = 2500;
 
 function shelfLabel(title: string) {
   return title.replace(/の?ひとふみ$/, "");
 }
 
-export default function HomeView({ shelves, works, allPunchlines, authors, openings, defaultToday, defaultOpenings }: Props) {
+export default function HomeView({ today, openings, shelves, newWorks, worksByTime, authors, genreCounts }: HomeData) {
   const { isLoaded, favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
   const [showWorkRequest, setShowWorkRequest] = useState(false);
@@ -103,147 +64,74 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
     setTodayLabel(`${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`);
   }, []);
 
-  // クライアント側の当日seed（mountedがtrueになってから使う）
-  const clientSeed = useMemo(() => dateSeed(), []);
-
-  // 冒頭以外のパンチライン（メモ化）
-  const nonOpeningPunchlines = useMemo(
-    () => allPunchlines.filter(pl => pl.position !== "冒頭"),
-    [allPunchlines],
-  );
+  // 履歴・お気に入り・読みかけのある人には、全部の一文を読み込んでから、その人に合わせて選び直す。
+  // はじめての人は、サーバーが選んだその日の一文をそのまま見る（全部の一文は読み込まない）
+  const hasTaste = favorites.length > 0 || history.length > 0;
+  const needsFeed = isLoaded && (hasTaste || readingProgress.length > 0);
+  const { feed, failed } = useFeed(needsFeed);
+  const [timedOut, setTimedOut] = useState(false);
+  useEffect(() => {
+    if (!needsFeed || feed) return;
+    const timer = setTimeout(() => setTimedOut(true), FEED_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [needsFeed, feed]);
+  const settled = isLoaded && (!needsFeed || feed !== null || failed || timedOut);
+  const personalFeed = hasTaste && !timedOut ? feed : null;
 
   // 続きを読む
-  const continueReading = useMemo(
-    () => getContinueReading(readingProgress, works),
-    [readingProgress, works],
-  );
+  const continueReading = useMemo(() => {
+    if (!feed) return [];
+    const works = new Map(feed.map((item) => [item.work.work_id, item.work]));
+    return getContinueReading(readingProgress, [...works.values()]);
+  }, [readingProgress, feed]);
 
-  // 今日のひとふみ（localStorage読込完了後にクライアントseedで再計算 — SSGキャッシュの日付に依存しない）
-  const todayPunchlines = useMemo(() => {
-    const TARGET = 9;
-    if (!isLoaded) return defaultToday; // SSR/ハイドレーション中・データ未読込時はサーバー値をそのまま使用
+  // 今日の一文。足りない分は、その日の並びから足す
+  const todayItems = useMemo(() => {
+    if (!personalFeed) return today;
+    const pool = personalFeed.filter((item) => item.punchline.position !== "冒頭");
+    const picked = getRecommendedToday(pool, favorites, history, readWorks, today.length);
+    return fillByAuthor(picked, seededShuffle(pool, dateSeed()), today.length);
+  }, [personalFeed, today, favorites, history, readWorks]);
 
-    // レコメンド結果を取得（著者重複なし）
-    let result: typeof nonOpeningPunchlines = [];
-    if (favorites.length > 0 || history.length > 0) {
-      result = getRecommendedToday(nonOpeningPunchlines, favorites, history, readWorks, TARGET);
-    }
-
-    // レコメンドが不足した場合、日替わりシャッフルから補充
-    if (result.length < TARGET) {
-      const usedAuthors = new Set(result.map(pl => pl.work.author));
-      const usedWorks = new Set(result.map(pl => pl.work.work_id));
-      const shuffled = seededShuffle(nonOpeningPunchlines, clientSeed);
-      for (const pl of shuffled) {
-        if (usedAuthors.has(pl.work.author)) continue;
-        if (usedWorks.has(pl.work.work_id)) continue;
-        usedAuthors.add(pl.work.author);
-        usedWorks.add(pl.work.work_id);
-        result.push(pl);
-        if (result.length >= TARGET) break;
-      }
-    }
-    return result;
-  }, [isLoaded, clientSeed, defaultToday, favorites, history, readWorks, nonOpeningPunchlines]);
+  // 書きだしの一文
+  const openingItems = useMemo(() => {
+    if (!personalFeed) return openings;
+    const pool = personalFeed.filter((item) => item.punchline.id.endsWith("-opening"));
+    const picked = getRecommendedOpenings(pool, personalFeed, favorites, history, readWorks, openings.length);
+    return fillByAuthor(picked, seededShuffle(pool, dateSeed() + 7), openings.length);
+  }, [personalFeed, openings, favorites, history, readWorks]);
 
   // ヒーローパンチライン
-  const hero = todayPunchlines[0];
+  const hero = todayItems[0];
   // 一字ずつ現れる演出のため、文節のまとまりごとに字を並べておく（まとまりの間だけで改行する）
   // まとまり → 離さない単位（句読点と直前の字など） → 字（i は一文の頭からの通し番号）
   const heroPhrases = (() => {
     if (!hero) return [];
     let n = 0;
-    return splitPhraseUnits(hero.text).map((units) =>
+    return splitPhraseUnits(hero.punchline.text).map((units) =>
       units.map((u) => Array.from(u).map((c) => ({ c, i: n++ }))),
     );
   })();
   // 一文の長さで字の大きさと行の長さを変える（短い一文ほど大きく、長い一文でも最初の画面に収める）
-  const heroSize = hero ? sentenceSizeClass(hero.text, "hero") : "";
+  const heroSize = hero ? sentenceSizeClass(hero.punchline.text, "hero") : "";
 
-  // 書きだしのひとふみ（localStorage読込完了後にクライアントseedで再計算）
-  const recommendedOpenings = useMemo(() => {
-    const TARGET = 8;
-    if (!isLoaded) return defaultOpenings; // SSR/ハイドレーション中・データ未読込時はサーバー値
-
-    // レコメンド結果を取得（著者重複なし）
-    let result: typeof openings = [];
-    if (favorites.length > 0 || history.length > 0) {
-      result = getRecommendedOpenings(openings, allPunchlines, favorites, history, readWorks, TARGET);
-    }
-
-    // レコメンドが不足した場合、日替わりシャッフルから補充
-    if (result.length < TARGET) {
-      const usedAuthors = new Set(result.map(pl => pl.work.author));
-      const shuffled = seededShuffle(openings, clientSeed + 7);
-      for (const pl of shuffled) {
-        if (usedAuthors.has(pl.work.author)) continue;
-        usedAuthors.add(pl.work.author);
-        result.push(pl);
-        if (result.length >= TARGET) break;
-      }
-    }
-    return result;
-  }, [isLoaded, clientSeed, defaultOpenings, openings, allPunchlines, favorites, history, readWorks]);
-
-  // 読む時間ごとの作品（日替わりシャッフル、著者重複なし）
-  const worksByTime = useMemo(() => {
-    const groups = new Map<TimeTabKey, WorkBrief[]>();
-    TIME_TABS.forEach((tab, i) => {
-      const min = i === 0 ? 0 : TIME_TABS[i - 1].max;
-      const inRange = works.filter((w) => w.reading_time_min > min && w.reading_time_min <= tab.max);
-      const result: WorkBrief[] = [];
-      const usedAuthors = new Set<string>();
-      for (const w of seededShuffle(inRange, clientSeed + 41 + i * 12)) {
-        if (usedAuthors.has(w.author)) continue;
-        usedAuthors.add(w.author);
-        result.push(w);
-      }
-      groups.set(tab.key, result);
-    });
-    return groups;
-  }, [works, clientSeed]);
-  const timeTabs = TIME_TABS.filter((t) => (worksByTime.get(t.key)?.length ?? 0) > 0);
+  const timeTabs = TIME_TABS.map((t, i) => ({ ...t, works: worksByTime[i] })).filter((t) => t.works.length > 0);
   const activeTimeTab = timeTabs.find((t) => t.key === timeTab) ?? timeTabs[0];
-
-  // ハッとする・考えたくなる・クライマックスの3棚（毎回ランダム）
-  const randomizedShelves = useMemo(() => {
-    return shelves.map((shelf) => ({
-      ...shelf,
-      punchlines: uniqueByAuthor(randomShuffle(shelf.punchlines), 8),
-    }));
-  }, [shelves]);
-
-  // 新しく入った作品（作品一覧のうしろほど新しい）
-  const newWorks = useMemo(() => works.slice(-NEW_WORKS_COUNT).reverse(), [works]);
-
-  // 作者リスト（日替わりシャッフル）
-  const shuffledAuthors = useMemo(
-    () => seededShuffle(authors, clientSeed + 31),
-    [authors, clientSeed],
-  );
-
-  // ジャンルごとの作品数
-  const genreCounts = useMemo(() => {
-    const m = new Map<Genre, number>();
-    for (const w of works) m.set(w.genre, (m.get(w.genre) ?? 0) + 1);
-    return m;
-  }, [works]);
 
   // 一文のタブ
   const sentenceTabs = useMemo(() => {
-    const tabs: { key: string; label: string; items: PL[] }[] = [
-      { key: "today", label: "今日", items: todayPunchlines.slice(1, 9) },
-      { key: "opening", label: "書きだし", items: recommendedOpenings },
-      ...randomizedShelves.map((s) => {
+    const tabs = [
+      { key: "today", label: "今日", items: todayItems.slice(1) },
+      { key: "opening", label: "書きだし", items: openingItems },
+      ...shelves.map((s) => {
         const label = shelfLabel(s.title);
-        return { key: label, label, items: s.punchlines };
+        return { key: label, label, items: s.items };
       }),
     ];
     return tabs.filter((t) => t.items.length > 0);
-  }, [todayPunchlines, recommendedOpenings, randomizedShelves]);
+  }, [todayItems, openingItems, shelves]);
 
   const activeSentenceTab = sentenceTabs.find((t) => t.key === sentenceTab) ?? sentenceTabs[0];
-  const timeWorks = activeTimeTab ? (worksByTime.get(activeTimeTab.key) ?? []).slice(0, 8) : [];
 
   return (
     <div className="pb-nav">
@@ -266,10 +154,10 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
           </p>
 
           {/* 履歴のある人は、おすすめの一文が決まるまで出さない（入れ替わりを見せない）。CSS 側で3秒後には必ず出る */}
-          <div key={hero.id} className={isLoaded ? "hero-shown" : "hero-wait"}>
+          <div key={hero.punchline.id} className={settled ? "hero-shown" : "hero-wait"}>
           <Link
-            href={`/punchline/${hero.id}`}
-            aria-label={`${hero.text}（${hero.work.author}『${hero.work.title}』）`}
+            href={`/punchline/${hero.punchline.id}`}
+            aria-label={`${hero.punchline.text}（${hero.work.author}『${hero.work.title}』）`}
             className="mt-6 block no-underline lg:mt-10"
           >
             <span
@@ -312,11 +200,8 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
               作品を読む
               <span className="num font-medium opacity-60">{readingTimeText(hero.work.reading_time_min)}</span>
             </Link>
-            <Link
-              href={hero.position !== "冒頭" ? `/punchline/${hero.id}/explanation` : `/work/${hero.work.work_id}`}
-              className="btn btn-line !px-5"
-            >
-              {hero.position !== "冒頭" ? "意味と背景" : "あらすじ"}
+            <Link href={`/punchline/${hero.punchline.id}#${HAIKEI_HASH}`} className="btn btn-line !px-5">
+              意味と背景
             </Link>
           </div>
           </div>
@@ -385,8 +270,8 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
           <div className="wrap">
             <p className="mb-2 mt-4 text-[13px] text-mute">{SHELF_NOTE[activeSentenceTab.key]}</p>
             <div key={activeSentenceTab.key} className={`${switched ? "animate-fade-in " : ""}grid lg:grid-cols-2 lg:gap-x-16`}>
-              {activeSentenceTab.items.slice(0, 8).map((pl) => (
-                <SentenceItem key={pl.id} punchline={pl} work={pl.work} />
+              {activeSentenceTab.items.map(({ punchline, work }) => (
+                <SentenceItem key={punchline.id} punchline={punchline} work={work} />
               ))}
             </div>
           </div>
@@ -418,7 +303,7 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
           <div className="wrap">
             <p className="mb-2 mt-4 text-[13px] text-mute">{activeTimeTab.note}</p>
             <div key={activeTimeTab.key} className={`${switched ? "animate-fade-in " : ""}grid lg:grid-cols-2 lg:gap-x-16`}>
-              {timeWorks.map((w) => (
+              {activeTimeTab.works.map((w) => (
                 <WorkRow key={w.work_id} work={w} />
               ))}
             </div>
@@ -433,18 +318,18 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
         </div>
         <div className="hide-scrollbar overflow-x-auto">
           <ul className="wrap flex w-max gap-5 lg:grid lg:w-full lg:grid-cols-8 lg:gap-x-6 lg:gap-y-10">
-            {shuffledAuthors.slice(0, 16).map((group) => (
-              <li key={group.name}>
+            {authors.map((a) => (
+              <li key={a.name}>
                 <Link
-                  href={`/author/${encodeURIComponent(group.name)}`}
+                  href={`/author/${encodeURIComponent(a.name)}`}
                   className="press group flex w-[84px] flex-col items-center gap-2.5 no-underline lg:w-full"
                 >
                   <span className="block overflow-hidden rounded-full grayscale transition-[filter] duration-300 group-hover:grayscale-0">
-                    <AuthorImage src={group.info?.image} name={group.name} size={72} />
+                    <AuthorImage src={a.image} name={a.name} size={72} />
                   </span>
-                  <span className="w-full truncate text-center font-mincho text-[14px] font-bold">{group.name}</span>
+                  <span className="w-full truncate text-center font-mincho text-[14px] font-bold">{a.name}</span>
                   <span className="-mt-2 text-[12px] text-mute">
-                    <span className="num">{group.works.length}</span>作品
+                    <span className="num">{a.count}</span>作品
                   </span>
                 </Link>
               </li>
@@ -465,7 +350,7 @@ export default function HomeView({ shelves, works, allPunchlines, authors, openi
               >
                 <span className="text-[15px] font-bold">{g}</span>
                 <span className="text-[12px] text-mute">
-                  <span className="num">{genreCounts.get(g) ?? 0}</span>作品
+                  <span className="num">{genreCounts[g] ?? 0}</span>作品
                 </span>
               </Link>
             </li>

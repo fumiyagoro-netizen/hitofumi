@@ -3,12 +3,10 @@
  * 同じ日なら同じ並び、日が変われば違う並びになる。
  */
 
-export function dateSeed(offset = 0): number {
-  const d = new Date();
-  return parseInt(
-    `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate() + offset).padStart(2, "0")}`,
-    10,
-  );
+/** 日本時間の今日を、20261229 のような数にする（サーバーの時計は世界標準時なので、9時間足して読む） */
+export function dateSeed(): number {
+  const d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 }
 
 export function seededShuffle<T>(arr: T[], seed: number): T[] {
@@ -18,16 +16,6 @@ export function seededShuffle<T>(arr: T[], seed: number): T[] {
   for (let i = result.length - 1; i > 0; i--) {
     s = (s * 1103515245 + 12345) & 0x7fffffff;
     const j = s % (i + 1);
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
-}
-
-/** 完全ランダムシャッフル */
-export function randomShuffle<T>(arr: T[]): T[] {
-  const result = [...arr];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;

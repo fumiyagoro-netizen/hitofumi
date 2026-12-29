@@ -2,36 +2,25 @@
 
 import { useMemo } from "react";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
+import { useFeed } from "@/lib/useFeed";
 import SiteHeader from "@/components/SiteHeader";
 import Phrases from "@/components/Phrases";
+import FeedStatus from "@/components/FeedStatus";
 import Link from "next/link";
 
-interface Props {
-  allPunchlines: PunchlineBriefWithWork[];
-  allWorks: WorkBrief[];
-}
-
-export default function HistoryView({ allPunchlines, allWorks }: Props) {
+export default function HistoryView() {
   const { isLoaded, history } = useUserData();
+  const { feed, failed, retry } = useFeed(isLoaded && history.length > 0);
 
-  const plMap = useMemo(() => new Map(allPunchlines.map((p) => [p.id, p])), [allPunchlines]);
-  const workMap = useMemo(() => new Map(allWorks.map((w) => [w.work_id, w])), [allWorks]);
-
-  const entries = history
-    .map((h) => {
-      const pl = plMap.get(h.punchlineId);
-      const work = workMap.get(h.workId);
-      if (!pl || !work) return null;
-      return { ...h, punchline: pl, work };
-    })
-    .filter(Boolean) as NonNullable<{
-      punchlineId: string;
-      workId: string;
-      timestamp: number;
-      punchline: PunchlineBriefWithWork;
-      work: WorkBrief;
-    }>[];
+  const entries = useMemo(() => {
+    if (!feed) return [];
+    const byId = new Map(feed.map((item) => [item.punchline.id, item]));
+    return history.flatMap(({ punchlineId, timestamp }) => {
+      const item = byId.get(punchlineId);
+      return item ? [{ ...item, timestamp }] : [];
+    });
+  }, [feed, history]);
+  const loading = history.length > 0 && !feed;
 
   const formatTime = (ts: number) => {
     const d = new Date(ts);
@@ -57,7 +46,9 @@ export default function HistoryView({ allPunchlines, allWorks }: Props) {
       </div>
 
       <div className="wrap">
-        {!isLoaded ? null : entries.length === 0 ? (
+        {!isLoaded ? null : loading ? (
+          <FeedStatus failed={failed} onRetry={retry} />
+        ) : entries.length === 0 ? (
           <div className="max-w-[640px] border-t border-line pt-10 lg:pt-14">
             <p className="text-[20px] font-bold leading-[1.6] lg:text-[24px]">まだ一文をひらいていません</p>
             <p className="mt-2 text-[14px] leading-[1.9] text-mute">ひらいた一文が、新しい順にここに残ります。</p>
@@ -68,9 +59,9 @@ export default function HistoryView({ allPunchlines, allWorks }: Props) {
         ) : (
           <ul className="grid lg:grid-cols-2 lg:gap-x-16">
             {entries.map((entry) => (
-              <li key={`${entry.punchlineId}-${entry.timestamp}`}>
+              <li key={`${entry.punchline.id}-${entry.timestamp}`}>
                 <Link
-                  href={`/punchline/${entry.punchlineId}`}
+                  href={`/punchline/${entry.punchline.id}`}
                   className="sentence-link block border-t border-line py-5 no-underline lg:py-6"
                 >
                   <p className="sentence line-clamp-2 whitespace-pre-line text-[17px] font-bold leading-[1.75] [word-break:keep-all] [overflow-wrap:anywhere] lg:text-[19px]">

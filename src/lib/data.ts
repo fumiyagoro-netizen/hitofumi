@@ -3,12 +3,12 @@ import type {
   Work,
   WorkMeta,
   WorkBrief,
+  WorkRowData,
+  AuthorBrief,
   Punchline,
-  PunchlineBriefWithWork,
   FeedData,
   FeedItem,
   Haikei,
-  BriefShelf,
   Shelf,
   AuthorInfo,
   AutoShelf,
@@ -822,51 +822,28 @@ export function getAllPunchlines(): (Punchline & { work: WorkMeta })[] {
 // あらすじ・一文の背景などの長い文は、それを見せるページでだけ読む。
 // ---------------------------------------------------------------------------
 
-const briefCache = new Map<string, WorkBrief>();
 function toWorkBrief(w: WorkMeta): WorkBrief {
-  const cached = briefCache.get(w.work_id);
-  if (cached) return cached;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { summary, punchlines, ...brief } = w;
-  // Work が来ても本文を持ち込まない
-  delete (brief as Partial<Work>).sections;
-  briefCache.set(w.work_id, brief);
-  return brief;
+  const { work_id, title, author, year, reading_time_min, genre, one_line } = w;
+  return { work_id, title, author, year, reading_time_min, genre, one_line };
 }
 
-function toPunchlineBrief(p: Punchline & { work: WorkMeta }): PunchlineBriefWithWork {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { explanation, hook, context_hint, work, ...brief } = p;
-  return { ...brief, work: toWorkBrief(work) };
+/** 作品の行（WorkRow）に要る分だけにする */
+export function toWorkRow({ work_id, title, author, reading_time_min }: WorkRowData): WorkRowData {
+  return { work_id, title, author, reading_time_min };
 }
 
 /** 全作品（軽いデータ） */
 export function getAllWorkBriefs(): WorkBrief[] {
-  return works.map((w) => toWorkBrief(stripSections(w)));
-}
-
-/** 全一文（書きだし含む・軽いデータ）。中身は使い回し、配列だけ毎回新しくする */
-let punchlineBriefsCache: PunchlineBriefWithWork[] | null = null;
-export function getAllPunchlineBriefs(): PunchlineBriefWithWork[] {
-  if (!punchlineBriefsCache) punchlineBriefsCache = getAllPunchlines().map(toPunchlineBrief);
-  return [...punchlineBriefsCache];
-}
-
-/**
- * 書きだしの一文（軽いデータ）。getOpeningSentences() と同じ、各作品の最初の一文だけ。
- * position が「冒頭」の通常の一文は入れない。
- */
-export function getOpeningBriefs(): PunchlineBriefWithWork[] {
-  return getAllPunchlineBriefs().filter((p) => p.id.endsWith("-opening"));
+  return works.map(toWorkBrief);
 }
 
 /** 一文のページで使う、画面に要る分だけの一文 */
 export function toFeedItem(p: Punchline & { work: WorkMeta }): FeedItem {
   const { id, text, emotion, situation, impact_type, position, work } = p;
-  const { work_id, title, author, year, reading_time_min } = work;
+  const { work_id, title, author, year, reading_time_min, genre } = work;
   return {
     punchline: { id, text, emotion, situation, impact_type, position },
-    work: { work_id, title, author, year, reading_time_min },
+    work: { work_id, title, author, year, reading_time_min, genre },
   };
 }
 
@@ -896,9 +873,27 @@ export function getHaikeiOf(workId: string): Record<string, Haikei> {
   return data;
 }
 
-/** 作家ごとの作品（軽いデータ） */
-export function getAllAuthorBriefs(): { name: string; info: AuthorInfo | undefined; works: WorkBrief[] }[] {
-  return getAllAuthors().map((a) => ({ ...a, works: a.works.map(toWorkBrief) }));
+/** 作家の一覧（作品は、行に出す先頭の題名と数だけ） */
+export function getAllAuthorBriefs(): AuthorBrief[] {
+  return getAllAuthors().map(({ name, info, works }) => ({
+    name,
+    info,
+    titles: works.slice(0, 2).map((w) => w.title),
+    count: works.length,
+  }));
+}
+
+/** 検索のきっかけに出す、一文に多い感情のことば */
+export function getTopEmotions(limit: number): string[] {
+  const counts = new Map<string, number>();
+  for (const { id, emotion } of getAllPunchlines()) {
+    // 書きだしの一文には感情が付いていない（「冒頭」とだけ入っている）
+    if (emotion && !id.endsWith("-opening")) counts.set(emotion, (counts.get(emotion) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([emotion]) => emotion);
 }
 
 /** 指定パンチラインの前後を取得（フィード順） */
@@ -1131,14 +1126,8 @@ export function getAutoShelves(): AutoShelf[] {
   }));
 }
 
-/**
- * トップの一文の棚（軽いデータ）。テーマのある棚だけを返す。
- * 「今日のひとふみ」は全一文なので、トップでは別に渡している全一文から選ぶ。
- */
-export function getThemeShelfBriefs(): BriefShelf[] {
-  const all = getAllPunchlineBriefs().filter((p) => p.position !== "冒頭");
-  return SHELF_DEFINITIONS.filter((def) => def.tag).map((def) => ({
-    title: def.title,
-    punchlines: all.filter((p) => resolveTags(p).includes(def.tag!)),
-  }));
+/** トップの一文の棚のうち、テーマのあるもの（ハッとする・考えたくなる・クライマックス） */
+export function getThemeShelves(): AutoShelf[] {
+  const themed = new Set(SHELF_DEFINITIONS.filter((def) => def.tag).map((def) => def.title));
+  return getAutoShelves().filter((shelf) => themed.has(shelf.title));
 }

@@ -18,7 +18,7 @@ export default async function Image({
   }
 
   const { text, work } = data;
-  const fontSize = text.length <= 20 ? 76 : text.length <= 36 ? 64 : text.length <= 60 ? 54 : 46;
+  const fontSize = text.length <= 20 ? 76 : text.length <= 36 ? 64 : text.length <= 60 ? 54 : text.length <= 90 ? 46 : 38;
   const footer = `${work.author}『${work.title}』`;
 
   return ogImage({

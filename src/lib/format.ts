@@ -45,9 +45,11 @@ const SIZE_TABLE = {
 
 /** 60字を超える書きだしの一文。背の低いパソコンの画面でも、上下が切れない大きさにする */
 const LONG_FEED = "max-w-[22em] text-[23px] leading-[1.65] md:text-[34px] lg:text-[40px] lg:leading-[1.5]";
+/** 90字を超える書きだしの一文（『外科室』など、最初の一文がとても長いもの） */
+const VERY_LONG_FEED = "max-w-[25em] text-[20px] leading-[1.65] md:text-[30px] lg:text-[34px] lg:leading-[1.5]";
 
 /**
- * 大きく見せる一文の字の大きさ（Tailwind のクラス）。一文は10〜60字（中央値28字）、書きだしの一文は81字まで。
+ * 大きく見せる一文の字の大きさ（Tailwind のクラス）。一文は10〜60字（中央値28字）、書きだしの一文は120字ほどまで。
  * 短い一文ほど大きく、長い一文でも最初の画面に収まるよう段階を分ける。
  * さらに、いちばん長い文節がスマホの1行に収まらない大きさなら、収まる段階まで小さくする
  * （単語の途中で改行させないため）。小さくしても収まらないときは、長さで決めた大きさのままにする。
@@ -57,7 +59,7 @@ const LONG_FEED = "max-w-[22em] text-[23px] leading-[1.65] md:text-[34px] lg:tex
  */
 export function sentenceSizeClass(text: string, where: "hero" | "feed" | "quote"): string {
   const len = Array.from(text).length;
-  if (where === "feed" && len > 60) return LONG_FEED;
+  if (where === "feed" && len > 60) return len > 90 ? VERY_LONG_FEED : LONG_FEED;
   const lengthTier = len <= 20 ? 0 : len <= 36 ? 1 : 2;
   const longest = Math.max(0, ...splitPhrases(text).map((p) => Array.from(p.trim()).length));
   const fitTier = MOBILE_SIZES[where].findIndex((px) => Math.floor(MOBILE_TEXT_WIDTH / px) >= longest);

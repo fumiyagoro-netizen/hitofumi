@@ -35,6 +35,9 @@ export function loadHaikei(workId: string): Promise<Record<string, Haikei>> {
   return p;
 }
 
+/** 一文のページの番地にこれを付けると、意味と背景の板が開いた形で始まる（トップの「意味と背景」から来たとき） */
+export const HAIKEI_HASH = "haikei";
+
 /** 書きだしの一文（作品の最初の文をそのまま取ったもの）には、解説がない。代わりに原文を見せる */
 export function hasHaikei(punchlineId: string): boolean {
   return !punchlineId.endsWith("-opening");

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import type { Work, WorkBrief } from "@/types/content";
+import type { NextList, Work } from "@/types/content";
 import BackButton from "@/components/BackButton";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "@/components/Icon";
@@ -16,7 +16,6 @@ import { indentedLines, indentRule } from "@/lib/paragraph";
 import { renderWithRuby } from "@/lib/ruby";
 import { computeBookmarkMarks, computeWorkMarks, mergeMarks, rehomeBookmarks, renderMarkedLine, visibleMap, type TextKind } from "@/lib/highlight";
 import { useBookmarkPicker, type PickedRange } from "@/components/useBookmarkPicker";
-import { randomShuffle } from "@/lib/shuffle";
 import Link from "next/link";
 import { useUserData } from "@/contexts/UserDataContext";
 import {
@@ -35,10 +34,7 @@ type Candidate = ShioriPos & { kind: TextKind; excerpt: string; lead: string; co
 
 interface Props {
   work: Work;
-  allWorks: WorkBrief[];
-  otherWorks: WorkBrief[];
-  sameAuthorWorks: WorkBrief[];
-  sameGenreWorks: WorkBrief[];
+  nextLists: NextList[];
 }
 
 /** 本文の字の大きさ（px）。端末に覚えておく */
@@ -50,7 +46,7 @@ const FONT_STORAGE_KEY = "hitofumi:reader-font-size";
 
 const subscribeNothing = () => () => {};
 
-export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWorks, sameGenreWorks }: Props) {
+export default function ReadingView({ work, nextLists }: Props) {
   const { addReadWork, saveReadingProgress, getWorkBookmarks, addBookmark, updateBookmarkNote, removeBookmark } = useUserData();
 
   /**
@@ -803,9 +799,6 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
   // 離れるとき: 本文が画面から消える前に、いちばん上の字を測っておく（すぐ戻ったときも、離れた場所に挟む）
   useLayoutEffect(() => () => captureTopRef.current(), []);
 
-  // 「他の作品を読む」を毎回シャッフル
-  const shuffledOtherWorks = useMemo(() => randomShuffle(otherWorks).slice(0, 4), [otherWorks]);
-
   // サイトの中から移ってきたとき: 向き・位置を localStorage から読むまでの一瞬
   if (!mounted && !fromServer) {
     return (
@@ -817,18 +810,6 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
       </div>
     );
   }
-
-  const otherLists: { key: string; title: string; href?: string; works: WorkBrief[] }[] = [
-    ...(sameAuthorWorks.length > 0
-      ? [{ key: "author", title: `${work.author}のほかの作品`, href: `/author/${encodeURIComponent(work.author)}`, works: sameAuthorWorks }]
-      : []),
-    ...(sameGenreWorks.length > 0
-      ? [{ key: "genre", title: `${work.genre}のほかの作品`, href: `/genre/${encodeURIComponent(work.genre)}`, works: sameGenreWorks }]
-      : []),
-    ...(mounted && sameAuthorWorks.length === 0 && sameGenreWorks.length === 0 && shuffledOtherWorks.length > 0
-      ? [{ key: "other", title: "ほかの作品を読む", works: shuffledOtherWorks }]
-      : []),
-  ];
 
   // 本文の下の操作: 一文の一覧・貼った付箋の一覧・付箋を貼る
   const pill = "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold";
@@ -1018,18 +999,16 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
               </Link>
             </div>
 
-            {otherLists.map((list) => (
+            {nextLists.map((list) => (
               <div key={list.key} className="mt-14">
                 <div className="mb-2 flex items-end justify-between gap-4">
                   <h2 className="text-[15px] font-black">{list.title}</h2>
-                  {list.href && (
-                    <Link
-                      href={list.href}
-                      className="shrink-0 text-[13px] font-bold underline decoration-line decoration-1 underline-offset-[6px] hover:decoration-ink"
-                    >
-                      すべて見る
-                    </Link>
-                  )}
+                  <Link
+                    href={list.href}
+                    className="shrink-0 text-[13px] font-bold underline decoration-line decoration-1 underline-offset-[6px] hover:decoration-ink"
+                  >
+                    すべて見る
+                  </Link>
                 </div>
                 <div>
                   {list.works.map((w) => (
@@ -1049,10 +1028,7 @@ export default function ReadingView({ work, allWorks, otherWorks, sameAuthorWork
           readable={readable}
           fontSize={fontSize}
           work={work}
-          allWorks={allWorks}
-          otherWorks={otherWorks}
-          sameAuthorWorks={sameAuthorWorks}
-          sameGenreWorks={sameGenreWorks}
+          nextLists={nextLists}
           initialProgress={progressRef.current}
           resumeAt={vResume}
           switchAt={vSwitch}

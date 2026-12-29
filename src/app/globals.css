@@ -415,6 +415,11 @@ rt {
   animation: fadeIn 0.24s ease both;
 }
 
+/* 「読み込んでいます」は、すぐ読み終わるときには見せない */
+.late-in {
+  animation: fadeIn 0.24s ease 0.4s both;
+}
+
 .animate-sheet-up {
   animation: sheetUp 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }

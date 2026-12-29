@@ -1,24 +1,33 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect, Suspense } from "react";
-import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
+import type { FeedItem, WorkBrief } from "@/types/content";
+import { useFeed } from "@/lib/useFeed";
 import { useSearchParams } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SentenceItem from "@/components/SentenceItem";
 import WorkRow from "@/components/WorkRow";
 import Icon from "@/components/Icon";
+import FeedStatus from "@/components/FeedStatus";
 
 interface Props {
-  allPunchlines: PunchlineBriefWithWork[];
   allWorks: WorkBrief[];
+  /** 入力のきっかけに出す、一文に多い感情のことば */
+  suggestions: string[];
 }
 
-function SearchViewInner({ allPunchlines, allWorks }: Props) {
+/** 一度に出す一文の数 */
+const PUNCHLINES_SHOWN = 20;
+
+function SearchViewInner({ allWorks, suggestions }: Props) {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // 一文は、画面が出てから読み込む。読み終わるまでは、作品だけで結果を出す
+  const { feed, failed, retry } = useFeed(true);
 
   // Auto-focus
   useEffect(() => {
@@ -32,15 +41,12 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
   }, [query]);
 
   const results = useMemo(() => {
-    if (!debouncedQuery) return { punchlines: [], works: [] };
+    if (!debouncedQuery) return { punchlines: [] as FeedItem[], works: [] };
     const q = debouncedQuery.toLowerCase();
 
-    const punchlines = allPunchlines.filter(
-      (pl) =>
-        pl.text.toLowerCase().includes(q) ||
-        pl.emotion.toLowerCase().includes(q) ||
-        pl.situation.toLowerCase().includes(q),
-    ).slice(0, 20);
+    const punchlines = (feed ?? [])
+      .filter(({ punchline: { text, emotion, situation } }) => [text, emotion, situation].some((s) => s.toLowerCase().includes(q)))
+      .slice(0, PUNCHLINES_SHOWN);
 
     const works = allWorks.filter(
       (w) =>
@@ -50,19 +56,7 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
     );
 
     return { punchlines, works };
-  }, [debouncedQuery, allPunchlines, allWorks]);
-
-  // 入力のきっかけ: 一文に多い感情キーワード
-  const suggestions = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const pl of allPunchlines) {
-      if (pl.emotion) counts.set(pl.emotion, (counts.get(pl.emotion) ?? 0) + 1);
-    }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 12)
-      .map(([emotion]) => emotion);
-  }, [allPunchlines]);
+  }, [debouncedQuery, feed, allWorks]);
 
   const hasResults = results.punchlines.length > 0 || results.works.length > 0;
 
@@ -111,6 +105,10 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
       <div className="wrap pt-8 lg:pt-12">
         {!debouncedQuery ? (
           <Suggestions words={suggestions} onPick={pickSuggestion} label="感情のことばから" />
+        ) : !hasResults && !feed ? (
+          <div className="max-w-[720px]">
+            <FeedStatus failed={failed} onRetry={retry} />
+          </div>
         ) : !hasResults ? (
           <div className="max-w-[720px]">
             <p className="text-[20px] font-bold leading-[1.6]">
@@ -125,7 +123,7 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
           <div className="grid gap-14 lg:grid-cols-2 lg:gap-x-16">
             {/* Works results */}
             {results.works.length > 0 && (
-              <section className={results.punchlines.length === 0 ? "max-w-[720px] lg:col-span-2" : ""}>
+              <section className={feed && results.punchlines.length === 0 ? "max-w-[720px] lg:col-span-2" : ""}>
                 <h2 className="mb-2 text-[15px] font-black">
                   作品
                   <span className="num ml-2 font-medium text-mute">{results.works.length}</span>
@@ -138,6 +136,13 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
               </section>
             )}
 
+            {!feed && (
+              <section>
+                <h2 className="mb-2 text-[15px] font-black">一文</h2>
+                <FeedStatus failed={failed} onRetry={retry} />
+              </section>
+            )}
+
             {/* Punchline results */}
             {results.punchlines.length > 0 && (
               <section className={results.works.length === 0 ? "lg:col-span-2" : ""}>
@@ -146,8 +151,8 @@ function SearchViewInner({ allPunchlines, allWorks }: Props) {
                   <span className="num ml-2 font-medium text-mute">{results.punchlines.length}</span>
                 </h2>
                 <div className={results.works.length === 0 ? "grid lg:grid-cols-2 lg:gap-x-16" : ""}>
-                  {results.punchlines.map((pl) => (
-                    <SentenceItem key={pl.id} punchline={pl} work={pl.work} size="sm" />
+                  {results.punchlines.map(({ punchline, work }) => (
+                    <SentenceItem key={punchline.id} punchline={punchline} work={work} size="sm" />
                   ))}
                 </div>
               </section>

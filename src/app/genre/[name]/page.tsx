@@ -24,7 +24,6 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { name } = await params;
   const genre = decodeURIComponent(name);
-  const works = getWorksByGenre(genre);
   const desc = genreDescriptions[genre] || `${genre}の名作文学を全文無料で読める。`;
 
   return {

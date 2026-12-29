@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getAllPunchlineBriefs, getAllWorkBriefs } from "@/lib/data";
+import { getAllWorkBriefs, getTopEmotions } from "@/lib/data";
 import SearchView from "./SearchView";
 
 export const metadata: Metadata = {
@@ -24,7 +24,5 @@ export const metadata: Metadata = {
 };
 
 export default function SearchPage() {
-  const allPunchlines = getAllPunchlineBriefs();
-  const allWorks = getAllWorkBriefs();
-  return <SearchView allPunchlines={allPunchlines} allWorks={allWorks} />;
+  return <SearchView allWorks={getAllWorkBriefs()} suggestions={getTopEmotions(12)} />;
 }

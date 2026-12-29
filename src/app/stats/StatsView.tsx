@@ -5,7 +5,9 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import WorkRow from "@/components/WorkRow";
 import { useUserData } from "@/contexts/UserDataContext";
-import type { PunchlineBriefWithWork, WorkBrief } from "@/types/content";
+import FeedStatus from "@/components/FeedStatus";
+import { useFeed } from "@/lib/useFeed";
+import type { FeedItem } from "@/types/content";
 import type { ReadingProgress } from "@/lib/storage";
 
 // ---------------------------------------------------------------------------
@@ -56,14 +58,12 @@ function dayLabel(dateStr: string): string {
 // Component
 // ---------------------------------------------------------------------------
 
-interface Props {
-  allPunchlines: PunchlineBriefWithWork[];
-  allWorks: WorkBrief[];
-}
-
-export default function StatsView({ allPunchlines, allWorks }: Props) {
+export default function StatsView() {
   const { isLoaded, favorites, history, readWorks, readingProgress, bookmarks } =
     useUserData();
+
+  // 作品名や作者は、記録のある人にだけ読み込む
+  const { feed, failed, retry } = useFeed(isLoaded && (favorites.length > 0 || readWorks.length > 0));
 
   // ----- Reading Summary -----
   const totalStarted = readWorks.length;
@@ -95,20 +95,12 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
     const emotionMap = new Map<string, number>();
     const authorMap = new Map<string, number>();
 
-    for (const favId of favorites) {
-      const pl = allPunchlines.find((p) => p.id === favId);
-      if (!pl) continue;
-      // Emotion
-      if (pl.emotion) {
-        emotionMap.set(pl.emotion, (emotionMap.get(pl.emotion) ?? 0) + 1);
-      }
-      // Author
-      if (pl.work?.author) {
-        authorMap.set(
-          pl.work.author,
-          (authorMap.get(pl.work.author) ?? 0) + 1,
-        );
-      }
+    const favoriteIds = new Set(favorites);
+    for (const { punchline, work } of feed ?? []) {
+      if (!favoriteIds.has(punchline.id)) continue;
+      // 書きだしの一文には感情が付いていない（「冒頭」とだけ入っている）
+      if (punchline.emotion && !punchline.id.endsWith("-opening")) emotionMap.set(punchline.emotion, (emotionMap.get(punchline.emotion) ?? 0) + 1);
+      authorMap.set(work.author, (authorMap.get(work.author) ?? 0) + 1);
     }
 
     const topEmotions = [...emotionMap.entries()]
@@ -119,20 +111,18 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
       .slice(0, 5);
 
     return { topEmotions, topAuthors };
-  }, [favorites, allPunchlines]);
+  }, [favorites, feed]);
 
   // ----- Work Progress -----
   const workProgressList = useMemo(() => {
-    return readWorks
-      .map((wId) => {
-        const work = allWorks.find((w) => w.work_id === wId);
-        if (!work) return null;
-        const prog = readingProgress.find((p) => p.workId === wId);
-        const ratio = prog ? getCompletionRatio(prog) : 0;
-        return { work, ratio };
-      })
-      .filter(Boolean) as { work: (typeof allWorks)[number]; ratio: number }[];
-  }, [readWorks, readingProgress, allWorks]);
+    const works = new Map((feed ?? []).map(({ work }) => [work.work_id, work]));
+    return readWorks.flatMap((workId): { work: FeedItem["work"]; ratio: number }[] => {
+      const work = works.get(workId);
+      if (!work) return [];
+      const prog = readingProgress.find((p) => p.workId === workId);
+      return [{ work, ratio: prog ? getCompletionRatio(prog) : 0 }];
+    });
+  }, [readWorks, readingProgress, feed]);
 
   const today = days[days.length - 1];
 
@@ -197,7 +187,11 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
         <section className="pb-16 lg:pb-24">
           <h2 className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">お気に入りの傾向</h2>
 
-          {!isLoaded ? null : topEmotions.length === 0 && topAuthors.length === 0 ? (
+          {!isLoaded ? null : favorites.length > 0 && !feed ? (
+            <div className="mt-6">
+              <FeedStatus failed={failed} onRetry={retry} />
+            </div>
+          ) : topEmotions.length === 0 && topAuthors.length === 0 ? (
             <div className="mt-6 max-w-[640px] border-t border-line pt-8">
               <p className="text-[15px] leading-[1.9] text-mute">お気に入りを追加すると傾向が表示されます。</p>
               <Link href="/" className="btn btn-line btn-sm mt-5">
@@ -220,7 +214,9 @@ export default function StatsView({ allPunchlines, allWorks }: Props) {
         <section>
           <h2 className="mb-4 text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:mb-6 lg:text-[26px]">作品の進捗</h2>
 
-          {!isLoaded ? null : workProgressList.length === 0 ? (
+          {!isLoaded ? null : readWorks.length > 0 && !feed ? (
+            <FeedStatus failed={failed} onRetry={retry} />
+          ) : workProgressList.length === 0 ? (
             <div className="max-w-[640px] border-t border-line pt-8">
               <p className="text-[15px] leading-[1.9] text-mute">作品を読み始めると進捗が表示されます。</p>
               <Link href="/works" className="btn btn-line btn-sm mt-5">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
-import type { WorkBrief, AuthorInfo } from "@/types/content";
+import type { AuthorBrief } from "@/types/content";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import AuthorImage from "@/components/AuthorImage";
@@ -9,14 +9,8 @@ import Icon from "@/components/Icon";
 
 type SortKey = "kana" | "count";
 
-interface AuthorEntry {
-  name: string;
-  info: AuthorInfo | undefined;
-  works: WorkBrief[];
-}
-
 interface Props {
-  authors: AuthorEntry[];
+  authors: AuthorBrief[];
 }
 
 // 五十音行の先頭文字マッピング
@@ -67,7 +61,7 @@ export default function AuthorsListView({ authors }: Props) {
         return ka.localeCompare(kb, "ja");
       });
     } else {
-      result.sort((a, b) => b.works.length - a.works.length);
+      result.sort((a, b) => b.count - a.count);
     }
     return result;
   }, [authors, query, sort]);
@@ -75,8 +69,8 @@ export default function AuthorsListView({ authors }: Props) {
   // Group by kana for index
   const groupedByKana = useMemo(() => {
     if (sort !== "kana") return null;
-    const groups: { label: string; authors: AuthorEntry[] }[] = [];
-    const map = new Map<string, AuthorEntry[]>();
+    const groups: { label: string; authors: AuthorBrief[] }[] = [];
+    const map = new Map<string, AuthorBrief[]>();
     for (const a of sorted) {
       const kana = a.info?.name_kana ?? a.name;
       const group = getKanaGroup(kana);
@@ -249,9 +243,8 @@ export default function AuthorsListView({ authors }: Props) {
 }
 
 /** 作者の行: 肖像・名前（明朝）・生没年・作品数・紹介文の冒頭・代表作 */
-function AuthorRow({ author }: { author: AuthorEntry }) {
-  const shown = author.works.slice(0, 2);
-  const rest = author.works.length - shown.length;
+function AuthorRow({ author }: { author: AuthorBrief }) {
+  const rest = author.count - author.titles.length;
   return (
     <Link
       href={`/author/${encodeURIComponent(author.name)}`}
@@ -266,7 +259,7 @@ function AuthorRow({ author }: { author: AuthorEntry }) {
             <span className="decoration-1 underline-offset-[5px] group-hover:underline">{author.name}</span>
           </p>
           <p className="shrink-0 text-[12px] text-mute">
-            <span className="num mr-0.5 text-[15px] text-ink">{author.works.length}</span>作品
+            <span className="num mr-0.5 text-[15px] text-ink">{author.count}</span>作品
           </p>
         </div>
         {author.info && (
@@ -277,11 +270,11 @@ function AuthorRow({ author }: { author: AuthorEntry }) {
         {author.info && (
           <p className="mt-2 line-clamp-2 text-[13px] leading-[1.75] text-mute">{author.info.description}</p>
         )}
-        {shown.length > 0 && (
+        {author.titles.length > 0 && (
           <p className="mt-2 truncate text-[13px]">
-            {shown.map((w) => (
-              <span key={w.work_id} className="font-mincho">
-                『{w.title}』
+            {author.titles.map((title) => (
+              <span key={title} className="font-mincho">
+                『{title}』
               </span>
             ))}
             {rest > 0 && (
