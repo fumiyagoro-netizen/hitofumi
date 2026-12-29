@@ -428,7 +428,7 @@ function FeedCard({
     setTimeout(showHaikei, 0);
   }, [isFirst, showHaikei]);
   const sheetId = `haikei-${pl.id}`;
-  /** 板を開くボタン。ふつうの一文は「意味と背景」、書きだしの一文は「原文を見る」 */
+  /** 板を開くボタン。ふつうの一文は「意味と背景」、書きだしの一文は「意味と原文」 */
   const sheetButton = {
     onClick: openHaikei,
     onPointerDown: () => {
@@ -537,7 +537,7 @@ function FeedCard({
             </Link>
           ) : (
             <button type="button" {...sheetButton} className="btn btn-line !px-5">
-              原文を見る
+              意味と原文
             </button>
           )}
         </div>

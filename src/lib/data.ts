@@ -18,6 +18,7 @@ import type {
 import { dropRubyMarks } from "@/lib/ruby";
 import authorsData from "@/data/authors.json";
 import openingsData from "@/data/openings.json";
+import openingNotesData from "@/data/opening-notes.json";
 import kanikosenGuide from "@/data/guides/kanikosen.json";
 import amenimoGuide from "@/data/guides/amenimo.json";
 import amedamaGuide from "@/data/guides/amedama.json";
@@ -862,14 +863,19 @@ export function getFeedData(): FeedData {
   return data;
 }
 
-/** その作品の、一文の背景（/data/haikei/<work_id>）。書きだしの一文には、原文の書きだしと作品の一言を入れる */
+/** その作品の、一文の背景（/data/haikei/<work_id>）。書きだしの一文には、書きだしの解説・原文・作品の一言を入れる */
 export function getHaikeiOf(workId: string): Record<string, Haikei> {
   const work = works.find((w) => w.work_id === workId);
   if (!work) return {};
   const data: Record<string, Haikei> = Object.fromEntries(
     work.punchlines.map((p) => [p.id, { explanation: p.explanation, hook: p.hook }]),
   );
-  data[`${workId}-opening`] = { original: OPENINGS[workId]?.original, explanation: work.one_line, hook: "" };
+  data[`${workId}-opening`] = {
+    explanation: OPENING_NOTES[workId] ?? "",
+    original: OPENINGS[workId]?.original,
+    about: work.one_line,
+    hook: "",
+  };
   return data;
 }
 
@@ -1004,6 +1010,9 @@ export function getWorksByAuthor(): { author: string; works: WorkMeta[] }[] {
  * 本文どおりかは scripts/check-openings.mjs で確かめる。ここにない作品は、本文の頭から機械で取る。
  */
 const OPENINGS: Record<string, { text: string; original: string } | undefined> = openingsData;
+
+/** 書きだしの一文の短い解説（だれの、どんな場面から始まるのか） */
+const OPENING_NOTES: Record<string, string | undefined> = openingNotesData;
 
 /** 各作品の書き出しの一文（中身は使い回し、配列だけ毎回新しくする） */
 let openingsCache: (Punchline & { work: WorkMeta })[] | null = null;

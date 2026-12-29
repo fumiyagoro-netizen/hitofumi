@@ -23,10 +23,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const quote = quoted(data.text, 50);
-  // 一文の背景（意味）をこのページで読めるので、題にも入れる。書きだしの一文には背景がない
+  // 一文の意味をこのページで読めるので、題にも入れる
   const title = hasHaikei(id)
     ? `${quote}の意味 — ${data.work.author}『${data.work.title}』の名言`
-    : `${quote}— ${data.work.author}『${data.work.title}』の書き出し`;
+    : `${quote}— ${data.work.author}『${data.work.title}』の書き出し｜意味と原文`;
   const description = hasHaikei(id)
     ? `${data.work.author}『${data.work.title}』より。${data.explanation.slice(0, 100)}`
     : openingDescription(data.text, data.work.author, data.work.title, getHaikeiOf(data.work.work_id)[id]);
@@ -59,9 +59,9 @@ function quoted(text: string, n: number): string {
 }
 
 /** 書きだしのページの説明文。原文が読みやすくと違うときは、原文も入れる */
-function openingDescription(text: string, author: string, title: string, { original, explanation }: Haikei): string {
-  const genbun = original && original !== text ? `原文は${quoted(original, 60)}。` : "";
-  return `${author}『${title}』の書き出し。${genbun}${explanation}`;
+function openingDescription(text: string, author: string, title: string, { original, explanation, about }: Haikei): string {
+  const genbun = original && original !== text ? `原文は${quoted(original, 40)}。` : "";
+  return `${author}『${title}』の書き出し。${genbun}${explanation || about}`;
 }
 
 /**
@@ -91,7 +91,7 @@ export default async function PunchlinePage({ params }: Props) {
     "@context": "https://schema.org",
     "@type": "Quotation",
     text: data.text,
-    ...(hasHaikei(id) ? { description: haikei.explanation } : {}),
+    ...(haikei.explanation ? { description: haikei.explanation } : {}),
     creator: {
       "@type": "Person",
       name: data.work.author,

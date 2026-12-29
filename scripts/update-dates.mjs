@@ -42,6 +42,8 @@ const load = (dir, id) => {
 
 /** いまの中身の目印: { work, read, guide, punchline } それぞれ id → 目印 */
 function current() {
+  const openings = load("src/data", "openings");
+  const notes = load("src/data", "opening-notes");
   const now = { work: {}, read: {}, guide: {}, punchline: {} };
   for (const id of ids) {
     const w = load(WORKS, id);
@@ -50,6 +52,7 @@ function current() {
     const g = load(GUIDES, id);
     if (g) now.guide[id] = hash(g);
     for (const p of w.punchlines) now.punchline[p.id] = hash(p);
+    if (openings?.[id]) now.punchline[`${id}-opening`] = hash([openings[id], notes?.[id]]);
   }
   return now;
 }

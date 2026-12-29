@@ -200,7 +200,8 @@ interface Work extends WorkMeta {
 | `getSiblingPunchlines(id, workId)` | `(Punchline & { work })[]` | 同一作品の他ひとふみ |
 | `getRandomPunchlines(excludeId, count)` | `(Punchline & { work })[]` | ランダムひとふみ |
 | `getWorksByAuthor()` | `{ author, works }[]` | 著者別グループ（作品数順） |
-| `getOpeningSentences()` | `(Punchline & { work })[]` | 各作品の書き出し一文 |
+| `getOpeningSentences()` | `(Punchline & { work })[]` | 各作品の書き出し一文（`src/data/openings.json`。なければ本文の頭から機械で取る） |
+| `getHaikeiOf(workId)` | `Record<string, Haikei>` | 一文の意味と背景。書き出しは、短い解説（`src/data/opening-notes.json`）・原文・作品の一言 |
 | `getPunchlinesByTag(tag)` | `(Punchline & { work })[]` | タグ別フィルタ |
 | `getAutoShelves()` | `AutoShelf[]` | 自動生成棚 |
 
@@ -229,7 +230,7 @@ tags未定義 → impact_type / position から自動生成:
 | 関数 | ロジック | 用途 |
 |------|---------|------|
 | `seededShuffle(arr, seed)` | 日付ベースのLCG乱数 | 棚の日替わり表示（全ユーザー同一順） |
-| `randomShuffle(arr)` | Fisher-Yates | 「他の作品を読む」等 |
+| `dateSeed()` | 日本時間の今日を 20261229 のような数にする | 上の乱数の種 |
 
 ---
 
@@ -303,7 +304,9 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 
 ## 7. レコメンドエンジン
 
-### 7.1 パーソナライズレコメンド（`getPersonalizedRecommendations`）
+### 7.1 その人に合わせた一文（`getRecommendedToday` / `getRecommendedOpenings`、`src/lib/recommend.ts`）
+
+履歴かお気に入りのある人だけ。画面が `/data/feed.json`（全部の一文）を読んでから選ぶ。2.5秒で読めなければ、サーバーが選んだその日の一文のままにする。はじめての人には feed を読ませない（`src/lib/home.ts`）。
 
 **スコアリング:**
 
@@ -318,15 +321,12 @@ PWA環境での信頼性を確保するため、複数のイベントで保存�
 
 **重複制限**: 同一作品から最大2つ
 
-### 7.2 関連作品（`getRelatedWorks`）
+### 7.2 読み終わりのおすすめ（`getNextLists`、`src/lib/nextWorks.ts`）
 
-| 要素 | 加点 |
-|------|------|
-| 同一著者 | +5 |
-| 近い時代（±10年） | +3 |
-| 近い読書時間（±10分） | +1 |
-| 未読作品 | +2 |
-| ランダムジッター | +0〜1.5 |
+サーバーで決める。だれが見ても同じ並び。
+
+- **同じ作者**: 一覧の順で、その作品のうしろから4作（最後まで来たら頭へ戻る）。源氏物語は続きの帖
+- **同じジャンル**: 題材（tags）の重なりが多く、読む長さの近い作品から、作者が重ならないように4作。同じ作品ばかりが出ないよう、ほかの作品で出た回数だけ点を引く
 
 ### 7.3 続きを読む（`getContinueReading`）
 
@@ -912,6 +912,7 @@ readableは「解説」でも「要約」でもなく**「作品そのもの」*
    node scripts/validate-works.mjs [work_id]
    node scripts/check-ruby.mjs [work_id]   # ルビが違う字にかかっていないか（§11.1）
    node scripts/check-marks.mjs            # 本文を直したとき: 読者の栞・付箋が元の所に戻るか（§11.2）
+   node scripts/check-openings.mjs         # 書き出しの一文と解説が、いまの本文どおりか。作品を足したら openings.json と opening-notes.json にも足す
    node scripts/update-dates.mjs           # 直した作品・一文・読みどころの日付を今日にする（サイトマップ用、§8）
    ```
 

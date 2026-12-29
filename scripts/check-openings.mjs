@@ -8,6 +8,7 @@
  * - text が「読みやすく」の本文に、original が「原文」の本文にあるか（ふりがな・説明のかっこ・改行・空きは無視する）
  * - かっこの開きと閉じが合っているか、かっこ書きや改行が混じっていないか
  * - 本文のない作品の書きだしが残っていないか
+ * - 書きだしの解説（src/data/opening-notes.json）があるか、解説の中の「」が本文か原文にあるか
  * openings.json にない作品は、本文の頭から機械で取るので、知らせるだけにする。
  */
 import fs from "node:fs";
@@ -17,6 +18,7 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const worksDir = path.join(root, "src/data/works");
 const openings = JSON.parse(fs.readFileSync(path.join(root, "src/data/openings.json"), "utf8"));
+const notes = JSON.parse(fs.readFileSync(path.join(root, "src/data/opening-notes.json"), "utf8"));
 const dataTs = fs.readFileSync(path.join(root, "src/lib/data.ts"), "utf8");
 
 /** ふりがな・注記・説明のかっこ・空きを外す */
@@ -44,6 +46,14 @@ for (const file of fs.readdirSync(worksDir).filter((f) => f.endsWith(".json"))) 
     continue;
   }
   seen.add(work.work_id);
+  const note = notes[work.work_id];
+  if (!note) problems.push(`${work.work_id} 解説がない`);
+  else {
+    const body = work.sections.map((s) => bare((s.readable ?? "") + (s.original ?? ""))).join("");
+    for (const [quote, inner] of note.matchAll(/「([^「」]+)」/g)) {
+      if (!body.includes(bare(inner))) problems.push(`${work.work_id} 解説の引用が本文にない: ${quote}`);
+    }
+  }
   for (const [key, name] of [["text", "readable"], ["original", "original"]]) {
     const needle = bare(o[key].replace(/……$/, ""));
     if (!needle || !work.sections.some((s) => bare(s[name] ?? "").includes(needle))) {
@@ -54,6 +64,7 @@ for (const file of fs.readdirSync(worksDir).filter((f) => f.endsWith(".json"))) 
   }
 }
 for (const id of Object.keys(openings)) if (!seen.has(id)) problems.push(`${id} 作品がない`);
+for (const id of Object.keys(notes)) if (!seen.has(id)) problems.push(`${id} 解説だけがある`);
 
 for (const p of problems) console.log(`✗ ${p}`);
 if (missing.length > 0) console.log(`手で選んだ書きだしのない作品: ${missing.join(" ")}`);
