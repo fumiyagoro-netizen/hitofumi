@@ -47,7 +47,7 @@ for (const fname of readdirSync(worksDir).filter((f) => f.endsWith(".json"))) {
   const totalRead = w.sections.reduce((s, sec) => s + (sec.readable?.length || 0), 0);
   const count = counts(w.sections.map((s) => s.original));
   if (count.char_count !== w.char_count || count.reading_time_min !== w.reading_time_min) {
-    issues.push(`⚠️  字数が本文と合わない: 記録 ${w.char_count}字・${w.reading_time_min}分、本文 ${count.char_count}字・${count.reading_time_min}分（本文が欠けていなければ node scripts/update-counts.mjs）`);
+    issues.push(`❌ 字数が本文と合わない: 記録 ${w.char_count}字・${w.reading_time_min}分、本文 ${count.char_count}字・${count.reading_time_min}分（本文が欠けていなければ node scripts/update-counts.mjs）`);
   }
   if (totalRead < totalOrig * 0.5) {
     issues.push(`❌ readable不足: ${totalRead}字 (original: ${totalOrig}字)`);
