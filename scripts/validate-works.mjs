@@ -24,7 +24,7 @@ function expectedRange(charCount, genre) {
   else if (charCount <= 50000) { min = 8; max = 12; }
   else if (charCount <= 100000) { min = 10; max = 15; }
   else { min = 12; max = 16; }
-  if (genre === "詩" || genre === "エッセイ") max += 2;
+  if (genre === "詩・短歌・俳句" || genre === "エッセイ") max += 2;
   return [min, max];
 }
 
@@ -63,6 +63,10 @@ for (const fname of readdirSync(worksDir).filter((f) => f.endsWith(".json"))) {
     for (const f of plFields) {
       if (!(f in p)) issues.push(`❌ Punchline ${p.id || "?"} missing: ${f}`);
     }
+    // 型（src/types/content.ts）で決めた言葉のほかは、おすすめの計算で数えられない
+    if (!["共感", "驚き", "問い"].includes(p.impact_type)) issues.push(`❌ ${p.id} の impact_type「${p.impact_type}」は使えない（共感・驚き・問い）`);
+    const length = Array.from((p.text ?? "").replace(/\s/g, "")).length;
+    if (length < 10 || length > 60) issues.push(`⚠️  ${p.id} が${length}字（目安: 10〜60）`);
   }
   const secFields = ["section_id", "title", "original", "readable", "punchline_ids"];
   for (const s of w.sections) {

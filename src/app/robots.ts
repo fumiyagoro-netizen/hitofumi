@@ -5,7 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/api/", "/data/", "/history", "/favorites", "/bookshelf"],
+      // 自分の記録のページ（/history など）はここで止めない。止めると、ページに書いた noindex を読んでもらえない
+      disallow: ["/api/", "/data/"],
     },
     sitemap: "https://hitofumi.jp/sitemap.xml",
   };

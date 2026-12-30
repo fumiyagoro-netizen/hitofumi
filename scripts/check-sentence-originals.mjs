@@ -1,5 +1,6 @@
 /**
- * 一文に添える原文（src/data/sentence-originals.json）の検査。
+ * 一文と、それに添える原文（src/data/sentence-originals.json）の検査。
+ * - 一文が「読みやすく」（readable）に出てくるか（ルビ・句読点・かぎ・空白の違いは見ない）
  * - 原文が、もとの本文（original）にそのままの字で出てくるか（ルビ・空白・かぎは除いて比べる。終わりの「……」は切った印）
  * - 一文の id があるか。一文と同じ言い回しの、いらない原文が付いていないか
  * - もとの本文にそのままの言い回しでは出てこない一文（読みやすく直した一文）に、原文が付いているか
@@ -32,8 +33,10 @@ for (const file of fs.readdirSync(WORKS).filter((f) => f.endsWith(".json"))) {
   const raw = work.sections.map((s) => s.original).join("\n");
   const source = letters(strip(raw));
   const words = wording(raw);
+  const readable = wording(work.sections.map((s) => s.readable).join("\n"));
   for (const { id, text } of work.punchlines) {
     known.add(id);
+    if (!readable.includes(wording(text))) problems.push(`${id}: 一文が「読みやすく」にない「${text}」`);
     const original = originals[id];
     if (original == null) {
       if (!words.includes(wording(text))) missing.push(id);
