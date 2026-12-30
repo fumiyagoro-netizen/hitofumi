@@ -18,7 +18,7 @@ import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
 import { useMemo, useSyncExternalStore } from "react";
 
 /** 案内から飛んできたとき、上に貼りつく帯に見出しが隠れないようにする */
-const ANCHOR = "scroll-mt-[72px] lg:scroll-mt-[104px]";
+const ANCHOR = "scroll-mt-[calc(72px+var(--safe-top))] lg:scroll-mt-[calc(104px+var(--safe-top))]";
 
 interface Props {
   work: WorkMeta;
@@ -114,7 +114,7 @@ export default function WorkSummaryView({ work, opening, guide, answers, origina
 
       <div className="wrap grid grid-cols-1 gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
         {/* 左: 題名と基本情報 */}
-        <div className="lg:sticky lg:top-[104px] lg:self-start">
+        <div className="lg:sticky lg:top-[calc(104px+var(--safe-top))] lg:self-start">
           <p className="text-[13px] text-mute">
             <Link href={`/genre/${encodeURIComponent(work.genre)}`} className="no-underline underline-offset-4 hover:underline">
               {work.genre}

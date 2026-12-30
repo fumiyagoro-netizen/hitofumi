@@ -63,7 +63,7 @@ export default function AuthorDetailView({ name, info, works }: Props) {
 
       <div className="wrap grid grid-cols-1 gap-12 pt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20 lg:pt-14">
         {/* 左: 名前と基本情報 */}
-        <div className="lg:sticky lg:top-[104px] lg:self-start">
+        <div className="lg:sticky lg:top-[calc(104px+var(--safe-top))] lg:self-start">
           <AuthorImage src={info?.image} name={name} size={96} />
           <h1 className="sentence sentence-display mt-6 text-[38px] font-extrabold leading-[1.3] md:text-[52px] lg:text-[60px] lg:leading-[1.22]">
             <Phrases text={name} />

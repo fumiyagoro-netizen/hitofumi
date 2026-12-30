@@ -443,7 +443,7 @@ function FeedCard({
 
   return (
     <section
-      className="relative flex h-dvh flex-col overflow-hidden bg-ground"
+      className="relative flex h-dvh flex-col overflow-hidden bg-ground pt-[var(--safe-top)]"
       style={{ scrollSnapAlign: "start" }}
       data-punchline-id={pl.id}
       data-work-id={work.work_id}

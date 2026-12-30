@@ -80,6 +80,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   // これがないと env(safe-area-inset-*) がいつも 0 になり、ホーム画面から開いた iPhone で、下のナビが画面の下の横棒に重なる
+  // あると、昔のアイコンから開いた画面は時計の後ろまで広がるので、上の帯は --safe-top（globals.css）の分を空ける
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },

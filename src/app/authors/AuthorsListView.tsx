@@ -100,6 +100,8 @@ export default function AuthorsListView({ authors }: Props) {
   // Track active group on scroll
   useEffect(() => {
     if (!groupedByKana) return;
+    const header = document.querySelector("header");
+    const safeTop = header ? parseFloat(getComputedStyle(header).paddingTop) || 0 : 0;
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -108,7 +110,7 @@ export default function AuthorsListView({ authors }: Props) {
           }
         }
       },
-      { rootMargin: "-100px 0px -60% 0px", threshold: 0 }
+      { rootMargin: `-${Math.round(100 + safeTop)}px 0px -60% 0px`, threshold: 0 }
     );
     for (const g of groupedByKana) {
       const el = groupRefs.current[g.label];
@@ -178,7 +180,7 @@ export default function AuthorsListView({ authors }: Props) {
       {showIndex && (
         <nav
           aria-label="五十音"
-          className="sticky top-14 z-30 mt-4 border-b border-line bg-ground lg:top-[72px]"
+          className="sticky top-[calc(56px+var(--safe-top))] z-30 mt-4 border-b border-line bg-ground lg:top-[calc(72px+var(--safe-top))]"
         >
           <div className="hide-scrollbar overflow-x-auto">
             <div className="wrap flex w-max max-lg:min-w-full gap-1 py-2.5 lg:w-full">
@@ -217,7 +219,7 @@ export default function AuthorsListView({ authors }: Props) {
                 groupRefs.current[group.label] = el;
               }}
               data-group={group.label}
-              className="scroll-mt-[128px] pt-8 first:pt-4 lg:scroll-mt-[152px] lg:pt-12"
+              className="scroll-mt-[calc(128px+var(--safe-top))] pt-8 first:pt-4 lg:scroll-mt-[calc(152px+var(--safe-top))] lg:pt-12"
             >
               <h2 className="mb-1 flex items-baseline gap-2">
                 <span className="font-mincho text-[28px] font-extrabold leading-none lg:text-[34px]">{group.label}</span>

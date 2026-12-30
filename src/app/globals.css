@@ -26,6 +26,10 @@
   --font-mincho: var(--ff-mincho), "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-gothic: var(--ff-latin), var(--ff-gothic), "Hiragino Sans", "Yu Gothic", sans-serif;
 
+  /* 画面の上の時計・カメラの分。2026-12-12 より前にホーム画面へ足したアイコンは、画面が時計の後ろまで広がる設定を覚えたままなので、
+     上に貼りつく帯は、どれもこの分を空ける。ブラウザと、そのあとに足したアイコンでは 0 */
+  --safe-top: env(safe-area-inset-top, 0px);
+
   color-scheme: light;
 }
 

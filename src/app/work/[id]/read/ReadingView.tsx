@@ -942,7 +942,7 @@ export default function ReadingView({ work, originals, nextLists }: Props) {
           style={bookmarkMode ? { WebkitTouchCallout: "none", WebkitUserSelect: "none", touchAction: "none" } : undefined}
         >
           {sections.map((sec, si) => (
-            <section key={sec.section_id} data-section-index={si} className="mb-16 scroll-mt-[124px]">
+            <section key={sec.section_id} data-section-index={si} className="mb-16 scroll-mt-[calc(124px+var(--safe-top))]">
               <div
                 data-section-head
                 className="-mx-2 mb-7 flex items-baseline gap-3 rounded-md border-b border-line px-2 pt-1 pb-3 transition-colors duration-300"
@@ -1312,7 +1312,7 @@ function ReaderTopBar({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-ground">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-ground pt-[var(--safe-top)]">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-1 px-3 lg:gap-2 lg:px-8">
         <BackButton href={`/work/${workId}`} label="作品のページへ" />
         {onOpenToc && (

@@ -103,9 +103,9 @@ export default function OpeningsList({ groups }: { groups: OpeningGroup[] }) {
       </div>
 
       {shown.map((g) => (
-        <section key={g.key} id={g.key} className="wrap scroll-mt-[24px] pt-10 lg:pt-16" aria-labelledby={`${g.key}-heading`}>
+        <section key={g.key} id={g.key} className="wrap scroll-mt-[calc(24px+var(--safe-top))] pt-10 lg:pt-16" aria-labelledby={`${g.key}-heading`}>
           {/* 長い一覧の途中でも、いまどのジャンルかが分かるように、見出しを上に残す */}
-          <div className="sticky top-14 z-10 bg-ground py-3 lg:top-[72px]">
+          <div className="sticky top-[calc(56px+var(--safe-top))] z-10 bg-ground py-3 lg:top-[calc(72px+var(--safe-top))]">
             <h2 id={`${g.key}-heading`} className="text-[20px] font-black leading-[1.35] tracking-[0.02em] lg:text-[26px]">
               {g.title}
             </h2>

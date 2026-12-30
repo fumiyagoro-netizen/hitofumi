@@ -20,7 +20,7 @@ export default function SiteHeader({ right }: Props) {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 bg-ground">
+    <header className="sticky top-0 z-40 bg-ground pt-[var(--safe-top)]">
       <div className="wrap flex h-14 items-center justify-between gap-6 lg:h-[72px]">
         <Link href="/" aria-label="ひとふみ ホーム" className="flex shrink-0 items-center">
           <Logo title="" className="h-[21px] lg:h-[24px]" />

@@ -20,7 +20,7 @@ interface Props {
  */
 export default function DetailHeader({ backHref, backLabel, right }: Props) {
   return (
-    <header className="sticky top-0 z-40 bg-ground">
+    <header className="sticky top-0 z-40 bg-ground pt-[var(--safe-top)]">
       <div className="wrap flex h-14 items-center justify-between lg:h-[72px]">
         <div className="-ml-2 flex items-center gap-3">
           <BackButton href={backHref} label={backLabel} />
