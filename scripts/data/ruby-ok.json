@@ -62,5 +62,10 @@
   { "work": "kojin", "field": "original", "base": "焦燥", "reading": "じ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
   { "work": "koyahijiri", "field": "original", "base": "𢪸", "reading": "も", "kind": "few-kana", "note": "青空文庫では画像の外字。1字に「も」" },
   { "work": "meotozenzai", "field": "original", "base": "自由軒", "reading": "ここ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
-  { "work": "meotozenzai", "field": "original", "base": "実費医院", "reading": "じっぴ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" }
+  { "work": "meotozenzai", "field": "original", "base": "実費医院", "reading": "じっぴ", "kind": "few-kana", "note": "青空文庫の親字（rb）と同じ" },
+  { "work": "kubikazari", "field": "original", "base": "製作", "reading": "で", "kind": "few-kana", "note": "青空文庫のとおり。2字に「で」" },
+  { "work": "kubikazari", "field": "original", "base": "外出", "reading": "で", "kind": "few-kana", "note": "青空文庫のとおり。2字に「で」" },
+  { "work": "kubikazari", "field": "original", "base": "下車", "reading": "お", "kind": "few-kana", "note": "青空文庫のとおり。2字に「お」" },
+  { "work": "kubikazari", "field": "original", "base": "彳立", "reading": "た", "kind": "few-kana", "note": "青空文庫のとおり。2字に「た」" },
+  { "work": "kubikazari", "field": "original", "base": "行立", "reading": "た", "kind": "few-kana", "note": "青空文庫のとおり。2字に「た」" }
 ]

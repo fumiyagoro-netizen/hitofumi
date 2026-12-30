@@ -224,6 +224,8 @@ import natsuNoHanaGuide from "@/data/guides/natsu_no_hana.json";
 import inochiNoShoyaGuide from "@/data/guides/inochi_no_shoya.json";
 import sakuraNoSonoGuide from "@/data/guides/sakura_no_sono.json";
 import danjikiGeininGuide from "@/data/guides/danjiki_geinin.json";
+import donguriGuide from "@/data/guides/donguri.json";
+import kubikazariGuide from "@/data/guides/kubikazari.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -431,6 +433,8 @@ import natsuNoHanaData from "@/data/works/natsu_no_hana.json";
 import inochiNoShoyaData from "@/data/works/inochi_no_shoya.json";
 import sakuraNoSonoData from "@/data/works/sakura_no_sono.json";
 import danjikiGeininData from "@/data/works/danjiki_geinin.json";
+import donguriData from "@/data/works/donguri.json";
+import kubikazariData from "@/data/works/kubikazari.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -640,6 +644,8 @@ const works: Work[] = [
   inochiNoShoyaData as unknown as Work,
   sakuraNoSonoData as unknown as Work,
   danjikiGeininData as unknown as Work,
+  donguriData as unknown as Work,
+  kubikazariData as unknown as Work,
 ];
 
 /**
@@ -875,6 +881,8 @@ const guides: Record<string, WorkGuide> = {
   inochi_no_shoya: inochiNoShoyaGuide as WorkGuide,
   sakura_no_sono: sakuraNoSonoGuide as WorkGuide,
   danjiki_geinin: danjikiGeininGuide as WorkGuide,
+  donguri: donguriGuide as WorkGuide,
+  kubikazari: kubikazariGuide as WorkGuide,
 };
 
 const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;

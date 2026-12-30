@@ -11,6 +11,7 @@ const TRANSLATED = new Set([
   "hojoki_sato",
   "kawaii_onna",
   "kokyo",
+  "kubikazari",
   "kuroneko",
   "kyojin",
   "leonardo",
