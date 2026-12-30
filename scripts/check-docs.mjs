@@ -4,7 +4,7 @@
  *
  * 見るもの:
  * 1. 文書に出てくる名前が、いまもあるか（`src/…` などのファイル、`node scripts/…` の道具、`WorkSummaryView` のような部品や関数）
- * 2. いまあるものが、仕様書に載っているか（ページ、src/data のファイル、scripts の点検の道具、読者の端末に保存する物の名前）
+ * 2. いまあるものが、仕様書に載っているか（ページ、作品ページの区画、src/data のファイルと欄、scripts の点検の道具、読者の端末に保存する物の名前）
  *
  * 文の中身が正しいかまでは見ない。ページや部品を足した・消したのに、文書を直し忘れたときに気づくためのもの。
  * 1つでもあれば、終わりの番号を 1 にして終わる。
@@ -14,7 +14,7 @@ import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SPEC = "docs/SPEC.md";
-const DOCS = [SPEC, "docs/WRITING.md", "docs/PUNCHLINE_RULES.md", "CLAUDE.md", "README.md"].filter((f) => fs.existsSync(path.join(ROOT, f)));
+const DOCS = [SPEC, "docs/WRITING.md", "docs/PUNCHLINE_RULES.md", "docs/GENJI_WORDS.md", "CLAUDE.md", "README.md"].filter((f) => fs.existsSync(path.join(ROOT, f)));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 
 /** フォルダの中のファイルを全部（ROOT からの道で） */
@@ -83,7 +83,7 @@ for (const doc of DOCS) {
 // 2. 仕様書に載っていないもの
 const spec = read(SPEC);
 const missing = (label, list) => {
-  for (const x of list) if (!spec.includes(x)) problems.push(`${SPEC} に載っていない${label}: ${x}`);
+  for (const x of new Set(list)) if (!spec.includes(x)) problems.push(`${SPEC} に載っていない${label}: ${x}`);
 };
 missing(
   "ページ",
@@ -96,6 +96,20 @@ missing(
 missing(
   "点検の道具",
   files.filter((f) => /^scripts\/(check|validate|sync|update)-[^/]+\.mjs$/.test(f)).map((f) => path.basename(f)),
+);
+missing(
+  "作品ページの区画",
+  [...read("src/app/work/[id]/WorkSummaryView.tsx").matchAll(/\{ id: "([a-z]+)", label: "/g)].map((m) => `\`#${m[1]}\``),
+);
+/** src/data のファイルの形。型に欄を足したら、仕様書の「データ」にも書く */
+const types = read("src/types/content.ts");
+missing(
+  "データの欄",
+  ["Punchline", "ReadableSplit", "Section", "WorkMeta", "Work", "WorkGuide", "WorkAnswers", "AuthorInfo", "WorkOpening"].flatMap((name) => {
+    const body = types.match(new RegExp(`export interface ${name}\\b[^{]*\\{([\\s\\S]*?)\\n\\}`))?.[1];
+    if (!body) return [`（型 ${name} が見つからない）`];
+    return [...body.matchAll(/^  (\w+)\??:/gm)].map((m) => `\`${m[1]}\``);
+  }),
 );
 const storage = read("src/lib/storage.ts");
 missing(
