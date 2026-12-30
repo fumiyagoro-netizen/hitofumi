@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-const DISCORD_WEBHOOK_URL =
-  "https://discord.com/api/webhooks/1489904730737217688/Q1tCoo1fHpLlyCIsTePbJZ2hV-q7vXVUpPvCOg1KVdtGf-SBoSdgi-8Ll9DfhQOyDXTL";
+// ご意見（/api/feedback）と同じ送り先。値は Vercel の設定にだけ置き、コードには書かない
+const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
 
 // Simple in-memory rate limiting (per Vercel instance)
 const rateMap = new Map<string, number[]>();
@@ -18,6 +18,11 @@ function isRateLimited(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
+  if (!DISCORD_WEBHOOK_URL) {
+    console.error("DISCORD_WEBHOOK_URL is not set");
+    return NextResponse.json({ error: "送信に失敗しました" }, { status: 500 });
+  }
+
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (isRateLimited(ip)) {
     return NextResponse.json(
