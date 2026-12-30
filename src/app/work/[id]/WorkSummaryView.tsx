@@ -12,7 +12,7 @@ import Phrases from "@/components/Phrases";
 import ShareButton from "@/components/ShareButton";
 import { HAIKEI_HASH } from "@/lib/feed";
 import { sourceName } from "@/lib/genbun";
-import { leadOf, readingTime, readingTimeText } from "@/lib/format";
+import { leadOf, readingTime, readingTimeText, withoutSeriesName } from "@/lib/format";
 import { yearLabel } from "@/lib/year";
 import { shioriSnapshot, subscribeShiori, type Shiori } from "@/lib/storage";
 import { useMemo, useSyncExternalStore } from "react";
@@ -67,7 +67,7 @@ export default function WorkSummaryView({ work, opening, guide, answers, origina
   const endingSentences = work.punchlines.filter((pl) => inEnding.includes(pl.id));
   const sentences = work.punchlines.filter((pl) => bare(pl.text) !== bare(opening?.text) && !inEnding.includes(pl.id));
   const lastSentence = endingSentences.find((pl) => bare(answers?.last?.text)?.includes(bare(pl.text) ?? ""));
-  const noteOf = (pl: Punchline) => answers?.notes?.[pl.id] ?? leadOf(pl.explanation);
+  const noteOf = (pl: Punchline) => withoutSeriesName(answers?.notes?.[pl.id] ?? leadOf(pl.explanation), work.title);
 
   // このページにあるもの（検索から来た人が、知りたい所へすぐ行けるように）
   const contents = [
@@ -220,7 +220,12 @@ export default function WorkSummaryView({ work, opening, guide, answers, origina
 
           {guide?.characters && guide.characters.length > 0 && <Characters characters={guide.characters} />}
 
-          {opening && <OpeningSection opening={opening} source={sourceName(work.work_id)} />}
+          {opening && (
+            <OpeningSection
+              opening={{ ...opening, note: opening.note && withoutSeriesName(opening.note, work.title) }}
+              source={sourceName(work.work_id)}
+            />
+          )}
 
           {sentences.length > 0 && (
             <section id="meigen" className={`mt-16 lg:mt-20 ${ANCHOR}`}>

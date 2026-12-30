@@ -84,5 +84,16 @@ export function leadOf(explanation: string): string {
   return lead;
 }
 
+/**
+ * 「源氏物語（05 若紫）」のような帖のページでは、説明の頭の「『源氏物語』の」を省く。
+ * 同じ言葉が名言の数だけ並ぶため。一文だけのページでは作品名が要るので、省かない
+ */
+export function withoutSeriesName(note: string, title: string): string {
+  const series = title.match(/^(.+?)（\d+ /)?.[1];
+  if (!series) return note;
+  for (const head of [`『${series}』の`, `『${series}』で、`]) if (note.startsWith(head)) return note.slice(head.length);
+  return note;
+}
+
 /** 前の文をひっくり返す言葉 */
 const TURN = /^(けれど|しかし|ところが|だが|でも|ただ、|ただし|それでも|とはいえ|なのに|それなのに|かといって)/;
