@@ -104,6 +104,14 @@ async function toru() {
     const bib = htmlToText((html.match(/<div[^>]*class="bibliographical_information"[\s\S]*?<\/body>/i) || [k > 0 ? full.slice(k) : ""])[0]);
     source = `${u}\n${bib.replace(/\n+/g, " / ")}`;
   }
+  // くり返しの記号を開く（われ／＼ → われわれ、つく／″＼ → つくづく）。サイトの原文には、この記号を残さない
+  text = text.replace(/([^\s（）])([^\s（）])／(″?)＼/g, (m, x, y, voiced) => {
+    if (voiced && !/[か-とは-ほカ-トハ-ホ]/.test(x)) return m;
+    const to = x + y + (voiced ? (x + "\u3099").normalize("NFC") : x) + y;
+    log(`くり返しの記号を開いた: ${m} → ${to}`);
+    return to;
+  });
+  if (/／″?＼/.test(text)) log("確かめる: 開けなかったくり返しの記号がある（moto.txt を手で直す）");
   save("moto.txt", text);
   save("shoshi.txt", source);
   const lines = text.split("\n").filter((x) => x.trim());
