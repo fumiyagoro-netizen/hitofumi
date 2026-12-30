@@ -11,7 +11,7 @@
  *   - 引用は本文と完全一致（空白だけの差は可）、かつ文の切れ目で始まり文の切れ目で終わるものだけを採用する。
  *
  * 1作品あたりの手順:
- *   1. summary / one_line: 点検で wrong / minor のものを、本文全体から作り直す（PROTECT_SUMMARY は対象外）
+ *   1. summary / one_line: 点検で wrong / minor のものを、本文全体から作り直す
  *   2. ひとふみ:
  *      a. 引用が不正確なもの（文の途中で切れている・語句が違う・本文にない）は、本来の一文を本文から正確に引き直す。
  *         60字以内の完結した一文にならなければ差し替え扱い。
@@ -41,8 +41,6 @@ import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
 const MODEL = "claude-opus-5-6";
-// ユーザー本人が書いたあらすじ。作り直さない。
-const PROTECT_SUMMARY = new Set(["kagi"]);
 
 const GRADIENT_PALETTE = {
   怒り: ["#E17055", "#D63031"], 決意: ["#0984E3", "#0652DD"], 孤独: ["#2D3436", "#535C68"],
@@ -371,7 +369,7 @@ async function repairWork(workId) {
   // ---- 1. あらすじ ----
   const sv = verdict.summary?.verdict;
   const ov = verdict.one_line?.verdict;
-  const needSummary = (sv === "wrong" || sv === "minor") && !PROTECT_SUMMARY.has(workId);
+  const needSummary = sv === "wrong" || sv === "minor";
   const needOneLine = ov === "wrong" || ov === "minor";
   if (needSummary || needOneLine) {
     const [min, max] = summaryRange(work.char_count || readable.length);

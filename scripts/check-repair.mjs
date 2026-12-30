@@ -4,7 +4,7 @@
  * git の --base（省略時 HEAD）の作品データと、いまの作品データ・修正ログ・点検結果を突き合わせる。
  *
  * Usage:
- *   node scripts/check-repair.mjs --verdicts <点検結果フォルダ> --logs <修正ログフォルダ> [--skip id1,id2] [--protect kagi] [--base <コミット>]
+ *   node scripts/check-repair.mjs --verdicts <点検結果フォルダ> --logs <修正ログフォルダ> [--skip id1,id2] [--protect id1,id2] [--base <コミット>]
  *
  * 確かめること:
  *   1. 同じ ID が別の一文を指していない（引用の直しで同じ箇所の一文に替えたものは可）
@@ -28,7 +28,7 @@ const arg = (n, d = null) => (args.indexOf(n) >= 0 ? args[args.indexOf(n) + 1] :
 const VD = arg("--verdicts");
 const LD = arg("--logs");
 const SKIP = new Set((arg("--skip") || "").split(",").filter(Boolean));
-const PROTECT = new Set((arg("--protect") || "kagi").split(",").filter(Boolean));
+const PROTECT = new Set((arg("--protect") || "").split(",").filter(Boolean));
 const BASE = arg("--base") || "HEAD";
 
 // ルビの親字を決める｜（src/lib/ruby.tsx の「｜親字（よみ）」）も外して比べる
