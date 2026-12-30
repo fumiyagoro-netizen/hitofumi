@@ -212,6 +212,18 @@ import haruWaBashaGuide from "@/data/guides/haru_wa_basha.json";
 import fukinToUonomachiGuide from "@/data/guides/fukin_to_uonomachi.json";
 import kawaiiOnnaGuide from "@/data/guides/kawaii_onna.json";
 import tsuzumiKurabeGuide from "@/data/guides/tsuzumi_kurabe.json";
+import mojikaGuide from "@/data/guides/mojika.json";
+import otsuberuGuide from "@/data/guides/otsuberu.json";
+import nihonBunkaShikanGuide from "@/data/guides/nihon_bunka_shikan.json";
+import yaneuraGuide from "@/data/guides/yaneura.json";
+import nogikuNoHakaGuide from "@/data/guides/nogiku_no_haka.json";
+import miminashiHoichiGuide from "@/data/guides/miminashi_hoichi.json";
+import kuronekoGuide from "@/data/guides/kuroneko.json";
+import matchUriGuide from "@/data/guides/match_uri.json";
+import natsuNoHanaGuide from "@/data/guides/natsu_no_hana.json";
+import inochiNoShoyaGuide from "@/data/guides/inochi_no_shoya.json";
+import sakuraNoSonoGuide from "@/data/guides/sakura_no_sono.json";
+import danjikiGeininGuide from "@/data/guides/danjiki_geinin.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -407,6 +419,18 @@ import haruWaBashaData from "@/data/works/haru_wa_basha.json";
 import fukinToUonomachiData from "@/data/works/fukin_to_uonomachi.json";
 import kawaiiOnnaData from "@/data/works/kawaii_onna.json";
 import tsuzumiKurabeData from "@/data/works/tsuzumi_kurabe.json";
+import mojikaData from "@/data/works/mojika.json";
+import otsuberuData from "@/data/works/otsuberu.json";
+import nihonBunkaShikanData from "@/data/works/nihon_bunka_shikan.json";
+import yaneuraData from "@/data/works/yaneura.json";
+import nogikuNoHakaData from "@/data/works/nogiku_no_haka.json";
+import miminashiHoichiData from "@/data/works/miminashi_hoichi.json";
+import kuronekoData from "@/data/works/kuroneko.json";
+import matchUriData from "@/data/works/match_uri.json";
+import natsuNoHanaData from "@/data/works/natsu_no_hana.json";
+import inochiNoShoyaData from "@/data/works/inochi_no_shoya.json";
+import sakuraNoSonoData from "@/data/works/sakura_no_sono.json";
+import danjikiGeininData from "@/data/works/danjiki_geinin.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -604,6 +628,18 @@ const works: Work[] = [
   fukinToUonomachiData as unknown as Work,
   kawaiiOnnaData as unknown as Work,
   tsuzumiKurabeData as unknown as Work,
+  mojikaData as unknown as Work,
+  otsuberuData as unknown as Work,
+  nihonBunkaShikanData as unknown as Work,
+  yaneuraData as unknown as Work,
+  nogikuNoHakaData as unknown as Work,
+  miminashiHoichiData as unknown as Work,
+  kuronekoData as unknown as Work,
+  matchUriData as unknown as Work,
+  natsuNoHanaData as unknown as Work,
+  inochiNoShoyaData as unknown as Work,
+  sakuraNoSonoData as unknown as Work,
+  danjikiGeininData as unknown as Work,
 ];
 
 /**
@@ -827,6 +863,18 @@ const guides: Record<string, WorkGuide> = {
   fukin_to_uonomachi: fukinToUonomachiGuide as WorkGuide,
   kawaii_onna: kawaiiOnnaGuide as WorkGuide,
   tsuzumi_kurabe: tsuzumiKurabeGuide as WorkGuide,
+  mojika: mojikaGuide as WorkGuide,
+  otsuberu: otsuberuGuide as WorkGuide,
+  nihon_bunka_shikan: nihonBunkaShikanGuide as WorkGuide,
+  yaneura: yaneuraGuide as WorkGuide,
+  nogiku_no_haka: nogikuNoHakaGuide as WorkGuide,
+  miminashi_hoichi: miminashiHoichiGuide as WorkGuide,
+  kuroneko: kuronekoGuide as WorkGuide,
+  match_uri: matchUriGuide as WorkGuide,
+  natsu_no_hana: natsuNoHanaGuide as WorkGuide,
+  inochi_no_shoya: inochiNoShoyaGuide as WorkGuide,
+  sakura_no_sono: sakuraNoSonoGuide as WorkGuide,
+  danjiki_geinin: danjikiGeininGuide as WorkGuide,
 };
 
 const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;
