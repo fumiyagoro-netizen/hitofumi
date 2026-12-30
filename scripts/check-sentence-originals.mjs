@@ -19,8 +19,8 @@ const READING = "ぁ-んァ-ヺー、・ゝゞヽヾ";
 const RUBY = new RegExp(`｜([^｜（）\\n]{1,20})（[${READING}]+）|([${KANJI}]{1,15})（[${READING}]+）`, "g");
 const strip = (text) => text.replace(RUBY, (_, marked, plain) => marked ?? plain);
 const letters = (text) => text.replace(/[\s　「」『』（）]/g, "");
-/** 言い回しだけを比べるための字（句読点・かぎ・空白を除く） */
-const wording = (text) => strip(text).replace(/[\s、。，．・！？!?…―—「」『』]/g, "");
+/** 言い回しだけを比べるための字（句読点・かぎ・空白と、｛１３｝のような注の番号を除く） */
+const wording = (text) => strip(text).replace(/｛[０-９]+｝/g, "").replace(/[\s、。，．・！？!?…―—「」『』]/g, "");
 
 const problems = [];
 const missing = [];
