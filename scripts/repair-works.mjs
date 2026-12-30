@@ -40,7 +40,7 @@ import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WORKS_DIR = join(__dirname, "../src/data/works");
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-opus-5-6";
 // ユーザー本人が書いたあらすじ。作り直さない。
 const PROTECT_SUMMARY = new Set(["kagi"]);
 

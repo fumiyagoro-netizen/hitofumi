@@ -8,10 +8,8 @@
 ### 生成スクリプト
 
 ```bash
-# 新規作品追加時（パンチライン含む全工程）
-ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs \
-  --url "https://www.aozora.gr.jp/cards/XXXXXX/cardXXX.html" \
-  --id work_id
+# 新規作品追加時（原文の取り込みと config.json は先に済ませる。docs/SPEC.md §16.8）
+ANTHROPIC_API_KEY=sk-... node scripts/add-work.mjs ichibun --id work_id
 
 # 全作品のパンチラインを再生成（超長編は自動で2段階方式）
 ANTHROPIC_API_KEY=sk-... node scripts/regenerate-all-punchlines.mjs
@@ -22,6 +20,9 @@ ANTHROPIC_API_KEY=sk-... node scripts/regenerate-all-punchlines.mjs --only work_
 # 超長編作品（15万字超）のみ再生成
 ANTHROPIC_API_KEY=sk-... node scripts/regenerate-long-punchlines.mjs
 ```
+
+> 新しい作品の依頼の文は `scripts/lib/work-prompts.mjs`、検査は `scripts/lib/work-checks.mjs`。
+> `regenerate-*` のスクリプトは前の決まり（「〜なんだよね」調など）の依頼の文のままなので、使う前に直すこと。
 
 ---
 
@@ -48,6 +49,7 @@ ANTHROPIC_API_KEY=sk-... node scripts/regenerate-long-punchlines.mjs
 
 ### 優先条件（なるべく満たす）
 
+- その作品でいちばん有名な言葉は、必ず入れる（探しに来る人がいる）
 - 作品内の位置が偏らない（序盤・中盤・終盤からバランスよく）
 - `impact_type` が偏らない（共感・驚き・問い を混ぜる）
 - 感情の種類が多様になる（希望ばかり、絶望ばかりにしない）
@@ -59,7 +61,7 @@ ANTHROPIC_API_KEY=sk-... node scripts/regenerate-long-punchlines.mjs
 - 人名や敬称が多すぎて文脈なしでは意味不明な文
 - 単なる状況説明（「源氏は○○へ行った」のような）
 - 和歌と散文の混在（和歌を使うなら和歌だけを抜き出す）
-- 有名すぎて手垢がついた引用は **あえて1個まで**。それより隠れた名文を優先
+- 結末や、謎の答えがわかってしまう文
 - ルビ・注釈がないと意味が取れないもの
 
 ## 3. 作品あたりのひとふみ目安数
@@ -88,42 +90,20 @@ ANTHROPIC_API_KEY=sk-... node scripts/regenerate-long-punchlines.mjs
 
 ## 5. 付帯テキストのルール
 
+作品を知らない人が、一文の意味をわかるために付ける。文章や作者をほめない。教訓や「今の私たちにも」のような当てはめを書かない。本文にないことを書かない。
+
 | フィールド | ルール |
 |------------|--------|
-| **explanation** | 150字以内。敬語不要、カジュアルな口調で。「〜なんだよね」調 |
-| **hook** | 40字以内。次を読みたくなる一文 |
-| **emotion** | 単語1個（例: 恋慕, 哀愁, 無常, 覚悟, 嫉妬, 孤独, 慈愛, 切なさ, 希望） |
-| **situation** | 「〜とき」で終わる。読者がいつこの言葉に出会うべきかを示す |
-| **context_hint** | 80字以内。その一文が登場するシーンの説明 |
+| **explanation** | 80〜150字、「です・ます」。1つめの文（50字まで）で、だれが・どんな場面で言っているのかを言う。むずかしい言葉の意味を言う。結末は言わない。頭に作品名を書かない |
+| **hook** | 20〜45字。説明に書かなかった、同じ場面の具体的な事実を1つ。「。」で終わる言い切り。問いかけにしない |
+| **emotion** | 決まった札から1つ（`work-prompts.mjs` の `EMOTIONS`） |
+| **situation** | 「〜とき」で終わる10〜28字。この一文に出会ってほしい、だれにでもある具体的な場面 |
+| **context_hint** | 20〜60字（上限80字）。どんな場面の言葉か |
+| **使わない言葉** | 刺さる・まさに・深い洞察・考えさせられる・衝撃・現代の・不朽・感動的・必読 など（`NG_WORDS`） |
 
-## 6. API プロンプト
+## 6. API への依頼と検査
 
-パンチライン生成時に Claude API へ送るプロンプトの仕様。
-
-### システムプロンプト
-
-サービスの目的・ターゲット・選定基準を含む。要点:
-- 「ひとふみ」のパンチライン選定AIとして振る舞わせる
-- サービス概要: 名作文学の一文から読書体験へつなげるアプリ
-- ターゲット: 10〜30代の読書初心者、スマホでSNSのようにスクロールしている
-- 良いパンチラインの4パターン:
-  1. 「え、どういうこと？」— 意外性
-  2. 「わかる、これ自分のことだ」— 共感
-  3. 「こんな表現があるのか」— 表現力
-  4. 「この人、何があったんだろう」— 好奇心
-- 文字数: 20〜60字厳守
-- readableテキスト内の正確な引用であること
-- 文学的価値ではなく**初見のインパクト**で選ぶ
-
-### ユーザープロンプト
-
-- 作品のreadableテキスト（全文）を渡す
-- 作品情報（ジャンル・時代・あらすじ）を含める
-- 文字数に応じた目安数を指定
-- JSON形式で `text`, `emotion`, `situation`, `impact_type`, `position`, `context_hint`, `explanation`, `hook` を返させる
-
-### バリデーション（スクリプト側で実施）
-
-- 60字超 → スキップ
-- 10字未満 → スキップ
-- readableテキスト内に存在しない引用 → スキップ（部分一致チェックあり）
+- 依頼の文は `scripts/lib/work-prompts.mjs` の `ichibunPrompt`。「読みやすく」と原文の全文を、同じ段落の番号を付けて渡す。一文・原文の同じ所・説明・付帯の項目を、1回で返してもらう（形は JSON スキーマで決める）
+- 返ってきたものは `scripts/lib/work-checks.mjs` の `checkIchibun` で見る。字数、その段落に一字も違わずあるか、段落の重なり、数、impact_type のそろい、説明とhookの長さ、使わない言葉
+- 外れた所があれば、**理由を添えて頼み直す**（最初の1回をふくめて4回まで）。それでも残ったものは `ichibun-miru.json` に出るので、見て決める
+- 15万字を超える作品は、全文を1回で渡せる長さか（モデルの入力の上限）を先に確かめる
