@@ -19,14 +19,14 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import ts from "typescript";
+import { mustBeWorks, takeRef } from "./lib/args.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const args = process.argv.slice(2);
-const refAt = args.indexOf("--ref");
-const ref = refAt >= 0 ? args.splice(refAt, 2)[1] : "HEAD";
+const ref = takeRef(args);
 const git = (...a) => execFileSync("git", a, { cwd: root, maxBuffer: 1e9, stdio: ["ignore", "pipe", "ignore"] }).toString();
 const ids = args.length
-  ? args
+  ? mustBeWorks(args)
   : git("diff", "--name-only", ref, "--", "src/data/works").split("\n").filter((f) => f.endsWith(".json")).map((f) => path.basename(f, ".json"));
 
 /** 1 作品・1 本文あたりに試す数 */

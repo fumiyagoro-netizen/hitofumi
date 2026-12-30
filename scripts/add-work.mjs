@@ -33,7 +33,7 @@ import { fileURLToPath } from "url";
 import { cleanAozoraNotes, extractMainText, htmlToText } from "./lib/aozora-html.mjs";
 import { generateJson } from "./lib/claude-api.mjs";
 import { syncPunchlineIds } from "./lib/punchline-sections.mjs";
-import { bare, checkArasuji, checkIchibun, checkYomi, plain, punchlineRange } from "./lib/work-checks.mjs";
+import { bare, checkArasuji, checkIchibun, checkYomi, counts, plain, punchlineRange } from "./lib/work-checks.mjs";
 import * as P from "./lib/work-prompts.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -279,7 +279,7 @@ async function yomi() {
 }
 
 const numbered = (units, key) => units.filter((u) => !u.mark).map((u) => `【${u.n}】${u[key]}`).join("\n");
-const charCount = (units) => units.reduce((a, u) => a + plain(u.original).replace(/\s/g, "").length, 0);
+const charCount = (units) => counts(units.map((u) => u.original)).char_count;
 
 async function ichibun() {
   const cfg = load("config.json");
@@ -349,7 +349,8 @@ function kumu() {
       punchline_ids: [],
     };
   });
-  const n = charCount(units);
+  // 字数と時間は、組み上がった章から数える（update-counts.mjs と同じ）
+  const total = counts(sections.map((s) => s.original));
   const work = {
     work_id: id,
     title: cfg.title,
@@ -357,8 +358,8 @@ function kumu() {
     year: cfg.year,
     genre: cfg.genre,
     tags: cfg.tags ?? s.tags,
-    reading_time_min: Math.max(1, Math.round(n / 400)),
-    char_count: n,
+    reading_time_min: total.reading_time_min,
+    char_count: total.char_count,
     one_line: s.one_line,
     summary: s.summary,
     gradient: color(main),
@@ -385,7 +386,7 @@ function kumu() {
     if (plain(p.original) !== p.text) originals[work.punchlines[i].id] = plain(p.original);
   });
   save("sentence-originals.json", originals);
-  log(`組み立てた: ${n}字、${work.reading_time_min}分、${sections.length}章、一文${list.length}`);
+  log(`組み立てた: ${work.char_count}字、${work.reading_time_min}分、${sections.length}章、一文${list.length}`);
   if (args.includes("--write")) {
     const out = join(WORKS_DIR, `${id}.json`);
     if (existsSync(out) && !args.includes("--uwagaki")) throw new Error(`${out} はもうある（上書きするなら --uwagaki）`);

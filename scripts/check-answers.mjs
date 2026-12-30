@@ -12,12 +12,13 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { mustBeWorks } from "./lib/args.mjs";
 import { dropRubyMarks } from "./lib/ruby-marks.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const read = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 const answers = read("src/data/answers.json");
-const only = process.argv.slice(2);
+const only = mustBeWorks(process.argv.slice(2));
 
 // 比べるときは、ふりがな・空白・ダッシュの違いと、引用の中の『』と「」の違いを無視する（check-guides.mjs と同じ）
 const norm = (s) =>

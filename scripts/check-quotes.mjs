@@ -6,14 +6,17 @@
  * 引用は、ほかの作品の本文から引いていることもある。前の版ではどこかの作品の本文にあったのに、
  * いまはどの作品にもないものを出す（check-guides.mjs は読みどころの中の、その作品の引用だけを見る）。
  *
- * 使い方: node scripts/check-quotes.mjs [前の版。省略時 HEAD]
+ * 使い方: node scripts/check-quotes.mjs [--ref <前の版。省略時 HEAD>]
+ *   `--ref` を省いて、版だけを渡してもよい。
  * 消えた引用があれば終了コード 1 で終わる。
  */
 import fs from "node:fs";
 import path from "node:path";
 import cp from "node:child_process";
+import { mustBeRef, takeRef } from "./lib/args.mjs";
 process.chdir(path.resolve(path.dirname(new URL(import.meta.url).pathname), ".."));
-const REF = process.argv[2] || "HEAD";
+const args = process.argv.slice(2);
+const REF = args[0] && !args.includes("--ref") ? mustBeRef(args[0]) : takeRef(args);
 const n = (s) => s.replace(/（[ぁ-んァ-ヶー]+）|｜/g, "");
 const cut = (x) => x.replace(/。$/, "");
 const ids = fs.readdirSync("src/data/works").filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));

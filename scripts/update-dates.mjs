@@ -95,6 +95,10 @@ function fromHistory(now) {
 }
 
 const mode = process.argv[2];
+if (mode && !["--check", "--init"].includes(mode)) {
+  console.error(`✗ 知らない言葉: ${mode}（使えるのは --check と --init だけ。何も付けないと書きかえる）`);
+  process.exit(1);
+}
 const now = current();
 const saved = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
 const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });

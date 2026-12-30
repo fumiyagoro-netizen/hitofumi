@@ -21,6 +21,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { mustBeWorks } from "./lib/args.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const worksDir = join(__dirname, "../src/data/works");
@@ -31,6 +32,7 @@ const showOriginal = args.includes("--original");
 const jsonIdx = args.indexOf("--json");
 const jsonOut = jsonIdx >= 0 ? args[jsonIdx + 1] : null;
 const target = args.find((a, i) => !a.startsWith("--") && !(jsonIdx >= 0 && i === jsonIdx + 1)) || null;
+if (target) mustBeWorks([target]);
 
 // src/lib/ruby.tsx と同じ決まり（印つき・印なし）
 const KANJI = "一-鿿㐀-䶿豈-﫿";
@@ -201,3 +203,5 @@ for (const x of show) {
   console.log(`${x.work}\t${x.field}\t§${x.si} 行${x.li}\t${x.kind}\t${x.base}（${x.reading}）\t${x.note}\t…${x.context}…`);
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(found, null, 1));
+// 疑わしいルビが残っていれば、終わりの番号を 1 にする（正しいと確かめたものは ruby-ok.json に入れる）
+if (show.length) process.exitCode = 1;

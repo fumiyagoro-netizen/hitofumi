@@ -11,11 +11,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { takeRef } from "./lib/args.mjs";
 
 const args = process.argv.slice(2);
-const at = args.indexOf("--ref");
-const ref = at >= 0 ? args.splice(at, 2)[1] : "HEAD";
-if (!args.length || !ref) {
+const ref = takeRef(args);
+if (!args.length) {
   console.log("使い方: node scripts/show-changes.mjs [--ref <コミット>] <work_id>…");
   process.exit(1);
 }

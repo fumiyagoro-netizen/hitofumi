@@ -5,17 +5,19 @@
  *
  * 使い方:
  *   node scripts/validate-works.mjs           # 全作品チェック
- *   node scripts/validate-works.mjs yaginouta # 指定作品のみ
+ *   node scripts/validate-works.mjs yaginouta # 指定作品のみ（いくつでも）
  */
 
 import { readFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { mustBeWorks } from "./lib/args.mjs";
 import { checkPunchlineIds } from "./lib/punchline-sections.mjs";
+import { counts } from "./lib/work-checks.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const worksDir = join(__dirname, "../src/data/works");
-const target = process.argv[2] || null;
+const targets = mustBeWorks(process.argv.slice(2));
 
 function expectedRange(charCount, genre) {
   let min, max;
@@ -36,16 +38,16 @@ let hasError = false;
 
 for (const fname of readdirSync(worksDir).filter((f) => f.endsWith(".json"))) {
   const w = JSON.parse(readFileSync(join(worksDir, fname), "utf-8"));
-  if (target && w.work_id !== target) continue;
+  if (targets.length && !targets.includes(w.work_id)) continue;
 
   const issues = [];
 
-  // 1. セクション全文カバー率（最重要）
+  // 1. 本文の欠け（最重要）。字数の記録と、いまの本文の字数がちがえば、本文が落ちたか、直したあとに数え直していない
   const totalOrig = w.sections.reduce((s, sec) => s + (sec.original?.length || 0), 0);
   const totalRead = w.sections.reduce((s, sec) => s + (sec.readable?.length || 0), 0);
-  const ratio = totalOrig / w.char_count;
-  if (ratio < 0.8) {
-    issues.push(`❌ セクション全文不足: ${(ratio * 100).toFixed(1)}% (${totalOrig}字/${w.char_count}字)`);
+  const count = counts(w.sections.map((s) => s.original));
+  if (count.char_count !== w.char_count || count.reading_time_min !== w.reading_time_min) {
+    issues.push(`⚠️  字数が本文と合わない: 記録 ${w.char_count}字・${w.reading_time_min}分、本文 ${count.char_count}字・${count.reading_time_min}分（本文が欠けていなければ node scripts/update-counts.mjs）`);
   }
   if (totalRead < totalOrig * 0.5) {
     issues.push(`❌ readable不足: ${totalRead}字 (original: ${totalOrig}字)`);
@@ -96,7 +98,7 @@ for (const fname of readdirSync(worksDir).filter((f) => f.endsWith(".json"))) {
   if (positions.filter((p) => p === "ラスト").length > 1) issues.push(`❌ ラストが複数`);
 
   if (issues.length > 0) {
-    console.log(`\n📖 ${w.title}（${w.work_id}）— カバー率: ${(ratio * 100).toFixed(1)}%`);
+    console.log(`\n📖 ${w.title}（${w.work_id}）`);
     for (const i of issues) console.log(`  ${i}`);
     if (issues.some((i) => i.startsWith("❌"))) hasError = true;
   }

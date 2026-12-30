@@ -12,13 +12,14 @@
 import { readFileSync, writeFileSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { mustBeWorks } from "./lib/args.mjs";
 import { syncPunchlineIds, checkPunchlineIds } from "./lib/punchline-sections.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const worksDir = join(__dirname, "../src/data/works");
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
-const only = args.filter((a) => !a.startsWith("--"));
+const only = mustBeWorks(args.filter((a) => !a.startsWith("--")));
 
 let changedWorks = 0;
 let moved = 0;

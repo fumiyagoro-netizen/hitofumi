@@ -6,6 +6,11 @@ const RUBY = /（[ぁ-んァ-ヺー、・ゝゞヽヾ\s]+）/g;
 export const plain = (t) => (t ?? "").replace(RUBY, "").replace(/｜/g, "");
 /** 説明のかっこも外した、字数を比べるための形 */
 export const bare = (t) => plain(t).replace(/（[^（）]{1,40}）/g, "").replace(/\s/g, "");
+/** 作品の字数（ルビの読みと空白を除く）と、読む時間（1分に400字）。もとの本文を章や段落ごとに並べて渡す */
+export function counts(originals) {
+  const char_count = originals.reduce((a, t) => a + plain(t).replace(/\s/g, "").length, 0);
+  return { char_count, reading_time_min: Math.max(1, Math.round(char_count / 400)) };
+}
 const loose = (t) => plain(t).replace(/[\s「」『』]/g, "");
 
 const OLD_KANA = /[ゐゑヰヱゝゞヽヾ]|／[＼″]|ませう|でせう|だらう|思ふ|云ふ|言ふ|やうに|さうして/;
