@@ -201,6 +201,17 @@ import gakumonGuide from "@/data/guides/gakumon.json";
 import waldenGuide from "@/data/guides/walden.json";
 import aiGuide from "@/data/guides/ai.json";
 import jikeiGuide from "@/data/guides/jikei.json";
+import hojokiGuide from "@/data/guides/hojoki.json";
+import hojokiSatoGuide from "@/data/guides/hojoki_sato.json";
+import bindumeJigokuGuide from "@/data/guides/bindume_jigoku.json";
+import ineiRaisanGuide from "@/data/guides/inei_raisan.json";
+import sensouSekininshaGuide from "@/data/guides/sensou_sekininsha.json";
+import natsuNoSouretsuGuide from "@/data/guides/natsu_no_souretsu.json";
+import yukionnaGuide from "@/data/guides/yukionna.json";
+import haruWaBashaGuide from "@/data/guides/haru_wa_basha.json";
+import fukinToUonomachiGuide from "@/data/guides/fukin_to_uonomachi.json";
+import kawaiiOnnaGuide from "@/data/guides/kawaii_onna.json";
+import tsuzumiKurabeGuide from "@/data/guides/tsuzumi_kurabe.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -385,6 +396,17 @@ import nigorieData from "@/data/works/nigorie.json";
 import jusanyaData from "@/data/works/jusanya.json";
 import sakuranokinoshitaData from "@/data/works/sakuranokinoshita.json";
 import riryoData from "@/data/works/riryo.json";
+import hojokiData from "@/data/works/hojoki.json";
+import hojokiSatoData from "@/data/works/hojoki_sato.json";
+import bindumeJigokuData from "@/data/works/bindume_jigoku.json";
+import ineiRaisanData from "@/data/works/inei_raisan.json";
+import sensouSekininshaData from "@/data/works/sensou_sekininsha.json";
+import natsuNoSouretsuData from "@/data/works/natsu_no_souretsu.json";
+import yukionnaData from "@/data/works/yukionna.json";
+import haruWaBashaData from "@/data/works/haru_wa_basha.json";
+import fukinToUonomachiData from "@/data/works/fukin_to_uonomachi.json";
+import kawaiiOnnaData from "@/data/works/kawaii_onna.json";
+import tsuzumiKurabeData from "@/data/works/tsuzumi_kurabe.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -571,6 +593,17 @@ const works: Work[] = [
   jusanyaData as unknown as Work,
   sakuranokinoshitaData as unknown as Work,
   riryoData as unknown as Work,
+  hojokiData as unknown as Work,
+  hojokiSatoData as unknown as Work,
+  bindumeJigokuData as unknown as Work,
+  ineiRaisanData as unknown as Work,
+  sensouSekininshaData as unknown as Work,
+  natsuNoSouretsuData as unknown as Work,
+  yukionnaData as unknown as Work,
+  haruWaBashaData as unknown as Work,
+  fukinToUonomachiData as unknown as Work,
+  kawaiiOnnaData as unknown as Work,
+  tsuzumiKurabeData as unknown as Work,
 ];
 
 /**
@@ -783,6 +816,17 @@ const guides: Record<string, WorkGuide> = {
   walden: waldenGuide as WorkGuide,
   ai: aiGuide as WorkGuide,
   jikei: jikeiGuide as WorkGuide,
+  hojoki: hojokiGuide as WorkGuide,
+  hojoki_sato: hojokiSatoGuide as WorkGuide,
+  bindume_jigoku: bindumeJigokuGuide as WorkGuide,
+  inei_raisan: ineiRaisanGuide as WorkGuide,
+  sensou_sekininsha: sensouSekininshaGuide as WorkGuide,
+  natsu_no_souretsu: natsuNoSouretsuGuide as WorkGuide,
+  yukionna: yukionnaGuide as WorkGuide,
+  haru_wa_basha: haruWaBashaGuide as WorkGuide,
+  fukin_to_uonomachi: fukinToUonomachiGuide as WorkGuide,
+  kawaii_onna: kawaiiOnnaGuide as WorkGuide,
+  tsuzumi_kurabe: tsuzumiKurabeGuide as WorkGuide,
 };
 
 const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;

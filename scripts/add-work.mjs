@@ -381,9 +381,10 @@ function kumu() {
   if (sync.unlocated.length || sync.partial.length || sync.fromOriginal.length) throw new Error(`本文で見つからない一文: ${[...sync.unlocated, ...sync.partial, ...sync.fromOriginal].join(", ")}`);
   save(`${id}.json`, work);
   // 言い回しが原文と違う一文は、原文も画面に出す（src/data/sentence-originals.json に入れる形）
+  const wording = (t) => plain(t).replace(/[\s、。，．・！？!?…―—「」『』]/g, "");
   const originals = {};
   list.forEach((p, i) => {
-    if (plain(p.original) !== p.text) originals[work.punchlines[i].id] = plain(p.original);
+    if (wording(p.original) !== wording(p.text)) originals[work.punchlines[i].id] = plain(p.original);
   });
   save("sentence-originals.json", originals);
   log(`組み立てた: ${work.char_count}字、${work.reading_time_min}分、${sections.length}章、一文${list.length}`);

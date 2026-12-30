@@ -7,6 +7,8 @@ const TRANSLATED = new Set([
   "cha",
   "faust",
   "henshin",
+  "hojoki_sato",
+  "kawaii_onna",
   "kokyo",
   "kyojin",
   "leonardo",
@@ -17,6 +19,7 @@ const TRANSLATED = new Set([
   "tsumitobatsu",
   "usher",
   "walden",
+  "yukionna",
 ]);
 
 const isGenji = (workId: string) => workId.startsWith("genji_");
