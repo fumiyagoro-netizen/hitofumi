@@ -55,7 +55,10 @@ export async function generateText(client, { system, messages, maxTokens = 4096,
 export async function generateJson(client, params) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return JSON.parse(await generateText(client, params));
+      const text = await generateText(client, params);
+      // まれに、1字だけ文字化け（U+FFFD）して届く。送り直せば直る
+      if (text.includes("\uFFFD")) throw new Error("文字化けした字がまじりました");
+      return JSON.parse(text);
     } catch (e) {
       if ([400, 401, 403].includes(e.status) || attempt >= 2) throw e;
       console.log(`    [!] 送り直します（${e.message.split("\n")[0].slice(0, 120)}）`);

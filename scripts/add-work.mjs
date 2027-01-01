@@ -18,7 +18,8 @@
  *
  * toru のあと、置き場に config.json を書く（人が原文を読んで決める。API に推測させない）:
  *   { "title", "author", "year", "genre",           題・作者・発表年・ジャンル（小説／童話／エッセイ／評論・思想／詩・短歌・俳句／戯曲）
- *     "te": "karui" | "futsu" | "kobun",            手の入れ方（work-prompts.mjs の TE）
+ *     "te": "karui" | "futsu" | "kobun" | "shi",    手の入れ方（work-prompts.mjs の TE）。shi は詩集で、行と連の切れ目を原文のまま組む
+ *     "heads": ["春の岬", …],                       詩の題の行。出てくる順に全部書く。「## 」の小見出しになる（shi だけ）
  *     "sections": [{ "from": 段落の番号（または段落の頭の文字）, "title": "章の題" }],
  *     "drop": ["外す行の頭"],                        本文でない行（題・作者・訳注の一覧など）
  *     "marks": ["一", "○", "訳注"],                 「原文」にだけ残す、番号・見出し・注の行（1字はその行全体、2字からは行の頭で合わせる）
@@ -132,11 +133,17 @@ async function wakeru() {
   text = text.replace(/（([ぁ-んァ-ヺー]+(?:[ \u3000]+[ぁ-んァ-ヺー]*)+)）/g, (_, r) => `（${r.replace(/[ \u3000]/g, "")}）`);
   if (cfg.splitAt) text = text.split(cfg.splitAt).join(`${cfg.splitAt}\n`);
   const drop = [...(cfg.drop ?? [])];
+  const verse = cfg.te === "shi";
+  const heads = [...(cfg.heads ?? [])];
   const paras = [];
   let dropping = false;
+  let blank = 0;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line) {
+      blank++;
+      continue;
+    }
     if (cfg.dropFrom && line.startsWith(cfg.dropFrom)) dropping = true;
     const d = drop.findIndex((x) => line.startsWith(x));
     if (dropping) continue;
@@ -144,8 +151,19 @@ async function wakeru() {
       drop.splice(d, 1);
       continue;
     }
-    paras.push({ p: paras.length + 1, text: line });
+    const para = { p: paras.length + 1, text: line };
+    if (verse) {
+      // 青空文庫の HTML では、行のあいだの空行が1つ、連の切れ目の空行が3つ以上になる
+      if (heads.length && line === heads[0]) {
+        heads.shift();
+        para.head = true;
+      }
+      para.gap = para.head || paras.at(-1)?.head || blank >= 3;
+    }
+    blank = 0;
+    paras.push(para);
   }
+  if (heads.length) throw new Error(`詩の題の行が見つからない: ${heads[0]}`);
   if (drop.length) throw new Error(`drop の行が見つからない: ${drop.join(" / ")}`);
 
   // 長い段落を分ける
@@ -189,7 +207,9 @@ async function wakeru() {
       units.push({ n: units.length + 1, p: para.p, original: para.text, mark: true });
       continue;
     }
-    for (const part of cutsOf.get(para.p) ?? [para.text]) units.push({ n: units.length + 1, p: para.p, original: part.trim() });
+    for (const part of cutsOf.get(para.p) ?? [para.text]) {
+      units.push({ n: units.length + 1, p: para.p, original: part.trim(), ...(verse && { gap: para.gap, head: para.head }) });
+    }
   }
   // 章
   let s = -1;
@@ -247,7 +267,7 @@ async function yomi() {
   const chunks = bySection.flatMap((us) => chunkBy(us, CHUNK));
   const bad = [];
   // 場面の切れ目の印だけの行は、そのまま写す
-  for (const u of body) if (/^[＊*×○◇☆…・\s]+$/.test(u.original)) u.readable = u.original;
+  for (const u of body) if (/^[＊*×○◇☆★…・\s]+$/.test(u.original)) u.readable = u.original;
   for (const [ci, chunk] of chunks.entries()) {
     if (chunk.every((u) => u.readable)) continue;
     const i0 = body.indexOf(chunk[0]);
@@ -348,6 +368,11 @@ function kumu() {
       const last = paras.at(-1);
       if (last && last.p === u.p && !cfg.splitOriginal) last.text += u.original;
       else paras.push({ p: u.p, text: u.original });
+    }
+    if (cfg.te === "shi") {
+      // 詩は行を続けて組み、連と連、題と本文のあいだだけをあける
+      const set = (key) => us.map((u, k) => (k ? (u.gap ? "\n\n" : "\n") : "") + (u.head ? "## " : "") + u[key]).join("");
+      return { section_id: i + 1, title: sec.title, original: (i ? "" : head) + set("original"), readable: (i ? "" : head) + set("readable"), punchline_ids: [] };
     }
     return {
       section_id: i + 1,

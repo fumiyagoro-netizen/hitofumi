@@ -67,5 +67,10 @@
   { "work": "kubikazari", "field": "original", "base": "外出", "reading": "で", "kind": "few-kana", "note": "青空文庫のとおり。2字に「で」" },
   { "work": "kubikazari", "field": "original", "base": "下車", "reading": "お", "kind": "few-kana", "note": "青空文庫のとおり。2字に「お」" },
   { "work": "kubikazari", "field": "original", "base": "彳立", "reading": "た", "kind": "few-kana", "note": "青空文庫のとおり。2字に「た」" },
-  { "work": "kubikazari", "field": "original", "base": "行立", "reading": "た", "kind": "few-kana", "note": "青空文庫のとおり。2字に「た」" }
+  { "work": "kubikazari", "field": "original", "base": "行立", "reading": "た", "kind": "few-kana", "note": "青空文庫のとおり。2字に「た」" },
+  { "work": "nametokoyama", "field": "readable", "base": "菩提樹", "reading": "マダ", "kind": "few-kana", "note": "青空文庫のとおり" },
+  { "work": "nametokoyama", "field": "original", "base": "菩提樹", "reading": "マダ", "kind": "few-kana", "note": "青空文庫のとおり" },
+  { "work": "tosa_nikki", "field": "readable", "base": "老海鼠", "reading": "ほや", "kind": "few-kana", "note": "熟字訓。3字で「ほや」" },
+  { "work": "otsugomori", "field": "original", "base": "破落戸", "reading": "ごろ", "kind": "few-kana", "note": "青空文庫のとおり" },
+  { "work": "otsugomori", "field": "original", "base": "此放蕩子", "reading": "これ", "kind": "few-kana", "note": "青空文庫のとおり" }
 ]

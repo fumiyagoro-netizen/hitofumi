@@ -5,6 +5,7 @@
  * - 作品がサイトにあるか。ひとことの答え（brief）と疑問が、決めた長さと形か
  * - 答え・説明の中の「」で囲んだ引用（8字以上）が、その作品の本文にあるか
  * - 最後の一文（last）が、最後の章の「読みやすく」に、添えた原文が、もとの本文にあるか
+ *   （本文に添えた20字までのかっこ書き＝言葉の説明やト書きは、抜いて引いてよい）
  * - notes と inEnding の id の一文が、いまもあるか。inEnding を持つ作品に「結末まで」の欄があるか
  *
  * 使い方: node scripts/check-answers.mjs [work_id …]
@@ -28,6 +29,8 @@ const norm = (s) =>
     .replace(/[―—─]/g, "―")
     .replace(/『/g, "「")
     .replace(/』/g, "」");
+// 最後の一文は、本文に添えた短いかっこ書き（言葉の説明・ト書き）を抜いて引いてよい
+const plain = (s) => norm(s).replace(/（[^（）]{1,20}）/g, "");
 const quotes = (s) => [...s.matchAll(/「([^「」]+)」/g)].map((m) => m[1]).filter((q) => norm(q).length >= 8);
 // 字数は、ふりがなを数えない
 const len = (s) => Array.from(dropRubyMarks(s).replace(/（[ぁ-んァ-ヶー・]{1,20}）/g, "")).length;
@@ -60,8 +63,8 @@ for (const id of ids) {
   });
   if (a.last) {
     const end = w.sections.at(-1);
-    if (!norm(end.readable).includes(norm(a.last.text))) say("last が、最後の章の「読みやすく」にない");
-    if (a.last.original && !norm(end.original).includes(norm(a.last.original))) say("last の original が、最後の章のもとの本文にない");
+    if (!norm(end.readable).includes(norm(a.last.text)) && !plain(end.readable).includes(plain(a.last.text))) say("last が、最後の章の「読みやすく」にない");
+    if (a.last.original && !norm(end.original).includes(norm(a.last.original)) && !plain(end.original).includes(plain(a.last.original))) say("last の original が、最後の章のもとの本文にない");
   }
   const has = new Set(w.punchlines.map((p) => p.id));
   for (const [k, v] of Object.entries(a.notes ?? {})) {

@@ -226,6 +226,18 @@ import sakuraNoSonoGuide from "@/data/guides/sakura_no_sono.json";
 import danjikiGeininGuide from "@/data/guides/danjiki_geinin.json";
 import donguriGuide from "@/data/guides/donguri.json";
 import kubikazariGuide from "@/data/guides/kubikazari.json";
+import nobaraGuide from "@/data/guides/nobara.json";
+import nametokoyamaGuide from "@/data/guides/nametokoyama.json";
+import tokatontonGuide from "@/data/guides/tokatonton.json";
+import imogayuGuide from "@/data/guides/imogayu.json";
+import tensaiKokubouGuide from "@/data/guides/tensai_kokubou.json";
+import ningyoHimeGuide from "@/data/guides/ningyo_hime.json";
+import gaitouGuide from "@/data/guides/gaitou.json";
+import tenshuGuide from "@/data/guides/tenshu.json";
+import otsugomoriGuide from "@/data/guides/otsugomori.json";
+import taketoriGuide from "@/data/guides/taketori.json";
+import tosaNikkiGuide from "@/data/guides/tosa_nikki.json";
+import sokuryousenGuide from "@/data/guides/sokuryousen.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -435,6 +447,18 @@ import sakuraNoSonoData from "@/data/works/sakura_no_sono.json";
 import danjikiGeininData from "@/data/works/danjiki_geinin.json";
 import donguriData from "@/data/works/donguri.json";
 import kubikazariData from "@/data/works/kubikazari.json";
+import nobaraData from "@/data/works/nobara.json";
+import nametokoyamaData from "@/data/works/nametokoyama.json";
+import tokatontonData from "@/data/works/tokatonton.json";
+import imogayuData from "@/data/works/imogayu.json";
+import tensaiKokubouData from "@/data/works/tensai_kokubou.json";
+import ningyoHimeData from "@/data/works/ningyo_hime.json";
+import gaitouData from "@/data/works/gaitou.json";
+import tenshuData from "@/data/works/tenshu.json";
+import otsugomoriData from "@/data/works/otsugomori.json";
+import taketoriData from "@/data/works/taketori.json";
+import tosaNikkiData from "@/data/works/tosa_nikki.json";
+import sokuryousenData from "@/data/works/sokuryousen.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -646,6 +670,18 @@ const works: Work[] = [
   danjikiGeininData as unknown as Work,
   donguriData as unknown as Work,
   kubikazariData as unknown as Work,
+  nobaraData as unknown as Work,
+  nametokoyamaData as unknown as Work,
+  tokatontonData as unknown as Work,
+  imogayuData as unknown as Work,
+  tensaiKokubouData as unknown as Work,
+  ningyoHimeData as unknown as Work,
+  gaitouData as unknown as Work,
+  tenshuData as unknown as Work,
+  otsugomoriData as unknown as Work,
+  taketoriData as unknown as Work,
+  tosaNikkiData as unknown as Work,
+  sokuryousenData as unknown as Work,
 ];
 
 /**
@@ -883,6 +919,18 @@ const guides: Record<string, WorkGuide> = {
   danjiki_geinin: danjikiGeininGuide as WorkGuide,
   donguri: donguriGuide as WorkGuide,
   kubikazari: kubikazariGuide as WorkGuide,
+  nobara: nobaraGuide as WorkGuide,
+  nametokoyama: nametokoyamaGuide as WorkGuide,
+  tokatonton: tokatontonGuide as WorkGuide,
+  imogayu: imogayuGuide as WorkGuide,
+  tensai_kokubou: tensaiKokubouGuide as WorkGuide,
+  ningyo_hime: ningyoHimeGuide as WorkGuide,
+  gaitou: gaitouGuide as WorkGuide,
+  tenshu: tenshuGuide as WorkGuide,
+  otsugomori: otsugomoriGuide as WorkGuide,
+  taketori: taketoriGuide as WorkGuide,
+  tosa_nikki: tosaNikkiGuide as WorkGuide,
+  sokuryousen: sokuryousenGuide as WorkGuide,
 };
 
 const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;

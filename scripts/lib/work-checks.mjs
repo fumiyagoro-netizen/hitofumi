@@ -43,9 +43,16 @@ export function checkYomi(cfg, src, out) {
   const outer = outsideQuotes(plain(out));
   const kana = plain(out).match(OLD_KANA);
   if (kana) why.push(`旧仮名・くり返し記号が残っている（${kana[0]}）`);
-  if (cfg.te !== "karui") {
+  if (cfg.te === "futsu" || cfg.te === "kobun") {
     const w = OLD_WORDS.filter((x) => outer.includes(x));
     if (w.length) why.push(`古い言い方が残っている（${w.join("・")}）`);
+  }
+  if (cfg.te === "shi") {
+    // 詩は言葉を変えない。漢字・カタカナ・記号の並びが、行ごとに同じか（字体の違いは人が見る）
+    const mark = (t) => bare(t).replace(/[ぁ-んゝゞー\u4e00-\u9fff々]/g, "");
+    if (mark(src) !== mark(out)) why.push("句読点・記号・カタカナが原文と違う。詩の言葉は変えない");
+    if (Math.abs(a - b) > 3) why.push(`字数が違う（元${a}字→${b}字）。詩の言葉は変えない`);
+    return why;
   }
   const limit = cfg.te === "karui" ? 140 : 100;
   for (const s of outer.split(/(?<=[。！？])/)) {
