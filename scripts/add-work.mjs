@@ -22,7 +22,7 @@
  *     "heads": ["春の岬", …],                       詩の題の行。出てくる順に全部書く。「## 」の小見出しになる（shi だけ）
  *     "sections": [{ "from": 段落の番号（または段落の頭の文字）, "title": "章の題" }],
  *     "drop": ["外す行の頭"],                        本文でない行（題・作者・訳注の一覧など）
- *     "marks": ["一", "○", "訳注"],                 「原文」にだけ残す、番号・見出し・注の行（1字はその行全体、2字からは行の頭で合わせる）
+ *     "marks": ["一", "○", "訳注"],                 「原文」にだけ残す、番号・見出し・注の行（1字と、漢数字だけの番号はその行全体、ほかは行の頭で合わせる）
  *     "splitAt": "』",  "splitOriginal": true,       底本に段落がない作品だけ。この字のあとで段落にし、「原文」も分ける
  *     "fix": [["直す前", "直した後"]],                取り込みで崩れた字だけ（理由を fixNote に書く）
  *     "notes", "famous", "brief", "tags" }          依頼に足す、この作品だけの決まり（なくてもよい）
@@ -201,7 +201,8 @@ async function wakeru() {
   if (left.length) throw new Error(`分けられない段落: ${left.map((x) => x.n).join(", ")}`);
 
   const units = [];
-  const isMark = (t) => (cfg.marks ?? []).some((m) => (m.length === 1 ? t === m : t.startsWith(m)));
+  // 漢数字だけの章番号は、行全体で合わせる（「二十」が「二十一の男を…」という本文の行に当たらないように）
+  const isMark = (t) => (cfg.marks ?? []).some((m) => (m.length === 1 || /^[一二三四五六七八九十百]+$/.test(m) ? t === m : t.startsWith(m)));
   for (const para of paras) {
     if (isMark(para.text)) {
       units.push({ n: units.length + 1, p: para.p, original: para.text, mark: true });

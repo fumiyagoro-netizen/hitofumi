@@ -35,7 +35,8 @@ function textOf(id) {
   const p = path.join(workDir, `${id}.json`);
   if (!fs.existsSync(p)) return null;
   const w = JSON.parse(fs.readFileSync(p, "utf8"));
-  const t = norm(w.sections.map((s) => `${s.original}\n${s.readable}`).join("\n"));
+  // 章の題も「」で引いてよい（check-answers.mjs と同じ）
+  const t = norm(w.sections.map((s) => `${s.title}\n${s.original}\n${s.readable}`).join("\n"));
   workText.set(id, t);
   return t;
 }

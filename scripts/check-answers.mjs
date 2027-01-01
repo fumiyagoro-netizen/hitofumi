@@ -4,7 +4,7 @@
  *
  * - 作品がサイトにあるか。ひとことの答え（brief）と疑問が、決めた長さと形か
  * - 答え・説明の中の「」で囲んだ引用（8字以上）が、その作品の本文にあるか
- * - 最後の一文（last）が、最後の章の「読みやすく」に、添えた原文が、もとの本文にあるか
+ * - 最後の一文（last）が、最後の章（作者の序は除く）の「読みやすく」に、添えた原文が、もとの本文にあるか
  *   （本文に添えた20字までのかっこ書き＝言葉の説明やト書きは、抜いて引いてよい）
  * - notes と inEnding の id の一文が、いまもあるか。inEnding を持つ作品に「結末まで」の欄があるか
  *
@@ -62,7 +62,8 @@ for (const id of ids) {
     text(`疑問${i + 1} の答え`, answer, 50, 200);
   });
   if (a.last) {
-    const end = w.sections.at(-1);
+    // 本編のあとに作者の序を載せた作品は、序の前の章で見る
+    const end = w.sections.filter((s) => !/序$/.test(s.title)).at(-1) ?? w.sections.at(-1);
     if (!norm(end.readable).includes(norm(a.last.text)) && !plain(end.readable).includes(plain(a.last.text))) say("last が、最後の章の「読みやすく」にない");
     if (a.last.original && !norm(end.original).includes(norm(a.last.original)) && !plain(end.original).includes(plain(a.last.original))) say("last の original が、最後の章のもとの本文にない");
   }

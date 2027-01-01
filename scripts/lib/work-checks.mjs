@@ -63,7 +63,7 @@ export function checkYomi(cfg, src, out) {
     const q = (t) => (t.match(/「/g) || []).length;
     if (q(src) > q(out) + 1) why.push(`「」の数が減っている（元${q(src)}→${q(out)}）`);
   }
-  if (cfg.te !== "kobun" && plain(out).length > 480) why.push(`段落が長い（${plain(out).length}字）。450字までにする`);
+  if (cfg.te !== "kobun" && plain(out).length > 450) why.push(`段落が長い（${plain(out).length}字）。450字までにする`);
   return why;
 }
 

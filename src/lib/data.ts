@@ -238,6 +238,16 @@ import otsugomoriGuide from "@/data/guides/otsugomori.json";
 import taketoriGuide from "@/data/guides/taketori.json";
 import tosaNikkiGuide from "@/data/guides/tosa_nikki.json";
 import sokuryousenGuide from "@/data/guides/sokuryousen.json";
+import hanabiGuide from "@/data/guides/hanabi.json";
+import pariMusukoGuide from "@/data/guides/pari_musuko.json";
+import hiNiOwareteGuide from "@/data/guides/hi_ni_owarete.json";
+import risshunTamagoGuide from "@/data/guides/risshun_tamago.json";
+import kondoKagakuGuide from "@/data/guides/kondo_kagaku.json";
+import kaneiBudoGuide from "@/data/guides/kanei_budo.json";
+import shiMadeGuide from "@/data/guides/shi_made.json";
+import sumidagawaGuide from "@/data/guides/sumidagawa.json";
+import garasudoGuide from "@/data/guides/garasudo.json";
+import hiyorigetaGuide from "@/data/guides/hiyorigeta.json";
 import merosData from "@/data/works/meros.json";
 import joseitoData from "@/data/works/joseito.json";
 import fugakuData from "@/data/works/fugaku.json";
@@ -459,6 +469,16 @@ import otsugomoriData from "@/data/works/otsugomori.json";
 import taketoriData from "@/data/works/taketori.json";
 import tosaNikkiData from "@/data/works/tosa_nikki.json";
 import sokuryousenData from "@/data/works/sokuryousen.json";
+import hanabiData from "@/data/works/hanabi.json";
+import pariMusukoData from "@/data/works/pari_musuko.json";
+import hiNiOwareteData from "@/data/works/hi_ni_owarete.json";
+import risshunTamagoData from "@/data/works/risshun_tamago.json";
+import kondoKagakuData from "@/data/works/kondo_kagaku.json";
+import kaneiBudoData from "@/data/works/kanei_budo.json";
+import shiMadeData from "@/data/works/shi_made.json";
+import sumidagawaData from "@/data/works/sumidagawa.json";
+import garasudoData from "@/data/works/garasudo.json";
+import hiyorigetaData from "@/data/works/hiyorigeta.json";
 
 const works: Work[] = [
   merosData as unknown as Work,
@@ -682,6 +702,16 @@ const works: Work[] = [
   taketoriData as unknown as Work,
   tosaNikkiData as unknown as Work,
   sokuryousenData as unknown as Work,
+  hanabiData as unknown as Work,
+  pariMusukoData as unknown as Work,
+  hiNiOwareteData as unknown as Work,
+  risshunTamagoData as unknown as Work,
+  kondoKagakuData as unknown as Work,
+  kaneiBudoData as unknown as Work,
+  shiMadeData as unknown as Work,
+  sumidagawaData as unknown as Work,
+  garasudoData as unknown as Work,
+  hiyorigetaData as unknown as Work,
 ];
 
 /**
@@ -931,6 +961,16 @@ const guides: Record<string, WorkGuide> = {
   taketori: taketoriGuide as WorkGuide,
   tosa_nikki: tosaNikkiGuide as WorkGuide,
   sokuryousen: sokuryousenGuide as WorkGuide,
+  hanabi: hanabiGuide as WorkGuide,
+  pari_musuko: pariMusukoGuide as WorkGuide,
+  hi_ni_owarete: hiNiOwareteGuide as WorkGuide,
+  risshun_tamago: risshunTamagoGuide as WorkGuide,
+  kondo_kagaku: kondoKagakuGuide as WorkGuide,
+  kanei_budo: kaneiBudoGuide as WorkGuide,
+  shi_made: shiMadeGuide as WorkGuide,
+  sumidagawa: sumidagawaGuide as WorkGuide,
+  garasudo: garasudoGuide as WorkGuide,
+  hiyorigeta: hiyorigetaGuide as WorkGuide,
 };
 
 const ANSWERS: Record<string, WorkAnswers | undefined> = answersData;
