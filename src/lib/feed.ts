@@ -7,6 +7,12 @@ async function getJson<T>(url: string): Promise<T> {
   return res.json();
 }
 
+const FEED_URL = "/data/feed.json";
+
+function toFeedItems(d: FeedData): FeedItem[] {
+  return d.punchlines.map(({ w, ...punchline }) => ({ punchline, work: d.works[w] }));
+}
+
 let feed: Promise<FeedItem[]> | null = null;
 let feedItems: FeedItem[] | null = null;
 
@@ -17,13 +23,23 @@ export function readyFeed(): FeedItem[] | null {
 
 /** 全部の一文。一度読み込んだら使い回す（失敗したら、次に呼ばれたときに読み直す） */
 export function loadFeed(): Promise<FeedItem[]> {
-  feed ??= getJson<FeedData>("/data/feed.json")
-    .then((d) => (feedItems = d.punchlines.map(({ w, ...punchline }) => ({ punchline, work: d.works[w] }))))
+  feed ??= getJson<FeedData>(FEED_URL)
+    .then((d) => (feedItems = toFeedItems(d)))
     .catch((e) => {
       feed = null;
       throw e;
     });
   return feed;
+}
+
+/**
+ * 前に開いたときの全部の一文（public/sw.js が端末に控えた物）。通信を待たないが、最新とは限らない。
+ * お気に入りや検索で使うと、新しい一文が抜けるので、トップの一文を早く出すためだけに使う
+ */
+export async function loadKeptFeed(): Promise<FeedItem[]> {
+  const kept = await caches.match(FEED_URL);
+  if (!kept) throw new Error(`${FEED_URL}: 控えがない`);
+  return toFeedItems(await kept.json());
 }
 
 let sources: Promise<Record<string, string>> | null = null;

@@ -481,6 +481,11 @@ body {
 [data-returning] .hero-shown {
   animation: fadeIn 0.3s ease both;
 }
+/* 今日もう見た一文（同じ日に2度目から開いたとき）は、待たせずにそのまま出す */
+[data-returning] .hero-seen,
+[data-returning] .hero-seen .reveal-char {
+  animation: none;
+}
 @keyframes heroFallback {
   to {
     opacity: 1;

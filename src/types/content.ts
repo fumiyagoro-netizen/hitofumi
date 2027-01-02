@@ -140,6 +140,8 @@ export type Haikei = Pick<Punchline, "explanation" | "hook"> & { original?: stri
 
 /** トップページに渡すデータ。その日に出す分だけを、サーバーで選んでおく */
 export interface HomeData {
+  /** この並びを決めた日（dateSeed） */
+  day: number;
   /** 今日の一文。先頭が、いちばん上に大きく出すもの */
   today: FeedItem[];
   /** 書きだしの一文 */

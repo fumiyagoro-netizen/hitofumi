@@ -13,7 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Icon from "@/components/Icon";
 import Link from "next/link";
 import { dateSeed, seededShuffle } from "@/lib/shuffle";
-import { keepForToday } from "@/lib/todayPicks";
+import { keepForToday, wasShownToday } from "@/lib/todayPicks";
 import { TIME_TABS, fillByAuthor, type TimeTabKey } from "@/lib/homePicks";
 import { HAIKEI_HASH } from "@/lib/feed";
 import { useFeed } from "@/lib/useFeed";
@@ -44,7 +44,7 @@ function shelfLabel(title: string) {
   return title.replace(/の?ひとふみ$/, "");
 }
 
-export default function HomeView({ today, openings, shelves, newWorks, worksByTime, authors, genreCounts }: HomeData) {
+export default function HomeView({ day, today, openings, shelves, newWorks, worksByTime, authors, genreCounts }: HomeData) {
   const { isLoaded, favorites, history, readWorks, readingProgress, getWorkProgress, syncReadingProgress } = useUserData();
   const [showFeedback, setShowFeedback] = useState(false);
   const [showWorkRequest, setShowWorkRequest] = useState(false);
@@ -54,6 +54,8 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
   // 一覧を切り替えたときだけ、ふっと入れ替える（読み込み時は動かさない）
   const [switched, setSwitched] = useState(false);
   const [todayLabel, setTodayLabel] = useState<string | null>(null);
+  // 起動のときは、前に開いたときのトップが先に出る（public/sw.js。<html data-kept> が付く）。日が変わっていたら true
+  const [isOldDay, setIsOldDay] = useState(false);
 
   useEffect(() => {
     if (isLoaded) syncReadingProgress();
@@ -63,13 +65,14 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
   useEffect(() => {
     const d = new Date();
     setTodayLabel(`${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`);
-  }, []);
+    setIsOldDay(document.documentElement.hasAttribute("data-kept") && day !== dateSeed());
+  }, [day]);
 
   // 履歴・お気に入り・読みかけのある人には、全部の一文を読み込んでから、その人に合わせて選び直す。
-  // はじめての人は、サーバーが選んだその日の一文をそのまま見る（全部の一文は読み込まない）
+  // はじめての人は、サーバーが選んだその日の一文をそのまま見る（全部の一文は読み込まない。前の日のトップが出たときだけ、選び直す）
   const hasTaste = favorites.length > 0 || history.length > 0;
-  const needsFeed = isLoaded && (hasTaste || readingProgress.length > 0);
-  const { feed, failed } = useFeed(needsFeed);
+  const needsFeed = isLoaded && (hasTaste || readingProgress.length > 0 || isOldDay);
+  const { feed, failed } = useFeed(needsFeed, true);
   const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
     if (!needsFeed || feed) return;
@@ -77,7 +80,9 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
     return () => clearTimeout(timer);
   }, [needsFeed, feed]);
   const settled = isLoaded && (!needsFeed || feed !== null || failed || timedOut);
-  const personalFeed = hasTaste && !timedOut ? feed : null;
+  const personalFeed = (hasTaste || isOldDay) && !timedOut ? feed : null;
+  // 今日もう見た一文は、一字ずつの演出をせずに、すぐ出す（画面に使うのは settled のあと）
+  const [seen] = useState(() => typeof window !== "undefined" && wasShownToday());
 
   // 続きを読む
   const continueReading = useMemo(() => {
@@ -87,7 +92,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
   }, [readingProgress, feed]);
 
   // 今日の一文。足りない分は、その日の並びから足す。一度出したら、日が変わるまで入れ替えない
-  const isNewcomer = isLoaded && !hasTaste;
+  const isNewcomer = isLoaded && !hasTaste && !isOldDay;
   const todayItems = useMemo(() => {
     if (isNewcomer) return keepForToday("today", today, () => today);
     if (!personalFeed) return today;
@@ -104,10 +109,10 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
     if (!personalFeed) return openings;
     const pool = personalFeed.filter((item) => item.punchline.id.endsWith("-opening"));
     return keepForToday("openings", pool, () => {
-      const picked = getRecommendedOpenings(pool, personalFeed, favorites, history, readWorks, openings.length);
+      const picked = hasTaste ? getRecommendedOpenings(pool, personalFeed, favorites, history, readWorks, openings.length) : [];
       return fillByAuthor(picked, seededShuffle(pool, dateSeed() + 7), openings.length);
     });
-  }, [isNewcomer, personalFeed, openings, favorites, history, readWorks]);
+  }, [isNewcomer, hasTaste, personalFeed, openings, favorites, history, readWorks]);
 
   // ヒーローパンチライン
   const hero = todayItems[0];
@@ -162,7 +167,7 @@ export default function HomeView({ today, openings, shelves, newWorks, worksByTi
           </p>
 
           {/* 履歴のある人は、おすすめの一文が決まるまで出さない（入れ替わりを見せない）。CSS 側で3秒後には必ず出る */}
-          <div key={hero.punchline.id} className={settled ? "hero-shown" : "hero-wait"}>
+          <div key={hero.punchline.id} className={settled ? (seen ? "hero-shown hero-seen" : "hero-shown") : "hero-wait"}>
           <Link
             href={`/punchline/${hero.punchline.id}`}
             aria-label={`${hero.punchline.text}（${hero.work.author}『${hero.work.title}』）`}

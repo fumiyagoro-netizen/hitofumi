@@ -14,6 +14,11 @@ function load(day: number): Saved {
   }
 }
 
+/** 今日の一文を、今日もう見せたか */
+export function wasShownToday(): boolean {
+  return (load(dateSeed()).today?.length ?? 0) > 0;
+}
+
 /**
  * その日に最初に選んだ一文を、日が変わるまで出しつづける。
  * 毎回選び直すと、「今日の一文」を開いて戻っただけで、別の一文に入れ替わってしまう。

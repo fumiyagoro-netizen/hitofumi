@@ -34,6 +34,7 @@ export function getHomeData(): HomeData {
   for (const w of works) genreCounts[w.genre] = (genreCounts[w.genre] ?? 0) + 1;
 
   return {
+    day: seed,
     today,
     openings: uniqueByAuthor(seededShuffle(openings, seed + 7), LIST_COUNT),
     shelves,
