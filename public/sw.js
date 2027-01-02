@@ -1,5 +1,5 @@
 // Service Worker for ひとふみ PWA v9
-// Strategy: Network-first for HTML/data (always fresh), Cache-first for hashed assets
+// Strategy: Network-first for HTML/data (always fresh), Cache-first for hashed assets (1 copy per font file)
 // iOS Safari PWA stability fix: avoid stale HTML that causes hydration mismatches
 
 const CACHE_VERSION = 'hitofumi-v9';
@@ -34,36 +34,46 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Next.js build assets (_next/static/*): Cache-first (content-hashed, immutable)
-  if (url.pathname.startsWith('/_next/static/')) {
-    event.respondWith(cacheFirst(request));
-    return;
-  }
+  // たまった控えの片づけ（起動のじゃまをしないように、少し待ってから始める）
+  event.waitUntil(tidyLater());
 
-  // Static assets (fonts, images): Cache-first with background update
-  if (isImmutableAsset(url.pathname)) {
-    event.respondWith(cacheFirst(request));
+  // 部品（/_next/static/ と書体）: 控えが先
+  if (isPart(url.pathname)) {
+    event.respondWith(partFirst(event));
     return;
   }
 
   // Everything else (HTML, JSON data, _next/data): Network-first
   // This ensures iOS Safari PWA always gets fresh content
-  event.respondWith(networkFirst(request));
+  event.respondWith(networkFirst(event));
 });
 
+// 返事を待たせずに、控えを書く
+function putLater(event, key, response) {
+  const done = caches.open(CACHE_VERSION).then((cache) => cache.put(key, response)).catch(() => {});
+  try {
+    event.waitUntil(done);
+  } catch (error) {
+    // 返事が先に済んでいたら、待ってもらえない。書くのは続ける
+  }
+}
+
 // Network-First: try network, fall back to cache
-async function networkFirst(request) {
-  const cache = await caches.open(CACHE_VERSION);
+// 控えを開くのは、通信のあと。控えが多いと開くだけで何秒もかかり、その間ページが白いままになる
+async function networkFirst(event) {
+  const { request } = event;
 
   try {
     const networkResponse = await fetch(request);
     if (networkResponse.ok) {
       // Update cache in background
-      cache.put(request, networkResponse.clone());
+      const copy = networkResponse.clone();
+      putLater(event, request, copy);
     }
     return networkResponse;
   } catch (error) {
     // Network failed — try cache
+    const cache = await caches.open(CACHE_VERSION);
     const cachedResponse = await cache.match(request);
     if (cachedResponse) {
       return cachedResponse;
@@ -131,32 +141,67 @@ async function keepPage(path) {
     const html = await response.clone().text();
     const parts = new Set(html.match(/\/_next\/static\/[^"'\\ )]+/g) || []);
     await Promise.all([...parts].map(async (part) => {
-      if (await cache.match(part)) return;
+      const key = partKey(new URL(part, self.location.origin));
+      if (await cache.match(key)) return;
       const file = await fetch(part);
       if (!file.ok) throw new Error(part);
-      await cache.put(part, file);
+      await cache.put(key, file);
     }));
     await cache.put(path, response);
   }
-  // 中の移動のためのデータ（_rsc）は開くたびに増えるので、新しいものだけにする
-  const moves = (await cache.keys()).filter((request) => new URL(request.url).searchParams.has('_rsc'));
-  await Promise.all(moves.slice(0, -MAX_RSC).map((request) => cache.delete(request)));
 }
 
-// Cache-First: for immutable content-hashed assets only
-async function cacheFirst(request) {
-  const cachedResponse = await caches.match(request);
-  if (cachedResponse) {
-    return cachedResponse;
-  }
+// --- 部品（/_next/static/ と書体） ---
+// 公開のたびに、部品の番地に付く印（?dpl=…）が変わる。書体を印ごと控えると、中身の同じ部品が公開のたびに千個ずつ積もり、
+// iPhone では、控えが3万個になると、開くだけで4秒かかった（2027-01-02）。だから書体は、印を外した番地で1つだけ控える。
+// JS と CSS は、印ごと控える。名前が同じなら中身も同じ、とは言えない（本番の turbopack-….js には、公開のときに Vercel が
+// 印の入った数行を書き足す）。古い物を使い続けないように、公開ごとに取り直す。数は1回の公開で20個ほど。
+
+function isPart(pathname) {
+  return pathname.startsWith('/_next/static/') || isFont(pathname);
+}
+
+function isFont(pathname) {
+  return /\.(woff|woff2|ttf|otf|eot)$/i.test(pathname);
+}
+
+function partKey(url) {
+  return isFont(url.pathname) ? url.pathname : url.pathname + url.search;
+}
+
+async function findPart(key) {
+  return (await caches.open(CACHE_VERSION)).match(key);
+}
+
+// 印の違う、同じ名前の部品。通信できず、ほかに出せる物がないときだけ使う（Chrome では、探すのに全部の控えをなめる）
+async function findOtherMark(pathname) {
+  return (await caches.open(CACHE_VERSION)).match(pathname, { ignoreSearch: true });
+}
+
+// 控えを探すのに手間どったら、待たずに通信もする（ブラウザの控えにあれば、すぐ返ってくる）
+const PATIENCE = 300;
+
+async function partFirst(event) {
+  const { request } = event;
+  const url = new URL(request.url);
+  const key = partKey(url);
+  const kept = findPart(key).catch(() => undefined);
+  const soon = await Promise.race([kept, wait(PATIENCE)]);
+  if (soon) return soon;
+
+  const fetched = fetch(request).then((response) => {
+    if (!response.ok) throw response;
+    const copy = response.clone();
+    putLater(event, key, copy);
+    return response;
+  });
   try {
-    const networkResponse = await fetch(request);
-    if (networkResponse.ok) {
-      const cache = await caches.open(CACHE_VERSION);
-      cache.put(request, networkResponse.clone());
-    }
-    return networkResponse;
+    return await Promise.any([fetched, kept.then((response) => response || Promise.reject(response))]);
   } catch (error) {
+    const answer = await fetched.catch((reason) => reason);
+    if (answer instanceof Response) return answer;
+    const other = await findOtherMark(url.pathname).catch(() => undefined);
+    if (other) return other;
     return new Response('Offline', {
       status: 503,
       statusText: 'Service Unavailable',
@@ -165,9 +210,72 @@ async function cacheFirst(request) {
   }
 }
 
-// Only truly immutable assets (hashed filenames, fonts)
-function isImmutableAsset(pathname) {
-  return /\.(woff|woff2|ttf|otf|eot)$/i.test(pathname);
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// --- 片づけ ---
+// 消すのは、同じ書体の重なりと、古い移動データだけ。ページ・JS・CSS は消さない（控えた作品が開けなくなる）。
+// 途中で止められても、次に開いたときに続きから進む。済んだら、1日は動かない。
+const TIDIED = '/__sw/tidied';
+const TIDY_EVERY = 24 * 60 * 60 * 1000;
+let tidying = null;
+
+function tidyLater() {
+  if (!tidying) tidying = wait(3000).then(tidy).catch(() => {});
+  return tidying;
+}
+
+async function tidy() {
+  const cache = await caches.open(CACHE_VERSION);
+  const last = await cache.match(TIDIED);
+  if (last && Date.now() - Number(await last.text()) < TIDY_EVERY) return;
+
+  // iPhone では、全部の控えを並べるだけで何秒も止まるので、CSS にある名前から1つずつ片づける。
+  // Chrome は逆で、名前から探すほうがずっと重い。1つに時間がかかるようなら、ここはやめて下でまとめてやる
+  try {
+    const top = (await cache.match('/')) || (await fetch('/'));
+    for (const css of new Set((await top.text()).match(/\/_next\/static\/[^"'\\ )]+\.css[^"'\\ )]*/g) || [])) {
+      const text = await (await fetch(css)).text();
+      for (const name of new Set(text.match(/media\/[^"')?]+\.woff2/g) || [])) {
+        const pathname = `/_next/static/${name}`;
+        const start = Date.now();
+        await keepOne(cache, pathname, await cache.keys(pathname, { ignoreSearch: true }));
+        if (Date.now() - start > 300) throw new Error('slow');
+      }
+    }
+  } catch (error) {
+    // つながっていないときも、下の片づけはできる
+  }
+
+  // 残りの書体と、移動データ
+  const requests = await cache.keys();
+  const copies = new Map();
+  for (const request of requests) {
+    const { pathname } = new URL(request.url);
+    if (!isFont(pathname)) continue;
+    if (!copies.has(pathname)) copies.set(pathname, []);
+    copies.get(pathname).push(request);
+  }
+  for (const [pathname, list] of copies) await keepOne(cache, pathname, list);
+
+  // 中の移動のためのデータ（_rsc）は開くたびに増えるので、新しいものだけにする
+  const moves = requests.filter((request) => new URL(request.url).searchParams.has('_rsc'));
+  await Promise.all(moves.slice(0, -MAX_RSC).map((request) => cache.delete(request)));
+
+  await cache.put(TIDIED, new Response(String(Date.now())));
+}
+
+// 印ごと控えた書体を、印のない1つにまとめる。1つ残してから、ほかを消す
+async function keepOne(cache, pathname, requests) {
+  const copies = requests.filter((request) => new URL(request.url).search);
+  if (!copies.length) return;
+  if (!(await cache.match(pathname))) {
+    const response = await cache.match(copies[copies.length - 1]);
+    if (!response) return;
+    await cache.put(pathname, response);
+  }
+  await Promise.all(copies.map((request) => cache.delete(request)));
 }
 
 // Handle messages from clients
